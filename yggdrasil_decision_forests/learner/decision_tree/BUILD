@@ -150,6 +150,9 @@ cc_library_ydf(
         "@com_google_absl//absl/types:optional",
         "@com_google_absl//absl/types:span",
         "@eigen_archive//:eigen3_internal",
+        "@com_google_highway//:hwy",
+        "@com_google_highway//hwy/contrib/sort:vqsort",
+        "@com_google_highway//hwy/contrib/sort:vqsort_shared",
     ] + select({
         "//conditions:default": [
         ],

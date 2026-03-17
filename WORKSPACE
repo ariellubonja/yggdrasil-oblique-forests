@@ -5,6 +5,19 @@ workspace(name = "yggdrasil_decision_forests")
 
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
+# Highway (VQSort), backported for the May-2025 + Highway roofline arm (upstream 7a12471d uses highway 1.3.0).
+http_archive(
+    name = "rules_license",
+    sha256 = "26d4021f6898e23b82ef953078389dd49ac2b5618ac564ade4ef87cced147b38",
+    urls = ["https://github.com/bazelbuild/rules_license/releases/download/1.0.0/rules_license-1.0.0.tar.gz"],
+)
+http_archive(
+    name = "com_google_highway",
+    sha256 = "07b3c1ba2c1096878a85a31a5b9b3757427af963b1141ca904db2f9f4afe0bc2",
+    strip_prefix = "highway-1.3.0",
+    urls = ["https://github.com/google/highway/archive/refs/tags/1.3.0.tar.gz"],
+)
+
 # Load the dependencies of YDF
 # ============================
 
