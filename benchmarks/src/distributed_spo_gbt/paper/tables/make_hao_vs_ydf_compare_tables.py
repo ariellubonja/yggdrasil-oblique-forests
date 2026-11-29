@@ -50,6 +50,13 @@ SC = R / "2026-11-22_wide_real_dataset_candidates_spo_vs_aa_screen_hao"
 AUTOML_INPUTS = {**{f"hao_s{s}": (HAO, SC / f"{HAO}/seed{s}/distacc_stamped/results.csv", ["distacc_single_spo", "distacc_spo"]) for s in SEEDS},
                  **{f"ydf_s{s}": (YDF, SC / f"{YDF}/seed{s}/distacc_stamped/results.csv", ["distacc_single_aa"]) for s in SEEDS}}
 AUTOML_SEL, AUTOML_SHAPES = SC / "derived/candidates_per_dataset.csv", SC / "derived/what_changed.csv"
+# 2026-11-29: 3 synthetic trunks of the trunk shape x generator screen (user pick), Hao SPO vs AA only, display names
+TR = R / "2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao"
+TRUNK_INPUTS = {**{f"hao_s{s}": (HAO, TR / f"{HAO}/seed{s}/distacc_stamped/results.csv", ["distacc_single_spo"]) for s in SEEDS},
+                **{f"ydf_s{s}": (YDF, TR / f"{YDF}/seed{s}/distacc_stamped/results.csv", ["distacc_single_aa"]) for s in SEEDS}}
+TRUNK_SEL, TRUNK_SHAPES = TR / "derived/trunk_per_dataset.csv", TR / "what_changed.csv"
+TRUNKS = {"trunk_shift_n16000_f256_k256_auc90_rho0": "Trunk-Linear", "trunk_mix_n16000_f256_k256_auc90_rho0": "Trunk-Mixture",
+          "trunk_shift_n100000_f1024_k256_auc90_rho0": "Trunk-Linear"}
 X = R / "2026-11-20_regression_multiclass_tabarena_tabred"
 MC_INPUTS = {  # TabArena multiclass, majority-vs-rest (kdd28_tabarena_multiclass)
     **{f"ydf_s{s}": (YDF, X / f"{YDF}/seed{s}/distacc/results.csv", SINGLE_ARMS[:2]) for s in SEEDS},
@@ -237,25 +244,48 @@ def set_shapes(shapes_csv, cats_csv, only=None):
             mpt.CATS[d] = (int(r.categorical), int(r.features))
 
 
-def load_automl(suite):
-    """(selection, datasets, YDF frame, Hao frame, folds) of the AutoML sets: the screen's selected_a classification rows,
-    checked against `suite` as a row subset, every (dataset, fold, arm) with seeds 1-5."""
-    sel = pd.read_csv(AUTOML_SEL)
-    ads = sorted(sel[sel.selected_a & (sel.metric == "auc_edge")].dataset, key=str.lower)
+def check_float_inputs(*input_dicts):
+    """Exit 2 unless every input CSV is listed in the float's inputs.txt (the gate checks the files it names)."""
+    listed = {l.split("#")[0].strip() for l in (ROOT / FLOAT / "inputs.txt").read_text().splitlines()} - {""}
+    miss = sorted({str(v[1].relative_to(ROOT)) for d in input_dicts for v in d.values()} - listed)
+    if miss:
+        sys.exit(f"ERROR: {len(miss)} input CSVs missing from {FLOAT}/inputs.txt, e.g. {miss[0]}")
+
+
+def load_subset(inputs, ds, suite):
+    """(YDF frame, Hao frame, folds) of datasets `ds`, checked against `suite` as a row subset, seeds 1-5 everywhere."""
     kdd28._declare_eval(suite, __file__)
-    kdd28._EVAL["subset"] = set(ads)
+    kdd28._EVAL["subset"] = set(ds)
     def side(s):
         xs = []
-        for k, (prof, path, arms) in AUTOML_INPUTS.items():
+        for k, (prof, path, arms) in inputs.items():
             if k.startswith(s):
                 x = pd.read_csv(path)
-                x = x[(x.rc == 0) & x.dataset.isin(ads)]
+                x = x[(x.rc == 0) & x.dataset.isin(ds)]
                 kdd28.check_frame(x, prof, arms, path.name)
                 xs.append(x)
         return per_seed(pd.concat(xs), list(SEEDS))
     ay, ah = side("ydf"), side("hao")
     kdd28._EVAL["subset"] = None
-    return sel, ads, ay, ah, {d: len(f) for d, f in evalsuite.load_suite(suite)["datasets"].items() if d in ads}
+    return ay, ah, {d: len(f) for d, f in evalsuite.load_suite(suite)["datasets"].items() if d in ds}
+
+
+def load_automl(suite):
+    """(selection, datasets, YDF frame, Hao frame, folds) of the AutoML sets: the screen's selected_a classification rows."""
+    sel = pd.read_csv(AUTOML_SEL)
+    ads = sorted(sel[sel.selected_a & (sel.metric == "auc_edge")].dataset, key=str.lower)
+    return (sel, ads, *load_subset(AUTOML_INPUTS, ads, suite))
+
+
+def load_trunks(suite):
+    """(rule-F pass per trunk, datasets, YDF frame, Hao frame, folds) of the TRUNKS picks. Every pick must pass rule F."""
+    sel = pd.read_csv(TRUNK_SEL).set_index("dataset")
+    tds = list(TRUNKS)
+    if not sel.loc[tds, "pass_a"].astype(bool).all():
+        sys.exit(f"ERROR: a picked trunk fails rule F: {sel.loc[tds, 'pass_a'].to_dict()}")
+    for d, r in pd.read_csv(TRUNK_SHAPES).set_index("dataset").loc[tds].iterrows():
+        mpt.SHAPES[d], mpt.CATS[d], mpt.SHORT[d] = (int(r.rows), int(r.features)), (0, int(r.features)), TRUNKS[d]
+    return (sel.loc[tds, "pass_a"].astype(bool).to_dict(), tds, *load_subset(TRUNK_INPUTS, tds, suite))
 
 
 def automl_shapes(ads):
@@ -274,6 +304,8 @@ def main():
     ap.add_argument("--reg_eval_suite", default="kdd28_regression", type=suite_arg)
     ap.add_argument("--automl_eval_suite", default="kdd28_wide_real_candidates", type=suite_arg,
                     help="suite of the CC18 body's AutoML block (row subset: the screen's selected sets)")
+    ap.add_argument("--trunk_eval_suite", default="kdd28_trunk_generator_screen", type=suite_arg,
+                    help="suite of the CC18 body's synthetic trunk block (row subset: TRUNKS)")
     ap.add_argument("--wide_ydf_seeds", default="1", help="comma list: kdd28_ydf seeds every wide cell must have")
     ap.add_argument("--dataset_shapes", default=mpt.SHAPES_CSV)
     ap.add_argument("--wide_dataset_shapes", default=WIDE_SHAPES, help="dataset,rows,features of the wide block")
@@ -284,6 +316,7 @@ def main():
     ap.add_argument("--beats_aa", default=FLOAT + "/derived/spo_clearly_beats_aa_per_dataset.csv",
                     help="select_spo_clearly_beats_aa.py output: check-mark column, empty string = no column")
     a = ap.parse_args()
+    check_float_inputs(INPUTS, WIDE_INPUTS, CC18_INPUTS, AUTOML_INPUTS, TRUNK_INPUTS, MC_INPUTS, REG_INPUTS)
     chk = load_checks(a.beats_aa) if a.beats_aa else None
     spec, wspec = evalsuite.load_suite(a.eval_suite), evalsuite.load_suite(a.wide_eval_suite)
     cspec, mspec, rspec = (evalsuite.load_suite(s) for s in (a.cc18_eval_suite, a.mc_eval_suite, a.reg_eval_suite))
@@ -354,17 +387,26 @@ def main():
     if chk is not None:
         chk.update({(p, "automl", d): (bool(s) if p == HAO else None) for d, s in zip(sel.dataset, sel.selected_a) if d in ads
                     for p in (YDF, HAO)})
+    # trunk block (2026-11-29): Hao SPO and AA only, 3 synthetic trunks, eval-suite subset, display names from TRUNKS
+    tpass, tds, ty, th, tfolds = load_trunks(a.trunk_eval_suite)
+    tcols = [(None, None), (stats(th, "single:SPO"), None), (None, None), (None, None), (stats(ty, "single:AA"), None)]
+    if chk is not None:
+        chk.update({(p, "trunk", d): (tpass[d] if p == HAO else None) for d in tds for p in (YDF, HAO)})
     (out / "table_accuracy_hao_vs_ydf_params_single_machine_cc18_body.tex").write_text(body(
         f"% source: YDF = kdd28_ydf, Hao = kdd28_hao, mean over seeds 1-5, eval suite {a.cc18_eval_suite}, {rel(CC18_INPUTS)}\n"
         f"% source (AutoML block): Hao SPO + YDF AA, seeds 1-5, eval suite {a.automl_eval_suite} (subset {', '.join(ads)}), "
-        f"{rel(AUTOML_INPUTS)}\n",
+        f"{rel(AUTOML_INPUTS)}\n"
+        f"% source (trunk block): Hao SPO + YDF AA, seeds 1-5, eval suite {a.trunk_eval_suite} (subset {', '.join(tds)}), "
+        f"{rel(TRUNK_INPUTS)}\n",
         groups(single_arms), [(cols(single_arms, cy, ch), fold_n(cspec), [("OpenML CC18 (binary, 10 CV folds)", cds)],
                                f"Mean ({len(cds)} CC18 datasets)", None, "cc18"),
-                              (acols, afolds, [(r"OpenML AutoML Benchmark ${\ge}100$ columns (5 CV folds), "
-                                                r"\textbf{Hao SPO-GBT and AA-GBT only}", ads)],
-                               f"Mean ({len(ads)} AutoML datasets)", None, "automl")], None,
+                              (acols, afolds, [(r"OpenML AutoML Benchmark ${\ge}100$ columns (5 CV folds)", ads)],
+                               f"Mean ({len(ads)} AutoML datasets)", None, "automl"),
+                              (tcols, tfolds, [("Synthetic trunk (5 CV folds)", tds)],
+                               f"Mean ({len(tds)} trunk datasets)", None, "trunk")], None,
         f"% eval suite {a.cc18_eval_suite}, profiles {YDF}.cc18_*, {HAO}.cc18_*, seeds 1-5\n"
-        f"% AutoML block: eval suite {a.automl_eval_suite}, {HAO}.distacc_single_spo + {YDF}.distacc_single_aa, seeds 1-5",
+        f"% AutoML block: eval suite {a.automl_eval_suite}, {HAO}.distacc_single_spo + {YDF}.distacc_single_aa, seeds 1-5\n"
+        f"% trunk block: eval suite {a.trunk_eval_suite}, {HAO}.distacc_single_spo + {YDF}.distacc_single_aa, seeds 1-5",
         a.single_arraystretch, chk))
     mpt.SHAPES.clear(), mpt.CATS.clear()
     set_shapes(f"{a.derived}/extra_shapes.csv", f"{a.derived}/extra_categoricals.csv")
