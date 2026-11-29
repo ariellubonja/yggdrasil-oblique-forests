@@ -1771,6 +1771,9 @@ absl::StatusOr<bool> FindBestConditionConcurrentManager(
   cache->splitter_cache_list.resize(num_threads);
 
   // Get the ordered indices of the attributes to test.
+  // TODO: Align with upstream PR 409 (lazy Fisher-Yates + scratch RNG) instead
+  // of this eager O(F) shuffle. Not done: it changes the RNG draw sequence, so
+  // multi-threaded GBT models would differ slightly from our current results.
   int min_num_jobs_to_test;
   std::vector<int32_t>& candidate_attributes = cache->candidate_attributes;
   {
