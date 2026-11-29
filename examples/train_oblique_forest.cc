@@ -221,6 +221,9 @@ ABSL_FLAG(std::string, dataset_layout, "column",
 // original two-read behaviour (useful for A/B correctness checks).
 ABSL_FLAG(bool, csv_single_pass_load, true,
           "Load CSV in a single file scan instead of YDF's default two reads.");
+ABSL_FLAG(bool, allow_nan_features, false,
+          "Train although numerical feature cells are NaN. Default: exit 1, "
+          "since the oblique kernel has no NaN check (impute before training).");
 
 // Histogram-based splits - Updated to match Yggdrasil implementation
 ABSL_FLAG(std::string, numerical_split_type, "Dynamic Random Histogram",
@@ -1103,6 +1106,59 @@ absl::StatusOr<std::unique_ptr<dataset::VerticalDataset>> Load(
 
 }  // namespace single_pass_csv
 
+// Dataset policy: features are NaN-free. ProjectionEvaluator::Evaluate has no
+// NaN check, so NaN cells stop the run unless --allow_nan_features.
+absl::Status CheckNoNanFeatures(const dataset::proto::DataSpecification& spec,
+                                const std::string& label_col) {
+  if (absl::GetFlag(FLAGS_allow_nan_features)) return absl::OkStatus();
+  int64_t total = 0;
+  std::vector<std::string> cols;
+  for (const auto& col : spec.columns()) {
+    if (col.name() == label_col ||
+        col.type() != dataset::proto::ColumnType::NUMERICAL ||
+        col.count_nas() == 0) {
+      continue;
+    }
+    total += col.count_nas();
+    if (cols.size() < 10) cols.push_back(absl::StrCat(col.name(), "=", col.count_nas()));
+  }
+  if (total == 0) return absl::OkStatus();
+  return absl::FailedPreconditionError(absl::StrCat(
+      total, " NaN numerical feature cells (", absl::StrJoin(cols, ", "),
+      cols.size() < 10 ? "" : ", ...",
+      "): impute before training, or pass --allow_nan_features"));
+}
+
+// Same policy for a dataset loaded with a model's dataspec (the test CSV),
+// whose NaN counts describe the training data: scan the cells.
+absl::Status CheckNoNanFeatureCells(const dataset::VerticalDataset& ds,
+                                    const std::string& label_col) {
+  if (absl::GetFlag(FLAGS_allow_nan_features)) return absl::OkStatus();
+  int64_t total = 0;
+  std::vector<std::string> cols;
+  for (int i = 0; i < ds.data_spec().columns_size(); i++) {
+    const auto& col = ds.data_spec().columns(i);
+    if (col.name() == label_col ||
+        col.type() != dataset::proto::ColumnType::NUMERICAL) {
+      continue;
+    }
+    const auto col_or = ds.ColumnWithCastWithStatus<
+        dataset::VerticalDataset::NumericalColumn>(i);
+    if (!col_or.ok()) return col_or.status();
+    const auto& v = col_or.value()->values();
+    const int64_t n = std::count_if(v.begin(), v.end(),
+                                    [](float x) { return std::isnan(x); });
+    if (n == 0) continue;
+    total += n;
+    if (cols.size() < 10) cols.push_back(absl::StrCat(col.name(), "=", n));
+  }
+  if (total == 0) return absl::OkStatus();
+  return absl::FailedPreconditionError(absl::StrCat(
+      total, " NaN numerical feature cells (", absl::StrJoin(cols, ", "),
+      cols.size() < 10 ? "" : ", ...",
+      "): impute with the training-fold mean, or pass --allow_nan_features"));
+}
+
 /* #endregion */
 
 // --early_stopping value -> proto enum (MIN_LOSS_FINAL = the ydf.GradientBoostedTreesLearner alias).
@@ -1176,6 +1232,8 @@ static void CheckNoIgnoredFlags() {
   NEED(test_csv, mode == "csv", "needs --input_mode csv");
   NEED(csv_single_pass_load, mode == "csv", "needs --input_mode csv");
   NEED(ds_path, mode == "tfrecord", "needs --input_mode tfrecord");
+  NEED(allow_nan_features, mode == "csv" || mode == "tfrecord",
+       "needs --input_mode csv or tfrecord");
 #undef NEED
   const float vsr = absl::GetFlag(FLAGS_validation_set_ratio);
   QCHECK(vsr == -1.f || (vsr >= 0.f && vsr < 1.f))
@@ -1274,6 +1332,11 @@ int main(int argc, char** argv) {
           guide,
           &data_spec);
     }
+    const absl::Status nan_status = CheckNoNanFeatures(data_spec, label_col);
+    if (!nan_status.ok()) {
+      std::cerr << "Error: " << csv_path << ": " << nan_status.message() << "\n";
+      return 1;
+    }
   }
   else if (mode == "trunk") {
     std::string layout = absl::GetFlag(FLAGS_dataset_layout);
@@ -1341,6 +1404,11 @@ int main(int argc, char** argv) {
                                           data_spec,
                                           tf_ds.get()));
     ds_ptr = tf_ds.get();
+    const absl::Status nan_status = CheckNoNanFeatures(data_spec, label_col);
+    if (!nan_status.ok()) {
+      std::cerr << "Error: " << path << ": " << nan_status.message() << "\n";
+      return 1;
+    }
   } else {
   std::cerr << "Unknown input_mode: " << mode
             << ". Use csv, trunk, or tfrecord.\n";
@@ -1784,6 +1852,14 @@ int main(int argc, char** argv) {
         LOG(ERROR) << "Could not load test CSV '" << test_csv
                    << "': " << load_status.message();
       } else {
+        // NaN test cells stop the run too (exit 1), unlike a failed load.
+        const absl::Status test_nan_status =
+            CheckNoNanFeatureCells(test_ds, absl::GetFlag(FLAGS_label_col));
+        if (!test_nan_status.ok()) {
+          std::cerr << "Error: " << test_csv << ": "
+                    << test_nan_status.message() << "\n";
+          return 1;
+        }
         metric::proto::EvaluationOptions eval_options;
         eval_options.set_task(regression_task ? model::proto::Task::REGRESSION
                                               : model::proto::Task::CLASSIFICATION);

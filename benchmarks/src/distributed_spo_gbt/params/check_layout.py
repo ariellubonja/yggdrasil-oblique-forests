@@ -11,6 +11,7 @@ missing or naming absent files, an inputs.txt entry inside the results tree that
 runs/ dir without README.md, an outdated/ or analysis/ entry its README does not name, a kdd28_params.json _floats label
 that main.tex lacks.
 """
+import glob
 import json
 import os
 import re
@@ -99,7 +100,8 @@ def check(tex_path, root=ROOT, params_path=os.path.join(HERE, "kdd28_params.json
             ents = [e for e, _ in lines if e]
             if not ents and "pending" not in txt.lower():
                 errs.append(f"{rel}/inputs.txt: empty")
-            errs += [f"{rel}/inputs.txt: {e} does not exist" for e in ents if not os.path.exists(os.path.join(repo, e))]
+            errs += [f"{rel}/inputs.txt: {e} does not exist" for e in ents  # a glob entry (cells/*.json) needs one match
+                     if not (glob.glob(os.path.join(repo, e)) if "*" in e else os.path.exists(os.path.join(repo, e)))]
             for e, cross in lines:
                 tree = os.path.relpath(os.path.join(repo, e), root) if e else os.pardir
                 if tree.split(os.sep)[0] == os.pardir:

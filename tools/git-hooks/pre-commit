@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Backstop: output gate + results layout, only when the commit touches results, generators or params.
+# Inactive until linked: ln -s ../../tools/git-hooks/pre-commit "$(git rev-parse --git-common-dir)/hooks/pre-commit"
+set -uo pipefail
+ROOT=$(git rev-parse --show-toplevel)
+P=$ROOT/benchmarks/src/distributed_spo_gbt/params
+if ! git diff --cached --name-only | grep -qE '^(benchmarks/results/kdd28/|benchmarks/src/distributed_spo_gbt/(paper|params)/)'; then
+  exit 0
+fi
+rc=0
+python3 "$P/output_gate.py" --root "$ROOT" || rc=1
+python3 "$P/check_layout.py" --root "$ROOT/benchmarks/results/kdd28" || rc=1
+[ $rc -eq 0 ] || echo "pre-commit: output gate or layout check failed (lines above). Fix, or commit with --no-verify and say why." >&2
+exit $rc

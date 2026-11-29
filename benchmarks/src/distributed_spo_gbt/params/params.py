@@ -10,6 +10,7 @@
   python3 params.py selftest                               # exit 1 unless the matcher / checks behave (stdlib only)
   python3 params.py check-eval <csv> [--suite <name>]       # WARN eval-suite: lines where rows differ from an eval suite
   python3 params.py backfill-eval <csv> [--suite <name>]    # append eval columns from the suite manifest (pre-11-04 CSVs)
+  python3 params.py check-prep <folds_root> [ds ...] [--source_root DIR]  # imputed fold cells = float32(train-fold mean)
   python3 params.py check-effective <profile> <log> [F=.. W=..] [<stamp col>=<value> ...]
                                                            # exit 2 + field=got (profile: expected) on drift; col=value
                                                            # = the script's own knob (e.g. trees=$TREES) replaces the profile
@@ -858,6 +859,14 @@ def main(argv):
         label = os.path.basename(os.path.dirname(os.path.abspath(argv[2]))) + "/" + os.path.basename(argv[2])
         evalsuite.reference_note(suite, label, db=db)
         evalsuite.check_csv(argv[2], suite, label)
+    elif cmd == "check-prep":
+        if len(argv) < 3:
+            sys.exit("usage: params.py check-prep <folds_root> [dataset ...] [--source_root <dir> ...]")
+        roots = [argv[i + 1] for i, a in enumerate(argv) if a == "--source_root"]
+        pos = [a for i, a in enumerate(argv[2:], 2) if not a.startswith("--") and argv[i - 1] != "--source_root"]
+        roots = roots or [os.path.join(REPO, f"benchmarks/data/{s}_binary_csv") for s in ("tabarena", "tabred")]
+        import prep_check
+        sys.exit(prep_check.main(pos[0], roots, pos[1:]))
     elif cmd == "backfill-eval":
         evalsuite.backfill_csv(argv[2], argv[argv.index("--suite") + 1] if "--suite" in argv else
                                evalsuite.load_db()["reference"])
