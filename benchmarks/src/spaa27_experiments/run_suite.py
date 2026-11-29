@@ -140,6 +140,14 @@ def _fold_column_means(df: "pd.DataFrame", feature_cols: list[str]) -> "pd.Serie
     return df[feature_cols].mean(skipna=True).fillna(0.0)
 
 
+def _fold_categorical_modes(df: "pd.DataFrame", cat_cols: list[str]) -> "pd.Series":
+    """Per categorical column, the most frequent code in `df` (a train fold), ties -> smallest code (= alphabetically
+    first category). Codes are a bijection of the observed categories, so this equals imputing the most frequent
+    category before numbering. YDF GLOBAL_IMPUTATION does the same (user directive 2026-11-29). All-NaN -> 0.0."""
+    import pandas as pd
+    return pd.Series({c: (df[c].mode().min() if df[c].notna().any() else 0.0) for c in cat_cols}, dtype="float64")
+
+
 def _impute_fold(df: "pd.DataFrame", feature_cols: list[str],
                   means: "pd.Series") -> tuple["pd.DataFrame", int]:
     """Fill NaN feature cells in `df` with `means` (always the TRAIN fold's
@@ -214,6 +222,12 @@ def make_folds(dataset_name: str, train_csv: str, label_col: str, folds: int,
     # silently reuse a stale (unimputed or differently-imputed) cached split.
     expected = {"chrono": chrono, "source": train_csv, "label_col": label_col,
                 "have_train_nan_source": have_nan_source}
+    # 2026-11-29: categorical NaN -> training-fold most frequent category (only datasets whose categorical columns have
+    # NaN carry categorical_columns.json, so other datasets keep their folds.json and CSV bytes).
+    cat_json = os.path.join(os.path.dirname(train_csv), "categorical_columns.json")
+    cat_cols = json.load(open(cat_json))["categorical"] if have_nan_source and os.path.isfile(cat_json) else []
+    if cat_cols:
+        expected["categorical_nan_policy"] = "train_fold_mode"
     if chrono:
         expected["holdout_frac"] = holdout_frac
     else:
@@ -268,6 +282,9 @@ def make_folds(dataset_name: str, train_csv: str, label_col: str, folds: int,
         test_df = df.iloc[test_idx]
 
         means = _fold_column_means(train_df, feature_cols)
+        if cat_cols:
+            means[cat_cols] = _fold_categorical_modes(train_df, cat_cols)
+        n_cat = int(train_df[cat_cols].isna().sum().sum()) if cat_cols else 0
         train_df, n_imp_train = _impute_fold(train_df, feature_cols, means)
         test_df, n_imp_test = _impute_fold(test_df, feature_cols, means)
 
@@ -276,6 +293,8 @@ def make_folds(dataset_name: str, train_csv: str, label_col: str, folds: int,
 
         record = {"n_nan_cells_imputed_train": n_imp_train,
                   "n_nan_cells_imputed_test": n_imp_test}
+        if cat_cols:
+            record["n_categorical_nan_cells_mode_imputed_train"] = n_cat
         if chrono:
             record["train_range"] = [int(train_idx[0]), int(train_idx[-1]) + 1] \
                 if len(train_idx) else [0, 0]

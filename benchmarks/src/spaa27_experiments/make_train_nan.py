@@ -64,6 +64,24 @@ def load_raw(suite: str, name: str) -> tuple[pd.DataFrame, pd.Series]:
     return df[keep], df[target]
 
 
+def write_categorical_columns(suite, name, X, feats, ddir) -> None:
+    """categorical_columns.json = categorical columns with NaN cells, for run_suite.make_folds' training-fold mode
+    imputation (YDF GLOBAL_IMPUTATION, user directive 2026-11-29). Categorical = OpenML is_categorical or non-numeric
+    dtype (TabArena), cat_* (TabReD), as build_kdd28_categoricals.py. Written only when such a column has NaN."""
+    if suite == "tabred":
+        cat = [c for c in X.columns if c.startswith("cat_")]
+    else:
+        info = json.load(open(os.path.join(REPO, "benchmarks/data/tabarena", name, "info.json")))
+        cat = [c for c in X.columns if info["columns"].get(c, {}).get("is_categorical", False) or X[c].dtype.kind not in "iuf"]
+    pos = {c: i for i, c in enumerate(X.columns)}
+    cat = [feats.columns[pos[c]] for c in cat]  # names as written in train_nan.csv
+    with_nan = [c for c in cat if feats[c].isna().any()]
+    if with_nan:
+        with open(os.path.join(ddir, "categorical_columns.json"), "w") as f:
+            json.dump({"categorical": cat, "categorical_with_nan": with_nan}, f, indent=1)
+        print(f"  {name}: {len(with_nan)} of {len(cat)} categorical columns have NaN -> categorical_columns.json")
+
+
 def build(suite: str, name: str) -> None:
     ddir = os.path.join(SUITES[suite], name)
     meta = json.load(open(os.path.join(ddir, "meta.json")))
@@ -96,6 +114,7 @@ def build(suite: str, name: str) -> None:
     exp = np.broadcast_to(col_means, new_X.shape)[nan]
     if not np.allclose(imputed, exp, rtol=1e-5, atol=1e-6):
         print(f"  note: {name}: imputed cells differ from column means by up to {np.max(np.abs(imputed-exp)):.3g} (float32 mean rounding)")
+    write_categorical_columns(suite, name, X, feats, ddir)
     feats[meta["label_col"]] = lab.to_numpy()
     out = os.path.join(ddir, "train_nan.csv")
     feats.to_csv(out, index=False, float_format="%.9g", na_rep="")
