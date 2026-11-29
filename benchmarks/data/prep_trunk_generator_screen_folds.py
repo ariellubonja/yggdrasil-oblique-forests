@@ -78,6 +78,8 @@ def bayes_auc(sim, d):
 
 
 def solve_m(sim, k, rho, auc):
+    # Not in treeple (0.10.3, datasets/hyppo.py): it takes mu_0/mu_1 directly, so separability grows with k.
+    # Here m is solved so the Bayes AUC equals the target, then used as treeple's mu_0 = -m, mu_1 = +m.
     from scipy import optimize
     q = maha2(k, rho)
     d = optimize.brentq(lambda d: bayes_auc(sim, d) - auc, 1e-9, 20, xtol=1e-14)
@@ -85,6 +87,9 @@ def solve_m(sim, k, rho, auc):
 
 
 def generate(name, e):
+    # treeple equivalent: shift = make_trunk_classification(n, F, k, mu_0=-m, mu_1=m, rho=rho, band_type="ar").
+    # Same distribution, different bytes: own RNG stream, float32 (treeple float64), labels shuffled
+    # (treeple stacks class 0 then class 1). scaling_factor is fixed at 1.
     n, F, k, rho, sim = e["rows"], e["cols"], e["k"], e["rho"], e["sim"]
     m, q = solve_m(sim, k, rho, e["bayes_auc"])
     seed = zlib.crc32(name.encode())
@@ -95,12 +100,16 @@ def generate(name, e):
     X = rng.standard_normal((n, F), dtype=np.float32)
     if rho:
         c = np.float32(math.sqrt(1 - rho * rho))
+        # = treeple band_type="ar" (cov rho^|i-j|), built recursively instead of multivariate_normal.
+        # treeple's default band_type="ma" (neighbours only) is not used.
         for j in range(1, k):  # AR(1): unit variance, corr rho^|i-j|
             X[:, j] = np.float32(rho) * X[:, j - 1] + c * X[:, j]
     shift = (m * mu_dir(k)).astype(np.float32)
     if sim == "shift":
         sign = (2 * y.astype(np.float32) - 1)
     else:
+        # = make_trunk_mixture_classification(mu_0=-m, mu_1=m, mix=0.5, band_type="ar"): class 0 at N(0, cov),
+        # class 1 at +-m*mu with probability 1/2 each, drawn per row.
         sign = np.where(y == 1, rng.choice(np.array([-1, 1], np.float32), n), 0).astype(np.float32)
     X[:, :k] += sign[:, None] * shift[None, :]
     return X, y, dict(m=m, maha2=q, seed=seed)
