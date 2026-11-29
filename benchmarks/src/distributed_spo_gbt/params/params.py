@@ -18,8 +18,9 @@ Run scripts source drift.sh (shell) or call preflight()/check_cell() (Python): e
 ALLOW_DRIFT=1 warns and stamps the row's profile as <profile>!drift, which check_rows refuses.
 Profiles are named <profile> or <profile>.<arm>; an arm overrides its parent's fields. Python 3 stdlib only.
 Eval suites (datasets, folds, file hashes, metric code; eval_suites.json, evalsuite.py): generators declare one with
---eval_suite (add_profile_arg), check_rows exits 2 on identity mismatches (--off_paper "<reason>" turns them into
-warnings) and setup_line names it.
+--eval_suite (add_profile_arg), check_rows exits 2 on identity mismatches and setup_line names it. A generator is
+main tier (exact suite rows only) unless eval_suites.json _generators declares {"tier": "appendix", "transforms": [...]}:
+then it also reads rows on those registered transforms of the suite's folds and may cover a dataset subset.
 """
 import json
 import math
@@ -310,20 +311,34 @@ def check_rows(rows, profile, allowed, label, arm_of=None, ctx_of=None, columns=
 
 # ---------------------------------------------------------------- eval suite of a generator (warnings only)
 
-_EVAL = {"suite": None, "who": "", "seen": {}, "off_paper": "", "subset": None}  # subset: datasets a row-subset float covers
+# subset: datasets a row-subset float covers. tier/transforms: the generator's eval_suites.json _generators declaration
+_EVAL = {"suite": None, "who": "", "seen": {}, "subset": None, "tier": "main", "transforms": ()}
 
 
 def _declare_eval(name, script):
     """argparse type of --eval_suite: records the generator's suite and notes once when it is not the reference."""
     if not name or name == "none":
         return None
+    import argparse
     try:
-        evalsuite.load_suite(name)
+        spec = evalsuite.load_suite(name)
     except KeyError as e:
-        import argparse
         raise argparse.ArgumentTypeError(e.args[0])
+    decl = evalsuite.generator_decl(script)
+    if decl["tier"] not in ("main", "appendix"):
+        raise argparse.ArgumentTypeError(f"{os.path.basename(script)}: unknown tier {decl['tier']!r} in eval_suites.json")
+    if decl["tier"] == "main" and (decl["transforms"] or spec.get("tier", "main") != "main"):
+        raise argparse.ArgumentTypeError(
+            f"{os.path.basename(script)} is a main-tier generator: it cannot declare transforms {list(decl['transforms'])} "
+            f"or the {spec.get('tier', 'main')}-tier suite {name}. Declare it \"tier\": \"appendix\" in eval_suites.json "
+            "_generators, or change the suite itself and rerun the main body")
+    if decl["transforms"]:
+        import transforms
+        unknown = [t for t in decl["transforms"] if t not in transforms.REGISTRY]
+        if unknown:
+            raise argparse.ArgumentTypeError(f"{os.path.basename(script)}: transforms {unknown} are not in transforms.py")
     if _EVAL["suite"] != name:  # parse_intermixed_args converts the default twice
-        _EVAL.update(suite=name, who=os.path.basename(script))
+        _EVAL.update(suite=name, who=os.path.basename(script), tier=decl["tier"], transforms=decl["transforms"])
         evalsuite.reference_note(name, _EVAL["who"])
     return name
 
@@ -334,19 +349,22 @@ def _eval_rows(rows, label, exp=None):
     if not _EVAL["suite"]:
         return
     spec = evalsuite.load_suite(_EVAL["suite"])
-    if _EVAL["subset"] is not None:  # coverage checked over the float's own rows only (2026-11-21)
-        spec = dict(spec, datasets={d: f for d, f in spec["datasets"].items() if d in _EVAL["subset"]})
+    subset = _EVAL["subset"]
+    if subset is None and _EVAL["tier"] == "appendix":  # an appendix float may cover a dataset subset (all folds of each)
+        subset = {evalsuite._v(r, "dataset") for r in rows}
+    if subset is not None:  # coverage checked over the float's own rows only (2026-11-21)
+        spec = dict(spec, datasets={d: f for d, f in spec["datasets"].items() if d in subset})
     for n, p in (exp or {}).items():
         vr, es = p.get("validation_set_ratio"), p.get("early_stopping")
         if spec.get("validation") == "none" and vr not in (None, 0):
             evalsuite.warn(f"{label}: profile {n} has validation_set_ratio={_fmt(vr)} (suite: none)")
         if spec.get("early_stopping") == "none" and es is not None and str(es).upper() != "NONE":
             evalsuite.warn(f"{label}: profile {n} has early_stopping={es} (suite: none)")
-    evalsuite.check_rows(rows, spec, label, max_lines=10, strict=not _EVAL["off_paper"])
+    evalsuite.check_rows(rows, spec, label, max_lines=10, strict=True, transforms=_EVAL["transforms"])
     seen = _EVAL["seen"]
     before = len(seen)
     for r in rows:
-        k = evalsuite._v(r, "eval_suite") or "unstamped"
+        k = evalsuite.split_stamp(evalsuite._v(r, "eval_suite"))[0] or "unstamped"  # declared transforms are one suite
         seen[k] = seen.get(k, 0) + 1
     if len(seen) > 1 and len(seen) > before and before:
         evalsuite.warn(f"{_EVAL['who']}: table mixes eval suites across inputs: "
@@ -568,8 +586,8 @@ def setup_line(profile, arms=()):
         line += f" | {a}: {', '.join(diff) if diff else 'same'}"
     if _EVAL["suite"]:
         line += f" | eval suite {_EVAL['suite']}"
-    if _EVAL["off_paper"]:
-        line += f" | OFF-PAPER: {_EVAL['off_paper']}"
+    if _EVAL["tier"] == "appendix":
+        line += " | appendix tier" + (f", fold transforms {', '.join(_EVAL['transforms'])}" if _EVAL["transforms"] else "")
     return line
 
 
@@ -585,11 +603,9 @@ def add_setup(text, line):
 def add_profile_arg(ap, script):
     ap.add_argument("--profile", default=generator_profile(script),
                     help="kdd28_params.json profile the input CSVs must match (default: %(default)s)")
-    ap.add_argument("--eval_suite", default=evalsuite.load_db()["_generators"].get(os.path.basename(script), ""),
+    ap.add_argument("--eval_suite", default=evalsuite.generator_decl(script)["suite"],
                     type=lambda s: _declare_eval(s, script),
                     help="eval_suites.json suite the table declares, exits 2 on rows that differ (default: %(default)s)")
-    ap.add_argument("--off_paper", default="", type=lambda s: _EVAL.update(off_paper=s) or s,
-                    help="reason: an off-paper study, eval-suite mismatches only warn and the setup line says OFF-PAPER")
 
 
 # ---------------------------------------------------------------- CLI
@@ -800,7 +816,14 @@ def _eval_selftest(code):
     cases += [("strict: matching table passes", stops(good), 0),
               ("strict: dataset not in suite stops", stops(good + [dict(good[2], dataset="C")]), 2),
               ("strict: other fold hash stops", stops([good[0], other, good[2]]), 2),
-              ("strict: off-paper row stops", stops(good[:2] + [dict(good[2], eval_suite="off-paper:x")]), 2),
+              ("strict: legacy off-paper row stops", stops(good[:2] + [dict(good[2], eval_suite="off-paper:x")]), 2),
+              ("strict: derived row stops a main-tier check", stops(good[:2] + [dict(good[2], eval_suite=f"{spec['name']}~mean_label")]), 2),
+              ("strict: declared transform passes", stops(good[:2] + [dict(good[2], eval_suite=f"{spec['name']}~mean_label")],
+                                                         transforms=("mean_label",)), 0),
+              ("strict: undeclared transform stops", stops(good[:2] + [dict(good[2], eval_suite=f"{spec['name']}~mean_label")],
+                                                          transforms=("drop_categoricals",)), 2),
+              ("strict: derived row of another suite stops", stops(good[:2] + [dict(good[2], eval_suite="other~mean_label")],
+                                                                  transforms=("mean_label",)), 2),
               ("strict: dataset subset stops", stops(good[:2]), 2),
               ("strict: subset passes without coverage", stops(good[:2], coverage=False), 0),
               ("strict: unstamped rows only warn", stops([{k: v for k, v in r.items() if k not in evalsuite.COLUMNS}

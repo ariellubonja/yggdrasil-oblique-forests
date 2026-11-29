@@ -15,6 +15,8 @@ if [ -n "${BASE:-}" ]; then SIDES="old new"; echo "argv equivalence: BASE=$(git 
 else SIDES=new; echo "argv check: working tree vs $GOLD$([ $UPDATE = 1 ] && echo ' (UPDATE)'), sandbox $W"; fi
 # Stubs print a fixed effective-params line, so the scripts' drift checks run with ALLOW_DRIFT=1 (warn only).
 if [ "${REAL:-0}" = 1 ]; then unset ALLOW_DRIFT; SIDES=new; else export ALLOW_DRIFT=1; fi
+# Stub data is in no eval suite: the EC2 driver accepts that only with this flag AND shell-stub binaries (evalsuite.stub_mode).
+export KDD28_ARGV_CHECK_STUB=1
 EFF_O='echo "I0 effective-params: num_trees=1 max_depth=1 min_examples=1 num_candidate_attributes=1 split=EXACT spo_exponent=1 spo_max=1 spo_density=1 spo_min=1 validation_set_ratio=0 early_stopping=NONE seed=1"'
 EFF_D='echo "I0 effective-params: num_trees=1 max_depth=1 min_examples=1 num_candidate_attributes=1 split=EXACT spo_exponent=1 spo_max=1 spo_density=1 spo_min=1 seed=1 split_budget=false local_projection_count=true column_replication=0"'
 [ "${REAL:-0}" = 1 ] && { EFF_O="$REPO/bazel-bin/examples/train_oblique_forest \"\$@\" --print_params_only 2>&1 | grep effective-params || exit 1"
@@ -128,21 +130,21 @@ run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
     cc18_aa_spo) FOLDS="0 1" bash benchmarks/src/cc18_aa_spo_gbt/run_cc18_aa_spo_gbt.sh "$D/cc18aa" "$STUB/train_oblique_forest"; rm -rf "$D/cc18aa/logs" "$D/cc18aa/models" "$D/cc18aa/results.csv" ;;
     cc18_exact300) ARMS=spo_harness_exact300 bash benchmarks/src/cc18_aa_spo_gbt/run_cc18_aa_spo_gbt.sh "$D/cc18aa" "$STUB/train_oblique_forest"; rm -rf "$D/cc18aa/logs" "$D/cc18aa/models" "$D/cc18aa/results.csv" ;;
     kdd28_ydf_ec2) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" --cc18_fold0 "$D/cc18" \
-                     --cc18_10fold "$D/cc18aa/data" --cpus 4 --off_paper stub-data ;;
+                     --cc18_10fold "$D/cc18aa/data" --cpus 4 ;;
     kdd28_ydf_distacc_aaspo) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
-                     --cc18_fold0 "$D/cc18" --cc18_10fold "$D/cc18aa/data" --cpus 4 --off_paper stub-data --tables distacc_aaspo ;;
+                     --cc18_fold0 "$D/cc18" --cc18_10fold "$D/cc18aa/data" --cpus 4 --tables distacc_aaspo ;;
     kdd28_ydf_distacc_exact300) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
-                     --cc18_fold0 "$D/cc18" --cc18_10fold "$D/cc18aa/data" --cpus 4 --off_paper stub-data --tables distacc_exact300 ;;
+                     --cc18_fold0 "$D/cc18" --cc18_10fold "$D/cc18aa/data" --cpus 4 --tables distacc_exact300 ;;
     kdd28_ydf_colrep_distacc) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
-                     --cc18_fold0 "$D/cc18" --cc18_10fold "$D/cc18aa/data" --cpus 4 --off_paper stub-data --tables colrep_distacc --colrep_r0 dsA:0 ;;
+                     --cc18_fold0 "$D/cc18" --cc18_10fold "$D/cc18aa/data" --cpus 4 --tables colrep_distacc --colrep_r0 dsA:0 ;;
     kdd28_hao_cc18) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --cc18_10fold "$D/cc18aa/data" \
-                     --tables cc18 --profile kdd28_hao --seed 3 --cpus 4 --off_paper stub-data ;;
+                     --tables cc18 --profile kdd28_hao --seed 3 --cpus 4 ;;
     kdd28_ydf_reg) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
-                     --tables reg --seed 2 --cpus 4 --off_paper stub-data ;;
+                     --tables reg --seed 2 --cpus 4 ;;
     kdd28_hao_reg) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
-                     --tables reg --profile kdd28_hao --reg_arms SPO,AA+SPO --seed 4 --cpus 4 --off_paper stub-data ;;
+                     --tables reg --profile kdd28_hao --reg_arms SPO,AA+SPO --seed 4 --cpus 4 ;;
     kdd28_ydf_cross_network) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --cc18_fold0 "$D/cc18" \
-                     --tables cross_network --cpus 4 --off_paper stub-data ;;
+                     --tables cross_network --cpus 4 ;;
     cc18_gbt) python3 benchmarks/src/cc18_gbt_feature_study/run_cc18_gbt.py --jobs 1; rm -rf "$W/home/featstudy" ;;
     train_cells) (cd $DS/runtime_vertex_ai/vertex_build && PYTHONPATH=$T/pystub python3 train_cells.py --data gs://b/cc18 --out gs://b/runs/x/s2 --seed 2 --levels 0,1) ;;
     train_cells_nosplit) (cd $DS/runtime_vertex_ai/vertex_build && PYTHONPATH=$T/pystub python3 train_cells.py --data gs://b/cc18 --out gs://b/runs/x/s1 --seed 1 \

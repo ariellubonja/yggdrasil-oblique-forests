@@ -1,7 +1,11 @@
 """KDD28 eval suites (eval_suites.json): datasets, folds, fold-file sha256, seeds, metric code, validation, early
 stopping a comparable accuracy table shares. Identity mismatches (dataset, fold, file hash, metric, seed, validation,
-early stopping, suite, coverage) exit 2 ("STOP eval-suite:") unless the run is declared off-paper; provenance notes
-(unstamped rows) only warn. Stamps: eval_suite, data_sha (<train sha256[:16]>+<test sha256[:16]>), metric_impl.
+early stopping, suite, coverage) exit 2 ("STOP eval-suite:"); provenance notes (unstamped rows) only warn.
+Stamps: eval_suite, data_sha (<train sha256[:16]>+<test sha256[:16]>), metric_impl.
+Two tiers (user decision 2026-11-29, --off_paper removed): a main-tier float reads rows of its exact suite only. An
+appendix-tier float (eval_suites.json _generators: {"suite", "tier": "appendix", "transforms"}) may also read rows on
+registered transforms of the suite's folds (eval_suite=<suite>~<transform>, data_sha = the SOURCE folds, transforms.py)
+and a dataset subset. New datasets get their own registered suite ("tier": "appendix"). Every check runs in both tiers.
 REPLICABILITY.md section K."""
 import collections
 import concurrent.futures
@@ -16,7 +20,10 @@ DB_PATH = os.path.join(HERE, "eval_suites.json")
 COLUMNS = ["eval_suite", "data_sha", "metric_impl"]
 PREFIX = "WARN eval-suite:"
 STOP_PREFIX = "STOP eval-suite:"
-OFF_PAPER = "off-paper:"  # eval_suite stamp of rows run with --off_paper "<reason>"
+LEGACY_OFF_PAPER = "off-paper:"  # stamp of pre-2026-11-29 --off_paper rows: no float reads them
+DERIVED_SEP = "~"  # <suite>~<transform>: rows on a registered transform of the suite's folds (appendix tier)
+STUB = "argv-check-stub"  # stamp of check_argv_equivalence.sh rows (stub binaries): no float reads them
+STUB_ENV = "KDD28_ARGV_CHECK_STUB"
 # binary basename -> metric implementation id (eval_suites.json "metric_impls")
 BINARY_METRIC = {"train_oblique_forest": "ydf_eval_v1", "train_distributed_gbt": "ydf_eval_v1"}
 NO_VALIDATION = ("", "-", "0", "0.0", "none")
@@ -73,6 +80,32 @@ def load_suite(suite, db=None):
     return spec
 
 
+def split_stamp(es):
+    """eval_suite stamp -> (suite, transform or '')."""
+    base, _, tr = (es or "").partition(DERIVED_SEP)
+    return base, tr
+
+
+def generator_decl(script, db=None):
+    """A generator's eval declaration {"suite", "tier", "transforms"} from eval_suites.json _generators."""
+    v = (db or load_db())["_generators"].get(os.path.basename(script), "")
+    d = dict(v) if isinstance(v, dict) else {"suite": v}
+    d.setdefault("tier", "main")
+    d["transforms"] = tuple(d.get("transforms", ()))
+    return d
+
+
+def stub_mode(binary):
+    """True only for check_argv_equivalence.sh: the env flag is set AND the binary is a shell stub, never a real one."""
+    if os.environ.get(STUB_ENV) != "1":
+        return False
+    try:
+        with open(binary, "rb") as f:
+            return f.read(2) == b"#!"
+    except OSError:
+        return False
+
+
 def expected_sha(spec, dataset, fold):
     """data_sha the suite records for (dataset, fold), or None when it records no hash for those files."""
     files = [spec["files"][s].format(dataset=dataset, fold=fold) for s in ("train", "test")]
@@ -112,11 +145,12 @@ def _fold(spec, r, ds):
     return folds[0] if len(folds) == 1 else None
 
 
-def check_rows(rows, suite, label, max_lines=40, out=None, strict=False, coverage=True):
+def check_rows(rows, suite, label, max_lines=40, out=None, strict=False, coverage=True, transforms=()):
     """Reports per dataset where rows differ from the suite (dataset, fold, data_sha, metric_impl, seed, validation,
     early stopping), coverage gaps, unstamped rows and mixed eval_suite values. Returns the lines.
     strict: identity mismatches print STOP lines and exit 2 (unstamped rows stay a WARN). coverage=False skips the
-    missing-dataset/fold check (driver runs restricted with --only)."""
+    missing-dataset/fold check (driver runs restricted with --only). transforms: derived-data stamps
+    (<suite>~<transform>) an appendix-tier float declares, any other derived row is an identity mismatch."""
     out = [] if out is None else out
     fatal = []
 
@@ -134,11 +168,13 @@ def check_rows(rows, suite, label, max_lines=40, out=None, strict=False, coverag
         warn(f"{label}: unstamped eval: {len(rows) - len(stamped)} of {len(rows)} rows have no eval_suite/data_sha/"
              "metric_impl, checked on dataset, fold, seed, validation, early stopping only", out)
     seen = collections.Counter(_v(r, "eval_suite") or "unstamped" for r in rows)
-    if len(seen) > 1:
+    declared = {name} | {f"{name}{DERIVED_SEP}{t}" for t in transforms}
+    if len(seen) > 1 and not set(seen) <= declared:
         # a row from another suite is an identity mismatch below (eval_suite=...), this line is the overview
         warn(f"{label}: mixes eval suites: " + ", ".join(f"{k} ({n} rows)" for k, n in seen.most_common()), out)
     probs, not_in, folds_seen = collections.defaultdict(collections.Counter), collections.Counter(), collections.defaultdict(set)
     bad_folds = collections.defaultdict(collections.Counter)
+    legacy_rows = collections.Counter()
     # Legacy CC18 CSVs use bare names ("Bioresponse"), the suite uses "task_<id>_Bioresponse".
     bare = {d.split("_", 2)[2]: d for d in spec["datasets"] if d.startswith("task_") and d.count("_") >= 2}
     for r in rows:
@@ -155,12 +191,18 @@ def check_rows(rows, suite, label, max_lines=40, out=None, strict=False, coverag
         else:
             folds_seen[ds].add(f)
         es = _v(r, "eval_suite")
-        if es and es != name and es != spec.get("members", {}).get(ds):
+        base, tr = split_stamp(es)
+        if es and base != name and base != spec.get("members", {}).get(ds):
             p[f"eval_suite={es}"] += 1
+        elif tr and tr not in transforms:
+            p[f"eval_suite={es} (derived data: only an appendix-tier float declaring transform {tr} reads it)"] += 1
         sha = _v(r, "data_sha")
         if sha and f is not None:
             want = expected_sha(spec, ds, f)
-            if want is not None and sha != want:
+            legacy = spec.get("legacy_data_sha", {}).get(ds, {}).get(str(f))
+            if want is not None and sha != want and sha == legacy:  # pre-2026-11-29 categorical NaN folds
+                legacy_rows[ds] += 1
+            elif want is not None and sha != want:
                 p[f"fold {f} data_sha={sha} (suite: {want})"] += 1
         mi = _v(r, "metric_impl")
         if es and mi != spec["metric_impl"]:
@@ -174,6 +216,8 @@ def check_rows(rows, suite, label, max_lines=40, out=None, strict=False, coverag
         est = _v(r, "eff_early_stopping", "early_stopping")
         if spec.get("early_stopping") == "none" and est not in NO_EARLY_STOP:
             p[f"early_stopping={est} (suite: none)"] += 1
+    for ds, n in sorted(legacy_rows.items()):
+        warn(f"{label}: {ds}: {n} rows on legacy folds. {spec.get('legacy_note', '')}", out)
     if not_in:
         names = sorted(not_in)
         bad(f"{label}: {len(names)} datasets not in suite {name} ({sum(not_in.values())} rows): "
@@ -194,8 +238,9 @@ def check_rows(rows, suite, label, max_lines=40, out=None, strict=False, coverag
         warn(f"{label}: ... {len(lines) - max_lines} more dataset lines", out)
     if fatal and strict:
         print(f"{STOP_PREFIX} {label}: {len(fatal)} identity mismatch(es) with suite {name} (lines above). The number "
-              f"would not be the one the float claims. Fix the inputs, or rerun with --off_paper \"<reason>\" for an "
-              "off-paper study (no paper generator reads off-paper rows).", file=sys.stderr)
+              f"would not be the one the float claims. Fix the inputs. An experiment that changes the data or the "
+              "datasets goes in an appendix-tier float: a registered transform (transforms.py) or its own suite "
+              "(eval_suites.json, REPLICABILITY.md section K).", file=sys.stderr)
         sys.exit(2)
     if not out:
         print(f"OK eval-suite: {label}: {len(rows)} rows match suite {name} (dataset, fold, data_sha, metric_impl, "
@@ -298,10 +343,11 @@ def _flag(argv, *names):
     return None
 
 
-def plan_row(table, key, argv, sha):
-    """Planned result row of one cell (what check_rows sees), from its key and argv."""
+def plan_row(table, key, argv, sha, src=None):
+    """Planned result row of one cell (what check_rows sees), from its key and argv. src: (train, test) source fold
+    files of a derived cell, whose data_sha the row carries (the suite records the source, not the transform)."""
     binary = os.path.basename(argv[0])
-    tr, te = _flag(argv, "--train_csv"), _flag(argv, "--test_csv")
+    tr, te = src or (_flag(argv, "--train_csv"), _flag(argv, "--test_csv"))
     if binary == "train_oblique_forest":  # absent flags = the harness defaults (validation 0.1, early stopping on)
         vr, es = _flag(argv, "--validation_set_ratio") or "default", _flag(argv, "--early_stopping") or "default"
     else:  # train_distributed_gbt has no validation split or early stopping (distributed_gradient_boosted_trees.cc:633)
@@ -313,48 +359,63 @@ def plan_row(table, key, argv, sha):
             "metric_impl": BINARY_METRIC.get(binary, f"unknown:{binary}")}
 
 
-def driver_preflight(cells, cache_path=None, suite_override=None, off_paper=None):
-    """cells: [(table, key dict, argv)]. Exits 2 when the plan differs from the table's declared suite
+def driver_preflight(cells, cache_path=None, suite_override=None, stub=False):
+    """cells: [(table, key dict, argv[, derived])]. Exits 2 when the plan differs from the table's declared suite
     (suite_override replaces it for every table) in identity; returns {(table, key tuple): [eval_suite, data_sha,
-    metric_impl]} for the result rows. off_paper: reason; mismatches only warn and rows are stamped off-paper:<reason>.
+    metric_impl]} for the result rows. derived: {"transform", "train", "test", "manifest"} of a cell that trains on
+    transforms.py output: the SOURCE folds (train, test) are checked against the suite, the argv files against the
+    manifest, and the row is stamped <suite>~<transform>. stub: check_argv_equivalence.sh only (see stub_mode).
     Coverage (datasets a run leaves out, e.g. --only) is not checked here: the generators check it."""
     db = load_db()
     by_table = collections.defaultdict(list)
-    for t, key, argv in cells:
-        by_table[t].append((key, argv))
-    files = [f for _, _, argv in cells for f in (_flag(argv, "--train_csv"), _flag(argv, "--test_csv")) if f]
+    for c in cells:
+        by_table[c[0]].append((c[1], c[2], c[3] if len(c) > 3 else None))
+    files = [f for c in cells for f in (_flag(c[2], "--train_csv"), _flag(c[2], "--test_csv")) if f]
+    files += [c[3][s] for c in cells if len(c) > 3 and c[3] for s in ("train", "test")]
     sha = ShaCache(cache_path).get_many(files)
     stamps = {}
     for t, items in by_table.items():
         suite = suite_override or db["_driver_tables"].get(t)
-        rows = [plan_row(t, k, argv, sha) for k, argv in items]
+        rows = [plan_row(t, k, argv, sha, (d["train"], d["test"]) if d else None) for k, argv, d in items]
         if suite is None:
-            warn(f"pre-flight {t}: table declares no eval suite (eval_suites.json _driver_tables), rows unstamped")
-            suite_name = ""
-        else:
-            suite_name = suite
-            reference_note(suite, f"pre-flight {t}", db=db)
-            spec = load_suite(suite, db)
-            nofile = sorted({r["dataset"] for r in rows if not r["data_sha"]})
-            if nofile:
-                warn(f"pre-flight {t}: {len(nofile)} datasets with unreadable fold files (no data_sha): "
-                     + ", ".join(nofile[:12]))
-            badlabel = []
-            if spec.get("label_col"):
-                badlabel = sorted({r["dataset"] for r in rows if r["label"] and r["label"] != spec["label_col"]})
-                if badlabel:
-                    warn(f"pre-flight {t}: label column != {spec['label_col']} for " + ", ".join(badlabel[:12]))
-            strict = not off_paper
-            if strict and (nofile or badlabel):
-                print(f"{STOP_PREFIX} pre-flight {t}: unreadable fold files or wrong label column (lines above)",
-                      file=sys.stderr)
-                sys.exit(2)
-            check_rows([r | {"eval_suite": suite} for r in rows], spec, f"pre-flight {t}", max_lines=20,
-                       strict=strict, coverage=False)
-            if off_paper:
-                suite_name = OFF_PAPER + off_paper
-        for (k, _), r in zip(items, rows):
-            stamps[(t,) + tuple(str(v) for v in k.values())] = [suite_name, r["data_sha"], r["metric_impl"]]
+            print(f"{STOP_PREFIX} pre-flight {t}: table declares no eval suite (eval_suites.json _driver_tables)",
+                  file=sys.stderr)
+            sys.exit(2)
+        reference_note(suite, f"pre-flight {t}", db=db)
+        spec = load_suite(suite, db)
+        nofile = sorted({r["dataset"] for r in rows if not r["data_sha"]})
+        if nofile:
+            warn(f"pre-flight {t}: {len(nofile)} datasets with unreadable fold files (no data_sha): "
+                 + ", ".join(nofile[:12]))
+        badlabel = []
+        if spec.get("label_col"):
+            badlabel = sorted({r["dataset"] for r in rows if r["label"] and r["label"] != spec["label_col"]})
+            if badlabel:
+                warn(f"pre-flight {t}: label column != {spec['label_col']} for " + ", ".join(badlabel[:12]))
+        if not stub and (nofile or badlabel):
+            print(f"{STOP_PREFIX} pre-flight {t}: unreadable fold files or wrong label column (lines above)",
+                  file=sys.stderr)
+            sys.exit(2)
+        check_rows([r | {"eval_suite": suite} for r in rows], spec, f"pre-flight {t}", max_lines=20,
+                   strict=not stub, coverage=False)
+        bad = []
+        for (k, argv, d), r in zip(items, rows):
+            name = suite
+            if d:
+                import transforms
+                tr, te = _flag(argv, "--train_csv"), _flag(argv, "--test_csv")
+                why = transforms.check_derived(d["manifest"], d["transform"], f"{r['dataset']}/fold{r['fold']}",
+                                               r["data_sha"], data_sha(sha.get(tr), sha.get(te)), suite)
+                if why:
+                    bad.append(why)
+                name = f"{suite}{DERIVED_SEP}{d['transform']}"
+            stamps[(t,) + tuple(str(v) for v in k.values())] = [STUB if stub else name, r["data_sha"], r["metric_impl"]]
+        if bad:
+            for why in bad[:20]:
+                warn(f"pre-flight {t}: derived data: {why}")
+            print(f"{STOP_PREFIX} pre-flight {t}: {len(bad)} derived cells are not the registered transform of the "
+                  "suite's folds (lines above)", file=sys.stderr)
+            sys.exit(2)
     return stamps
 
 

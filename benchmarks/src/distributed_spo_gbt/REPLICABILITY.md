@@ -469,9 +469,17 @@ the CC18 suites `params/eval_suites/*.sha256` (hashed from the Mac copies, 2026-
   then `STOP eval-suite:` and exits 2. The driver pre-flight checks each table's plan against its suite
   (`_driver_tables`, or `--eval_suite`) and also stops on unreadable fold files or a wrong label column. It skips
   coverage, since `--only` runs a subset. Generators declare `--eval_suite` (default from `_generators`).
-  `--off_paper "<reason>"` (driver and generators) turns the stops into warnings, stamps driver rows
-  `eval_suite=off-paper:<reason>` (which a strict generator refuses) and appends `| OFF-PAPER: <reason>` to the
-  `% setup:` line. Unstamped rows stay a WARN (provenance, not identity). The `% setup:` line ends with
+  `--off_paper` was removed on 2026-11-29 (user decision): the paper is the notebook, so every float runs every check.
+  Two tiers instead. A **main-tier** generator (`_generators` value = a suite name) reads rows of its exact suite only.
+  An **appendix-tier** generator (`_generators` value = `{"suite", "tier": "appendix", "transforms": [...]}`) may also
+  read rows on registered fold transforms (`params/transforms.py`: `drop_categoricals`, `mean_label`, `mean_label_oof`,
+  stamp `eval_suite=<suite>~<transform>`, data_sha = the SOURCE folds) and may cover a dataset subset. The driver checks
+  the source folds against the suite and the derived files against `<derived>/<transform>/derived_manifest.json` (written
+  by `transforms.py apply`, tied to the sha of `transforms.py`). New datasets get their own registered suite with
+  `"tier": "appendix"`, which only appendix floats read. A setting an appendix float settles graduates by changing the
+  suite or profile and rerunning the main body, never by moving appendix rows into a main float. Legacy
+  `off-paper:<reason>` rows and `argv-check-stub` rows fail the output gate. Unstamped rows stay a WARN (provenance, not
+  identity). The `% setup:` line ends with
   `| eval suite <name>`.
 - Effective-params since 2026-11-05: `train_distributed_gbt` also prints `spo_weights`, `max_unique_discretized`,
   `force_numerical`, `num_workers`, and `train_oblique_forest` prints `spo_weights`. The drift check compares them

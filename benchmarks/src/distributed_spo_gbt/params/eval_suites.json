@@ -1,5 +1,5 @@
 {
- "_doc": "Eval suites of the KDD28 accuracy tables: datasets, fold ids, fold-file sha256, label rule, seeds, metric code, validation, early stopping. evalsuite.py checks rows and run plans against them and only warns ('WARN eval-suite:'). REPLICABILITY.md section K.",
+ "_doc": "Eval suites of the KDD28 accuracy tables: datasets, fold ids, fold-file sha256, label rule, seeds, metric code, validation, early stopping. evalsuite.py checks rows and run plans against them and exits 2 on mismatch ('STOP eval-suite:'). Tiers (2026-11-29): _generators entries are a suite name (main tier: exact suite rows) or {suite, tier: appendix, transforms}: an appendix float also reads rows on those registered transforms (transforms.py, stamp <suite>~<transform>) and may cover a dataset subset. A suite with \"tier\": \"appendix\" (new datasets) is readable only by appendix floats. REPLICABILITY.md section K.",
  "reference": "kdd28_tabarena33",
  "reference_float": "tab:accuracy-hao-vs-ydf-params-single-machine",
  "_driver_tables": {
@@ -11,13 +11,14 @@
   "colrep_single": "kdd28_cc18_fold0",
   "cross_network": "kdd28_cc18_fold0",
   "cc18": "kdd28_cc18_10fold",
-  "reg": "kdd28_regression", "cc18_dist": "kdd28_cc18_10fold", "reg_dist": "kdd28_regression", "colrep_cc18": "kdd28_cc18_10fold", "colrep_reg": "kdd28_regression"
+  "reg": "kdd28_regression", "cc18_dist": "kdd28_cc18_10fold", "reg_dist": "kdd28_regression", "colrep_cc18": "kdd28_cc18_10fold", "colrep_reg": "kdd28_regression", "cathandling": "kdd28_tabarena33"
  },
  "_generators": {
   "make_paper_tables.py": "kdd28_tabarena33",
   "make_column_replication_table.py": "kdd28_cc18_fold0",
   "make_cross_network_table.py": "kdd28_cc18_fold0",
-  "make_cc18_aa_spo_table.py": "kdd28_cc18_10fold"
+  "make_cc18_aa_spo_table.py": "kdd28_cc18_10fold",
+    "make_ordinal_vs_native_table.py": {"suite": "kdd28_tabarena33", "tier": "appendix", "transforms": ["drop_categoricals", "mean_label", "mean_label_oof"], "_note": "tab:ordinal-vs-native: how to handle categorical features (user, 2026-11-29). Datasets with categoricals only"}
  },
  "metric_impls": {
   "ydf_eval_v1": {
@@ -106,9 +107,12 @@
     "test": "{dataset}/fold{fold}_test.csv"
    },
    "hashes": {
-    "manifest": "benchmarks/results/runtime/speedup_map_by_dataset/MANIFEST/inputs.sha256",
+    "manifest": "benchmarks/src/distributed_spo_gbt/params/eval_suites/kdd28_tabarena33.sha256",
     "strip": "/home/ubuntu/spo_vs_gbt/folds/"
    },
+   "categorical_nan_rule": "since 2026-11-29 (user directive): NaN in a categorical column -> the training fold's most frequent category (YDF GLOBAL_IMPUTATION), numeric NaN -> training-fold mean. Changes the folds of Diabetes130US (7 columns) and HR_Analytics_Job_Change_of_Data_Scientists (1 column) only. Manifest before: benchmarks/results/runtime/speedup_map_by_dataset/MANIFEST/inputs.sha256",
+   "legacy_data_sha": {"Diabetes130US": {"0": "19d59e247df99466+0db22334557d6d29", "1": "92080c10cc66b08f+3546a2d148a7b1b4", "2": "2d6e50282b402b25+d8ecc11b572ae6db", "3": "067d69769284f7e5+ad1145afec57ba78", "4": "edb8bd164d3aae86+42d626f3698484ec"}, "HR_Analytics_Job_Change_of_Data_Scientists": {"0": "43b5897a92d7fb0b+bc68eaee572e6ec1", "1": "2760e934caa5d811+af5043b1f744b5ca", "2": "dbef98b6d399abca+d8a9820878d4f929", "3": "d6c523a0bec8e0f1+9197d08bdff45322", "4": "ba523cbabc4f291c+1cac65fc942f6947"}},
+   "legacy_note": "Rows with these data_sha used the pre-2026-11-29 folds, where categorical NaN became the training-fold MEAN code (a fractional code between two categories). They warn instead of stopping. Their accuracy can differ from reruns on the current folds, including the SPAA paper numbers on these two datasets.",
    "data_root": "box ~/spo_vs_gbt/folds",
    "folds_rule": "run_suite.make_folds: 5 CV folds, seed 0. Chronological 80/20 holdout (fold 0 only) for ecom-offers, homecredit-default, homesite-insurance (spaa27_experiments/REPLICABILITY.md section 4)",
    "label_col": "label",

@@ -4,17 +4,21 @@
   python3 output_gate.py [--root REPO] [--baseline FILE]          # exit 1, one "GATE" line per problem
   python3 output_gate.py --print-baseline [--root REPO]           # baseline lines for today's failures
   python3 output_gate.py selftest                                 # exit 1 unless the gate behaves
+  python3 output_gate.py is-generator <path> ...                  # exit 0 if a path is a paper generator (hook trigger)
 
 Accuracy CSV = a CSV under <root>/benchmarks/results/kdd28/runs/ (or named in a float's inputs.txt) with a `dataset`
 column and a test metric column, not under a derived/ dir. It must carry a profile and an eval_suite stamp on every
 row (unstamped is fatal here, unlike params.py/evalsuite.py where it only warns), pass params.check_rows per profile
 and evalsuite.check_rows (strict, no coverage) per suite, and hold one data_sha per (suite, dataset, fold), also across
 the CSVs one float's inputs.txt names. Honest-mistake guards only: stamps are trusted, not re-derived (user, 2026-11-29).
-Rows stamped eval_suite=off-paper:<reason> skip the eval-suite check only. Rows stamped profile=ydfpy:<profile> (ydf Python
-package, ydf_runner.py) need a library_source: a non-fork origin fails on-paper and prints a "⚠️ PIP YDF USED" line on every
-gate run off-paper. Run-dir Python scripts that import ydf must construct ydf_runner.YdfRun. Dockerfiles and shell scripts
+Rows stamped eval_suite=<suite>~<transform> (derived data, appendix tier) are checked against <suite> and need a transform
+registered in transforms.py. Legacy off-paper:<reason> stamps (--off_paper, removed 2026-11-29) and argv-check stub stamps
+fail. Rows stamped profile=ydfpy:<profile> (ydf Python package, ydf_runner.py) need a library_source: a non-fork origin
+fails and prints a "⚠️ PIP YDF USED" line on every gate run. Run-dir Python scripts that import ydf must construct ydf_runner.YdfRun. Dockerfiles and shell scripts
 under benchmarks/ must not pip-install ydf from an index (mark a deliberate upstream install "upstream-ydf-ok: <reason>").
-Generators (paper/{tables,figures}/make_*.py) must be in kdd28_params.json _generators, declare an eval suite, call a profile check and read their float's inputs.txt.
+Generators must be in kdd28_params.json _generators, declare an eval suite, call a profile check and read their float's
+inputs.txt. Generator = a make_*.py in paper/{tables,figures}, or any .py under benchmarks/src or benchmarks/results/kdd28
+(not outdated/, derived/ or this dir) whose source names the KDD28 paper tree or a _body.tex file.
 Baseline: tracked list of today's violations (path, sha256[:16] of the file, reason). A listed file passes only while
 its bytes are unchanged; a listed entry that now passes or is gone is itself an error (remove the line).
 Profile/suite databases always come from this checkout; --root only moves the scanned tree.
@@ -40,6 +44,9 @@ BASELINE = os.path.join(HERE, "output_gate_baseline.txt")
 RUNS = "benchmarks/results/kdd28/runs"
 FLOATS = "benchmarks/results/kdd28/floats"
 GEN_DIRS = ("benchmarks/src/distributed_spo_gbt/paper/tables", "benchmarks/src/distributed_spo_gbt/paper/figures")
+GEN_ROOTS = ("benchmarks/src", "benchmarks/results/kdd28")  # scanned for paper writers outside GEN_DIRS
+GEN_SKIP = ("outdated", "derived", "__pycache__")
+PAPER_MARK = re.compile(r"distributed_spo_gbt_kdd28|_body\.tex")  # source text that marks a KDD28 paper writer
 METRICS = ("test_auc", "test_acc", "test_rmse", "test_logloss")
 YDFPY = "ydfpy:"  # profile-column prefix of ydf Python package rows: never a bare harness profile name
 FORK_PREFIX = "fork:"  # library_source of a package matched to a fork build record (ydf_runner.provenance)
@@ -152,7 +159,7 @@ class Gate:
         pcol = "eff_profile" if "eff_profile" in head else "profile"
         for col, what in ((pcol, "profile"), ("eval_suite", "eval_suite")):
             if col not in head:
-                probs.append(f"unstamped: no {what} column (run through a profile-stamping driver or stamp off-paper)")
+                probs.append(f"unstamped: no {what} column (run through a profile-stamping driver)")
             else:
                 n = sum(1 for r in rows if not (r.get(col) or "").strip())
                 if n:
@@ -184,7 +191,7 @@ class Gate:
         return out
 
     def _library_problems(self, rows, head, pcol, label):
-        """ydfpy: rows name the package origin. Non-fork: on-paper = problem, off-paper = loud line (self.loud)."""
+        """ydfpy: rows name the package origin. Non-fork = problem plus a loud line (self.loud)."""
         py = [r for r in rows if (r.get(pcol) or "").strip().startswith(YDFPY)]
         if not py:
             return []
@@ -193,34 +200,39 @@ class Gate:
         src = [(r.get("library_source") or "").strip() for r in py]
         out = [f"ydf package: {n} of {len(py)} {YDFPY} rows have an empty library_source"
                for n in [src.count("")] if n]
-        on, off, suites = [], [], set()
+        on, suites = [], set()
         for r, s in zip(py, src):
-            es = (r.get("eval_suite") or "").strip()
             if s and not s.startswith(FORK_PREFIX):
-                (off if es.startswith(evalsuite.OFF_PAPER) else on).append(s)
-                suites |= set() if es.startswith(evalsuite.OFF_PAPER) else {es or "<empty>"}
+                on.append(s)
+                suites.add((r.get("eval_suite") or "").strip() or "<empty>")
         if on:
             out.append(f"{PIP_WARN}: {len(on)} {YDFPY} rows on eval_suite {sorted(suites)} (library_source {on[0]!r})")
-        if off:
-            self.loud.append(f"{PIP_WARN}: {label}: {len(off)} of {len(rows)} rows, off-paper (library_source {off[0]!r})")
+            self.loud.append(f"{PIP_WARN}: {label}: {len(on)} of {len(rows)} rows (library_source {on[0]!r})")
         return out
 
     def _eval_problems(self, rows, label):
-        out, groups = [], collections.defaultdict(list)
+        import transforms
+        out, groups, dead = [], collections.defaultdict(list), collections.Counter()
         for r in rows:
             v = (r.get("eval_suite") or "").strip()
-            if v.startswith(evalsuite.OFF_PAPER):
-                if not v[len(evalsuite.OFF_PAPER):].strip():
-                    out.append("off-paper stamp without a reason")
+            if v.startswith(evalsuite.LEGACY_OFF_PAPER) or v == evalsuite.STUB:
+                dead["legacy off-paper" if v != evalsuite.STUB else "argv-check stub"] += 1
             elif v:
                 groups[v].append(r)
-        for suite, grp in sorted(groups.items()):
+        out += [f"{k} stamp on {n} rows: no float may read them (--off_paper was removed 2026-11-29, use an "
+                "appendix-tier transform or suite)" for k, n in sorted(dead.items())]
+        for stamp, grp in sorted(groups.items()):
+            suite, tr = evalsuite.split_stamp(stamp)
             try:
                 spec = self.spec(suite)
             except KeyError as e:
-                out.append(f"eval_suite {suite}: {e.args[0]}")
+                out.append(f"eval_suite {stamp}: {e.args[0]}")
                 continue
-            rc, err = _captured(evalsuite.check_rows, grp, spec, label, max_lines=5, strict=True, coverage=False)
+            if tr and tr not in transforms.REGISTRY:
+                out.append(f"eval_suite {stamp}: transform {tr} is not registered in transforms.py")
+                continue
+            rc, err = _captured(evalsuite.check_rows, grp, spec, label, max_lines=5, strict=True, coverage=False,
+                                transforms=(tr,) if tr else ())
             if rc:
                 out += [f"eval_suite {suite}: " + ln.split(f"{label}: ", 1)[-1] for ln in err
                         if ln.startswith(evalsuite.PREFIX) and "more dataset lines" not in ln][:5]
@@ -286,7 +298,7 @@ class Gate:
                 continue
             for r in rows:
                 es, sha = (r.get("eval_suite") or "").strip(), (r.get("data_sha") or "").strip()
-                if es and sha and not es.startswith(evalsuite.OFF_PAPER):
+                if es and sha and not es.startswith(evalsuite.LEGACY_OFF_PAPER):
                     seen[(es, r.get("dataset"), (r.get("fold") or "").strip())].add(sha)
         return [f"{es}/{ds} fold {f}: {len(s)} different data_sha values across its inputs"
                 for (es, ds, f), s in sorted(seen.items()) if len(s) > 1]
@@ -317,6 +329,23 @@ class Gate:
                 out += [os.path.join(dp, f) for f in sorted(fns) if f.startswith("Dockerfile") or f.endswith(".sh")]
         return sorted(set(out))
 
+    def generators(self):
+        """make_*.py in GEN_DIRS, plus every .py under GEN_ROOTS whose source matches PAPER_MARK."""
+        found = set()
+        for g in GEN_DIRS:
+            gd = os.path.join(self.root, g)
+            found.update(os.path.join(gd, fn) for fn in (os.listdir(gd) if os.path.isdir(gd) else [])
+                         if fn.startswith("make_") and fn.endswith(".py"))
+        own = os.path.relpath(HERE, REPO)  # the gate's own dir names _body.tex in its checks
+        for r in GEN_ROOTS:
+            for dp, dns, fns in os.walk(os.path.join(self.root, r)):
+                dns[:] = sorted(d for d in dns if d not in GEN_SKIP and self.rel(os.path.join(dp, d)) != own)
+                for fn in fns:
+                    p = os.path.join(dp, fn)
+                    if fn.endswith(".py") and PAPER_MARK.search(open(p, errors="replace").read()):
+                        found.add(p)
+        return sorted(found)
+
     # ------------------------------------------------------------ run
     def items(self):
         """{repo-relative path: problems} for every checked item (empty list = passes)."""
@@ -338,11 +367,8 @@ class Gate:
             out[self.rel(inp)] = fprobs[inp] + self.table_sha_problems(lst)
         for p in sorted(csvs):
             out[self.rel(p)] = self.csv_problems(p)
-        for g in GEN_DIRS:
-            gd = os.path.join(self.root, g)
-            for fn in sorted(os.listdir(gd)) if os.path.isdir(gd) else []:
-                if fn.startswith("make_") and fn.endswith(".py"):
-                    out[self.rel(os.path.join(gd, fn))] = self.generator_problems(os.path.join(gd, fn))
+        for p in self.generators():  # a run-dir script can already hold ydf-import problems: keep both
+            out[self.rel(p)] = out.get(self.rel(p), []) + self.generator_problems(p)
         return out
 
 
@@ -407,6 +433,10 @@ def print_baseline(gate):
 def main(argv):
     if argv[1:2] == ["selftest"]:
         return selftest()
+    if argv[1:2] == ["is-generator"]:
+        gens = set(Gate().generators())  # basename match too: the hook cannot resolve a path after a `cd`
+        names = {os.path.basename(g) for g in gens}
+        return 0 if any(os.path.abspath(a) in gens or os.path.basename(a) in names for a in argv[2:]) else 1
     args = argv[1:]
 
     def opt(name, default=None):
@@ -489,14 +519,35 @@ def selftest():
             [good, good[:7] + [good_sha[:-1] + "0", good[8]]])), "different data_sha values"), True))
         cases.append(("other metric_impl fails", has(lambda: put(f"{RUNS}/bad/results.csv", table(
             [good[:8] + ["pandas_rank_auc"]])), "metric_impl=pandas_rank_auc"), True))
-        off = good[:6] + ["off-paper:categorical screen", "", ""]
+        cases.append(("legacy off-paper CSV fails", has(lambda: put(f"{RUNS}/off/results.csv", table(
+            [good[:6] + ["off-paper:categorical screen", "", ""]])), "legacy off-paper stamp on 1 rows"), True))
+        cases.append(("argv-check stub rows fail", has(lambda: put(f"{RUNS}/off/results.csv", table(
+            [good[:6] + [evalsuite.STUB, "", ""]])), "argv-check stub stamp"), True))
         build()
-        put(f"{RUNS}/off/results.csv", table([off]))
-        cases.append(("off-paper CSV passes", run(), []))
-        cases.append(("off-paper without reason fails", has(lambda: put(f"{RUNS}/off/results.csv", table(
-            [good[:6] + ["off-paper:", "", ""]])), "without a reason"), True))
+        put(f"{RUNS}/der/results.csv", table([good[:6] + [suite + "~mean_label"] + good[7:]]))
+        cases.append(("derived row (registered transform, source sha) passes", run(), []))
+        cases.append(("derived row with an unregistered transform fails", has(lambda: put(f"{RUNS}/der/results.csv", table(
+            [good[:6] + [suite + "~my_hack"] + good[7:]])), "transform my_hack is not registered"), True))
+        cases.append(("derived row with a wrong source sha fails", has(lambda: put(f"{RUNS}/der/results.csv", table(
+            [good[:6] + [suite + "~mean_label", "0" * 16 + "+" + "1" * 16, good[8]]])), "data_sha="), True))
         cases.append(("unregistered generator fails", has(lambda: put(f"{GEN_DIRS[1]}/make_x_fig.py", "pass\n"),
                                                           "not registered"), True))
+        # paper writers outside GEN_DIRS are generators too, whatever their name
+        def flagged(rel, src):
+            build()
+            put(rel, src)
+            return any(ln.startswith(f"GATE {rel}: not registered") for ln in run())
+        body = "open('tables/table_x_body.tex', 'w').write(t)\n"
+        cases.append(("study-dir body writer fails", flagged("benchmarks/src/study/table_x.py", body), True))
+        cases.append(("run-dir paper writer fails", flagged(
+            f"{RUNS}/good/tab.py", "OUT = 'paper/distributed_spo_gbt_kdd28/tables'\n"), True))
+        cases.append(("make_*.py that writes no paper output is not gated", flagged(
+            "benchmarks/src/study/make_trunk_dataset.py", "print('rows')\n"), False))
+        cases.append(("outdated/ body writer is not gated", flagged(
+            "benchmarks/results/kdd28/outdated/old/make_t.py", body), False))
+        build()
+        put("benchmarks/src/study/make_trunk_dataset.py", "print('rows')\n")
+        cases.append(("tree with a non-paper make_*.py passes", run(), []))
         # ydf package origin: run scripts, installs, ydfpy: rows
         unwired = "import numpy as np, pandas as pd, ydf\ndef cell():\n    return ydf.GradientBoostedTreesLearner\n"
         cases.append(("unwired `import ydf` run script fails", has(lambda: put(f"{RUNS}/r/run_cells.py", unwired),
@@ -530,15 +581,14 @@ def selftest():
             f"{RUNS}/y/results.csv", table([yrow + ["ydf 0.16.1", pip_src, ""]], yhead)),
             f"{PIP_WARN}: 1 ydfpy: rows on eval_suite ['{suite}']"), True))
         build()
-        put(f"{RUNS}/y/results.csv", table([yrow[:6] + ["off-paper:pypi screen", "", ""] + ["ydf 0.16.1", pip_src, ""]] * 2,
-                                           yhead))
+        put(f"{RUNS}/y/results.csv", table([yrow + ["ydf 0.16.1", pip_src, ""]] * 2, yhead))
         open(os.path.join(t, "baseline.txt"), "w").write("")
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
             rc = main(["output_gate.py", "--root", t, "--baseline", os.path.join(t, "baseline.txt")])
         first = out.getvalue().splitlines()[0]
-        cases.append(("pip origin off-paper passes with a loud first line", (rc, first.startswith(PIP_WARN),
+        cases.append(("pip origin fails with a loud first line", (rc, first.startswith(PIP_WARN),
                       f"{RUNS}/y/results.csv: 2 of 2 rows" in first, err.getvalue().startswith(PIP_WARN)),
-                      (0, True, True, True)))
+                      (1, True, True, True)))
         build()
         bad = put(f"{RUNS}/bad/results.csv", bypass)
         entry = f"{RUNS}/bad/results.csv  {_sha16(bad)}  # legacy\n"

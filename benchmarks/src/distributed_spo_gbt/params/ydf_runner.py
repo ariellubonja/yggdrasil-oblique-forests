@@ -2,7 +2,7 @@
 """Shared helper for accuracy runs that use the ydf Python package instead of the harness binaries.
 
   from ydf_runner import YdfRun
-  run = YdfRun("kdd28_ydf.distacc_single_spo", "kdd28_tabarena33", folds_dir, off_paper=None, acknowledged={...})
+  run = YdfRun("kdd28_ydf.distacc_single_spo", "kdd28_tabarena33", folds_dir, acknowledged={...})
   run.preflight([(dataset, fold), ...])          # fold-file sha256 vs the suite manifest, package provenance; exit 2
   kw = run.learner_kwargs(seed)                  # GBT kwargs built from the profile, then params.check_kwargs
   row = run.stamp(row, dataset, fold, kw)        # profile/eval/library stamp columns, ready for write_csv
@@ -155,10 +155,10 @@ def repo_head():
 
 
 class YdfRun:
-    def __init__(self, profile, suite, folds_dir, off_paper=None, acknowledged=None, dist=None, records=None):
+    def __init__(self, profile, suite, folds_dir, acknowledged=None, dist=None, records=None):
         """acknowledged: {profile field: reason} for non-null profile fields with no package kwarg (e.g. split_type).
         dist / records: stand-ins for the installed distribution and the fork build records (selftest)."""
-        self.profile, self.off_paper, self.folds_dir = profile, off_paper, folds_dir
+        self.profile, self.folds_dir = profile, folds_dir
         self.p = params.load_profile(profile)
         self.spec = suite if isinstance(suite, dict) else evalsuite.load_suite(suite)
         self.lib = provenance(dist, records) if dist is not False else {}
@@ -179,11 +179,7 @@ class YdfRun:
         self.acknowledged = dict(acknowledged or {})
 
     def _stop(self, msg):
-        if self.off_paper:
-            evalsuite.warn(f"ydf_runner (off-paper): {msg}")
-            return
-        print(f"{evalsuite.STOP_PREFIX} ydf_runner: {msg}. Rerun with --off_paper \"<reason>\" for an off-paper study.",
-              file=sys.stderr)
+        print(f"{evalsuite.STOP_PREFIX} ydf_runner: {msg}.", file=sys.stderr)
         sys.exit(2)
 
     def preflight(self, cells, cache=None):
@@ -202,7 +198,7 @@ class YdfRun:
             rows.append({"dataset": ds, "fold": str(k), "eval_suite": self.spec.get("name"), "data_sha": d,
                          "metric_impl": METRIC_IMPL, "validation_set_ratio": str(self.p.get("validation_set_ratio")),
                          "early_stopping": str(self.p.get("early_stopping"))})
-        evalsuite.check_rows(rows, self.spec, f"ydf_runner {self.profile}", strict=not self.off_paper, coverage=False)
+        evalsuite.check_rows(rows, self.spec, f"ydf_runner {self.profile}", strict=True, coverage=False)
 
     def learner_kwargs(self, seed, check=True):
         """Every mapped profile field as an explicit kwarg (package defaults never stand in), BINARY SPO weights."""
@@ -234,7 +230,7 @@ class YdfRun:
         st = {c: "" for c in params.STAMP[1:]}
         st.update({inv[k]: params._fmt(v) for k, v in kw.items() if k in inv})
         st["split_type"] = params._fmt(self.p.get("split_type")) if "split_type" in self.acknowledged else ""
-        eval_suite = f"{evalsuite.OFF_PAPER}{self.off_paper}" if self.off_paper else self.spec.get("name", "")
+        eval_suite = self.spec.get("name", "")
         out = dict(row)
         out.update({c: self.lib.get(c, "") for c in LIB_COLUMNS})
         names = params.stamp_columns(list(out))  # eff_<c> where the row already has <c> (e.g. seed)
@@ -370,19 +366,14 @@ def selftest():
             "⚠️ PIP YDF USED: upstream wheel, not this fork"), True))
         rc, err = code(made["r"].preflight, [("A", 0)])
         cases.append(("PyPI wheel stops on-paper", (rc, "not a fork build" in err), (2, True)))
-        rc, err = code(lambda: made.update(r=YdfRun(prof, spec, t, off_paper="pypi screen", acknowledged=ack, dist=pypi,
-                                                    records=recs)))
+        rc, err = code(lambda: made.update(r=YdfRun(prof, spec, t, acknowledged=ack, dist=pypi, records=recs)))
         rp = made["r"]
-        cases.append(("PyPI wheel proceeds off-paper, still warns", (code(rp.preflight, [("A", 0)])[0],
-                                                                     "PIP YDF USED" in err), (0, True)))
+        cases.append(("PyPI index wheel stops too", (code(rp.preflight, [("A", 0)])[0], "PIP YDF USED" in err), (2, True)))
         prow = rp.stamp({"dataset": "A", "test_auc": "1"}, "A", 0, kw)
-        cases.append(("off-paper stamp + pip origin on the row", (prow["eval_suite"], prow["library_source"][:8]),
-                      ("off-paper:pypi screen", "PIP YDF:")))
+        cases.append(("pip origin is stamped on the row", prow["library_source"][:8], "PIP YDF:"))
         gate.loud.clear()
-        cases.append(("output gate: off-paper pip row passes, loud line", (gate._library_problems(
-            [prow], list(prow), "profile", "t"), gate.loud[0].startswith(output_gate.PIP_WARN)), ([], True)))
-        cases.append(("output gate: on-paper pip row fails", bool(gate._library_problems(
-            [dict(prow, eval_suite="t_suite")], list(prow), "profile", "t")), True))
+        cases.append(("output gate: pip row fails with a loud line", (bool(gate._library_problems(
+            [prow], list(prow), "profile", "t")), gate.loud[0].startswith(output_gate.PIP_WARN)), (True, True)))
         rc, err = code(YdfRun(prof, dict(spec, metric_impl="ydf_eval_v1"), t, acknowledged=ack, dist=fork,
                               records=recs).preflight,
                        [("A", 0)])

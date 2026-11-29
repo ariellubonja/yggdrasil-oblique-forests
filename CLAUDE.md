@@ -157,9 +157,9 @@ Claude Code is the hub and this repo is the source of truth.
   checked per cell (`drift.sh` / `check-effective`), the eval-suite check, stamped CSVs and the output gate. Never hand-write
   a training loop around another library (e.g. PyPI `ydf`) to work around a missing harness feature: stop, tell the user,
   and extend the harness (core change → model identity check). When the harness refuses or fails a cell, report it and
-  discuss it with the user. Never bypass it (`ALLOW_DRIFT`, `--off_paper`, `--allow_nan_features`) without their OK.
+  discuss it with the user. Never bypass it (`ALLOW_DRIFT`, `--allow_nan_features`) without their OK.
 - **Python `ydf` is built from this fork, never pip (user directive, 2026-11-29):** a run that needs the Python package
-  (e.g. native CATEGORICAL features, which the harness cannot train) builds the wheel from this repo at the run's commit
+  (the harness trains native CATEGORICAL since 2026-11-29: `train_oblique_forest --categorical_columns`) builds the wheel from this repo at the run's commit
   (`yggdrasil_decision_forests/port/python/tools/`). PyPI `ydf` is upstream Google YDF without the fork's changes, and it
   carries the same version string (0.16.1), so check the origin: `ydf-*.dist-info/direct_url.json` absent = installed from
   an index. If a pip wheel is used or found, open the report with "⚠️ PIP YDF USED: upstream wheel, not this fork" and say
@@ -180,8 +180,13 @@ Claude Code is the hub and this repo is the source of truth.
 - **CC18 arms (b) and (c) stay (2026-11-03):** old-harness comparison arms, never drop them.
 - **Comparable KDD28 accuracy tables share eval suite `kdd28_tabarena33` (2026-11-04)**, the SPAA paper eval
   (`params/eval_suites.json`). The harness stops (exit 2, `STOP eval-suite:`) on dataset, fold,
-  file-hash, metric, validation or early-stopping mismatch, generators also on missing datasets/folds (since 2026-11-05). `--off_paper "<reason>"` runs an
-  off-paper study instead. Check: `params.py check-eval <csv>`. REPLICABILITY.md §K.
+  file-hash, metric, validation or early-stopping mismatch, generators also on missing datasets/folds (since 2026-11-05).
+  Check: `params.py check-eval <csv>`. REPLICABILITY.md §K.
+- **Main and appendix tiers, no off-paper (user directive, 2026-11-29):** the paper is the user's notebook, so every float
+  runs every check. `--off_paper` is removed. Main-body floats read their exact suite and profile only. Appendix floats are
+  for experiments (categorical handling, new datasets): they may read rows on registered fold transforms
+  (`params/transforms.py`, stamp `<suite>~<transform>`, source folds still hash-checked) and new datasets through their own
+  registered suite (`"tier": "appendix"`). A settled experiment changes the suite/profile and the main body reruns.
 - **Eval names (user directive, 2026-11-04):** call the existing 33-dataset suite (`kdd28_tabarena33`) the
   "SPAA paper eval" and the new >100-column suite the "wide dataset eval", in chat and docs. Never rename
   `kdd28_tabarena33` in code or data. The wide suite ID is `kdd28_wide_datasets`, rebuilt on any machine by one

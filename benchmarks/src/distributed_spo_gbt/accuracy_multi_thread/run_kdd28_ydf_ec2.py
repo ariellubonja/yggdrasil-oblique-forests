@@ -23,8 +23,13 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "params"))
 import params as kdd28  # noqa: E402
-import evalsuite  # noqa: E402  (params/eval_suites.json: dataset/fold/hash/metric checks, warnings only)
+import evalsuite  # noqa: E402  (params/eval_suites.json: dataset/fold/hash/metric checks, exit 2 on mismatch)
+import transforms  # noqa: E402  (registered fold transforms of appendix-tier arms)
 
+# cathandling arm suffix -> transforms.py transform (ordinal / native arms read the suite's fold files as they are)
+CAT_TRANSFORM = {"dropped": "drop_categoricals", "meanlabel": "mean_label", "meanlabel_oof": "mean_label_oof"}
+CAT_ARMS = [f"{x}_{h}" for x in ("aa", "spo") for h in ("dropped", "ordinal", "meanlabel", "meanlabel_oof")] + [
+    "aa_native", "spo_native_cat"]
 PR = "kdd28_ydf"  # --profile (2026-11-06: kdd28_hao = Hao's SPO settings, seeds 1-5 via --seed)
 SPLIT_AA = "--feature_split_type=Axis Aligned"
 ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps appended)
@@ -43,6 +48,8 @@ ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps 
                               "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,machine",
     "colrep_w32_large": "dataset,fold,arm,replication,workers,threads,rc,test_acc,test_auc,test_logloss,"
                         "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,machine",
+    # tab:ordinal-vs-native categorical handling, single machine, fold files as in the suite (2026-11-29)
+    "cathandling": "dataset,fold,arm,split_axis,threads,rc,test_acc,test_auc,test_logloss,train_s,wall_s,git,bin_sha,machine",
     "cc18": "dataset,fold,arm,threads,rc,test_acc,test_auc,test_logloss,num_trees,train_s,wall_s,git,bin_sha",
     "reg": "dataset,fold,arm,workers,split_axis,threads,rc,test_rmse,num_trees,train_s,wall_s,git,bin_sha,machine",
     # distributed W = 1..32 on the CC18 10-fold and regression suites (2026-11-21, tab:accuracy-where-spo-outperforms-aa)
@@ -60,7 +67,7 @@ ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps 
 KEYS = {"distacc": ("dataset", "fold", "arm"), "distacc_stamped": ("dataset", "fold", "arm"), "distacc_aaspo": ("dataset", "fold", "arm"),
         "distacc_exact300": ("dataset", "fold", "arm"), "colrep_distacc": ("dataset", "fold", "workers", "replication"), "colrep_distacc_stamped": ("dataset", "fold", "workers", "replication"),
         "colrep_w32_large": ("dataset", "fold", "arm", "replication"), "colrep": ("dataset", "seed", "replication"),
-        "colrep_single": ("dataset", "seed"), "cc18": ("dataset", "fold", "arm"), "reg": ("dataset", "fold", "arm"),
+        "colrep_single": ("dataset", "seed"), "cc18": ("dataset", "fold", "arm"), "cathandling": ("dataset", "fold", "arm"), "reg": ("dataset", "fold", "arm"),
         "cc18_dist": ("dataset", "fold", "arm"), "reg_dist": ("dataset", "fold", "arm"),
         "colrep_cc18": ("dataset", "fold", "workers", "replication"),
         "colrep_reg": ("dataset", "fold", "workers", "replication"),
@@ -105,6 +112,7 @@ class Cell:
         self.table, self.key, self.profile, self.argv, self.expect = table, key, profile, argv, expect
         self.threads, self.weight, self.cost, self.extra, self.dist, self.work = threads, weight, cost, extra, dist, work
         self.tag = "__".join(str(k) for k in key)
+        self.derived = None  # {"transform", "train", "test", "manifest"}: argv trains on transforms.py output
 
 
 def build_cells(a):
@@ -200,6 +208,25 @@ def build_cells(a):
                        split + ["--oblique_also_axis_aligned"],
                        os.path.join(a.out, "distacc_aaspo", "models", f"{d}__f{k}__single_AA+SPO"), a.single_threads,
                        {"workers": "single", "split_axis": "AA+SPO"}, cost(tr, False), ydf=not explicit)
+    if "cathandling" in tables:  # tab:ordinal-vs-native (appendix tier): how to handle categorical features
+        cats = json.load(open(a.cat_columns))
+        spo = spo_split(f"{PR}.distacc_single_spo")
+        for d, k, tr, te in tab_folds():
+            if d not in cats:
+                continue
+            for arm in a.cat_arms.split(","):
+                aa, how = arm.startswith("aa_"), arm.split("_", 1)[1]
+                extra, t, ctr, cte = [], CAT_TRANSFORM.get(how), tr, te
+                if how in ("native", "native_cat"):  # YDF CATEGORICAL columns, fold files as in the suite
+                    extra = ["--categorical_columns", ",".join(cats[d])] + ([] if aa else ["--oblique_categorical_axis_aligned"])
+                elif t:  # trains on transforms.py output, the suite's folds stay the checked source
+                    ctr, cte = (os.path.join(a.derived_root, t, d, os.path.basename(f)) for f in (tr, te))
+                single("cathandling", (d, k, arm), f"{PR}.distacc_single_{'aa' if aa else 'spo'}", ctr, cte, "label", a.seed,
+                       ([SPLIT_AA] if aa else spo) + extra, os.path.join(a.out, "cathandling", "models", f"{d}__f{k}__{arm}"),
+                       a.single_threads, {"split_axis": "AA" if aa else "SPO"}, cost(tr, aa), ydf=aa)
+                if t:
+                    cells[-1].derived = {"transform": t, "train": tr, "test": te,
+                                         "manifest": os.path.join(a.derived_root, t, transforms.MANIFEST)}
     if "distacc_exact300" in tables:  # arm (c) of tab:cc18-aa-spo (run_cc18_aa_spo_gbt.sh:24 flags), same folds
         split = spo_split(f"{PR}.distacc_single_spo_harness_exact300")
         for d, k, tr, te in tab_folds():
@@ -362,20 +389,28 @@ def main():
     ap.add_argument("--profile", default="kdd28_ydf", choices=["kdd28_ydf", "kdd28_hao"], help="kdd28_ydf or kdd28_hao (arms <profile>.distacc_* etc.)")
     ap.add_argument("--seed", type=int, default=1, help="distacc, distacc_aaspo, distacc_exact300, colrep_distacc, cc18 seed")
     ap.add_argument("--single_axes", default="SPO,AA", help="distacc: single-machine split axes to run (SPO, AA, or empty)")
-    ap.add_argument("--off_paper", default="", help="reason: run outside the table's eval suite, mismatches only warn and "
-                    "rows are stamped eval_suite=off-paper:<reason>, which paper generators refuse")
+    ap.add_argument("--cat_columns", default="", help="cathandling: JSON {dataset: [categorical feature columns]}")
+    ap.add_argument("--cat_arms", default=",".join(CAT_ARMS), help="cathandling arms")
+    ap.add_argument("--derived_root", default="", help="cathandling: transforms.py apply --out dir (dropped / mean-label arms)")
     a = ap.parse_args()
     global PR
     PR = a.profile
     need = {"distacc": "tab_folds", "distacc_stamped": "tab_folds", "distacc_aaspo": "tab_folds", "distacc_exact300": "tab_folds",
             "colrep_distacc": "tab_folds", "colrep_distacc_stamped": "tab_folds", "reg": "tab_folds", "reg_dist": "tab_folds", "cc18_dist": "cc18_10fold",
-            "colrep_reg": "tab_folds", "colrep_cc18": "cc18_10fold",
+            "colrep_reg": "tab_folds", "colrep_cc18": "cc18_10fold", "cathandling": "cat_columns",
             "colrep_w32_large": "large_csvs", "colrep": "cc18_fold0", "cross_network": "cc18_fold0", "cc18": "cc18_10fold"}
     for t in a.tables.split(","):
         if t not in need:
             ap.error(f"unknown table {t!r} (known: {', '.join(need)})")
         if not getattr(a, need[t]):
             ap.error(f"--tables {t} needs --{need[t]}")
+    if "cathandling" in a.tables.split(","):
+        if a.profile != "kdd28_hao" or not a.tab_folds:
+            ap.error("--tables cathandling needs --profile kdd28_hao and --tab_folds")
+        if set(a.cat_arms.split(",")) - set(CAT_ARMS):
+            ap.error(f"--cat_arms: unknown arm in {a.cat_arms!r} (known: {', '.join(CAT_ARMS)})")
+        if not a.derived_root and any(arm.split("_", 1)[1] in CAT_TRANSFORM for arm in a.cat_arms.split(",")):
+            ap.error("--cat_arms with dropped / meanlabel arms needs --derived_root (transforms.py apply)")
     if set(a.reg_arms.split(",")) - {"SPO", "AA", "AA+SPO"}:
         ap.error(f"--reg_arms takes SPO, AA, AA+SPO, got {a.reg_arms!r}")
     if set(a.dist_axes.split(",")) - {"SPO", "AA", ""} or set(a.single_axes.split(",")) - {"SPO", "AA", ""}:
@@ -431,9 +466,10 @@ def main():
             pre.add(c.profile)
             kdd28.preflight(c.argv, c.profile, os.path.join(a.out, c.table, "logs", f"preflight_{c.profile}.log"),
                             expect=c.expect)
-    ev = evalsuite.driver_preflight([(c.table, dict(zip(KEYS[c.table], c.key)), c.argv) for c in cells],
-                                    os.path.join(a.out, "eval_sha_cache.json"), a.eval_suite or None,
-                                    off_paper=a.off_paper or None)
+    # stub: check_argv_equivalence.sh only (env flag + shell-stub binaries), rows stamped argv-check-stub
+    stub = evalsuite.stub_mode(os.path.join(a.bin_dir, "train_oblique_forest"))
+    ev = evalsuite.driver_preflight([(c.table, dict(zip(KEYS[c.table], c.key)), c.argv, c.derived) for c in cells],
+                                    os.path.join(a.out, "eval_sha_cache.json"), a.eval_suite or None, stub=stub)
     left = {t: sum(1 for c in todo if c.table == t) for t in csvs}
     fails = {t: 0 for t in csvs}
     cv, state = threading.Condition(), {"free": a.cpus, "stop": False, "running": 0, "mem": a.mem_budget_gb or 1e18}
