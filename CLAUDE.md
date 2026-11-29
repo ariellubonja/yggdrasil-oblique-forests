@@ -152,6 +152,12 @@ Claude Code is the hub and this repo is the source of truth.
 - **Boxes run from git (user directive, 2026-11-23):** code is a git checkout at current `origin/main` (plus named
   uncommitted files), binaries are built from that commit. Never a copied code dir or old `bin/` from another study.
   Profile names (e.g. `kdd28_hao`) are parameter sets, not binaries.
+- **Always use the harness (user directive, 2026-11-29):** every experiment runs through the harness: binaries
+  (`train_oblique_forest`, `train_distributed_gbt`) built from this fork at the run's commit, a `kdd28_params.json` profile
+  checked per cell (`drift.sh` / `check-effective`), the eval-suite check, stamped CSVs and the output gate. Never hand-write
+  a training loop around another library (e.g. PyPI `ydf`) to work around a missing harness feature: stop, tell the user,
+  and extend the harness (core change → model identity check). When the harness refuses or fails a cell, report it and
+  discuss it with the user. Never bypass it (`ALLOW_DRIFT`, `--off_paper`, `--allow_nan_features`) without their OK.
 - **Python `ydf` is built from this fork, never pip (user directive, 2026-11-29):** a run that needs the Python package
   (e.g. native CATEGORICAL features, which the harness cannot train) builds the wheel from this repo at the run's commit
   (`yggdrasil_decision_forests/port/python/tools/`). PyPI `ydf` is upstream Google YDF without the fork's changes, and it

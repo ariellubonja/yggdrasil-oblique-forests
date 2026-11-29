@@ -479,6 +479,16 @@ the CC18 suites `params/eval_suites/*.sha256` (hashed from the Mac copies, 2026-
   against the cell's own values in the EC2 driver). A binary built before then gets one WARN and those fields unchecked.
 - Check by hand: `python3 params/params.py check-eval <results.csv> [--suite <name>]` (default: the reference).
   Rows without the new columns warn "unstamped eval" and are checked on dataset, fold, seed, validation and early stopping.
+- Categorical NaN (user directive, 2026-11-29): `run_suite.make_folds` now fills NaN in a categorical column with the
+  training fold's most frequent code (= most frequent category, ties to the alphabetically first), numeric NaN still
+  with the training-fold mean. `make_train_nan.py` marks the columns in `<dataset>/categorical_columns.json`, written
+  only when a categorical column has NaN: Diabetes130US (race, weight, payer_code, medical_specialty, diag_1-3) and
+  HR_Analytics_Job_Change_of_Data_Scientists (experience). Their 20 fold files changed (new hashes in
+  `params/eval_suites/kdd28_tabarena33.sha256`, which replaces the speedup-map MANIFEST for this suite). Old folds:
+  box `~/spo_vs_gbt/folds_superseded_categorical_nan_mean_20261129/`. Rows stamped with the old `data_sha` are listed
+  in `legacy_data_sha` and give a `WARN ... legacy folds` line instead of a stop. **Why results on these two datasets
+  can differ from the SPAA paper:** before 2026-11-29 a missing category became the fold's mean code, a fractional
+  value between two real categories. Every other dataset's folds are byte-identical.
 - The other suites are not comparable with the reference: `kdd28_cc18_fold0` (tab:column-replication-ydf,
   tab:cross-network) and `kdd28_cc18_10fold` (tab:cc18-aa-spo-ydf). Their fold-0 files differ byte-wise (label column
   name in all 34 datasets, cell values in climate-model-simulation-crashes, credit-approval, cylinder-bands,
