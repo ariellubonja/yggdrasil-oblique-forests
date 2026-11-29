@@ -19,3 +19,7 @@ Kept as history and as the "before" of the fix comparisons. One line each: what 
 | `vertex_scaling_20261015/` | family B weak/strong scaling on n2-highmem-2: out of the paper since 2026-10-26 (`make_scaling_tables.py` still reads it) |
 | `naive_column_shipping_20261029/` | the published pre-fix Table 3 Vertex run (merged from cross-worker-col-comms): replaced by `runs/2026-11-01_cross_network/` (float `floats/runtime/tab-cross-network/`) |
 | `runtime_distributed_spo_gbt_README_20261026.md` | the old `runtime/distributed_spo_gbt/README.md` file table: replaced by `benchmarks/results/kdd28/README.md` |
+| `2026-11-19_ordinal_vs_native/` | AA ordinal vs native, 4 datasets, PyPI ydf 0.16.1 on macOS: stashed 2026-11-29, every categorical-handling result reruns on this fork's code (user directive) |
+| `2026-11-22_categorical_dropped_vs_ordinal_aa_spo_gbt/` | AA/SPO dropped vs ordinal, 4 datasets, PyPI ydf 0.16.1 on macOS: stashed 2026-11-29 (same reason) |
+| `2026-11-29_categorical_handling_aa_spo_gbt_spaa_eval_categorical_datasets_linux/` | 10 categorical-handling arms x 22 datasets (1413 cells, out-of-fold arm partial), PyPI ydf 0.16.1 on Linux, SPO at YDF defaults: stashed 2026-11-29, not the fork's code, SPO not Hao's params |
+| `2026-11-29_categorical_handling_spo_gbt_hao_params_spaa_eval_categorical_datasets_linux/` | 5 SPO arms x 22 datasets under Hao's params (510 cells), PyPI ydf 0.16.1: stashed 2026-11-29, not the fork's code |

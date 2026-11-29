@@ -86,20 +86,24 @@ Claude Code is the hub and this repo is the source of truth.
   distributed_gradient_boosted_trees.cc:332 via gradient_boosted_trees.cc:3687, and workers receive the defaulted
   config at distributed_gradient_boosted_trees.cc:1098). The harnesses pass `--sparse_oblique_weights BINARY`
   explicitly anyway. Never `CONTINUOUS`.
-- **Harness SPO uses YDF proto defaults (2026-11-03):** in `train_oblique_forest.cc` the flag defaults are the YDF
+- **Hao's params are the SPO default for every new run (user directive, 2026-11-29):** profile `kdd28_hao`, P = F per node
+  (exponent 1, max 1000, density 1.5, min 1, BINARY), single machine, distributed (split across workers) and ydf Python
+  runs alike. AA is unaffected. Supersedes the YDF-default rules below (2026-11-03), which stay only to reproduce
+  `kdd28_ydf` runs. Under P = F the `min(T, ceil(P/10))` gate bites for F ≤ 10 (slower, same models once threads are pinned).
+- **Harness SPO uses YDF proto defaults (2026-11-03, superseded 2026-11-29 by Hao's params as the default):** in `train_oblique_forest.cc` the flag defaults are the YDF
   values (exponent 2, max 6000, density 2), so AA with `--num_candidate_attributes 0` gets min(F², 6000). Explicit
   flags are honoured. An SPO-only flag with another split type is a hard error. `--print_params_only` prints the
   effective config and exits before loading data. It supersedes "Harness projection budget (2026-10-24)" below.
 - **Harness projection budget (2026-10-24):** `--num_projections_exponent` default `-1` = 0.5 for
   Bagging (P = ceil(sqrt F)), 1 for Boosting (P = F). `--max_num_projections` stays 1000 unless a run
   lifts it (Table 9 `_fullproj` arms pass INT_MAX). AA GBT arms pass `--num_candidate_attributes -1`.
-- **Local SPO "only parallel above 10 projections" (2026-11-03):** YDF's `min(T, ceil(P/10))` oblique jobs
+- **Local SPO "only parallel above 10 projections" (2026-11-03, SPO default is now Hao's P = F, see above):** YDF's `min(T, ceil(P/10))` oblique jobs
   stays as is (fix on `abl-innode-fix` dropped). The answer is: make sure SPO runs on the proto defaults
   (exponent 2, max 6000, min 1, density factor 2). P = F² > 10 for F ≥ 4, so the gate never bites.
 - **Never silently ignore a flag (user directive, 2026-11-03):** a flag is honoured or the binary fails. Dead flags are bugs.
 - **Unspecified parameters → library/driver defaults (2026-10-12).** Don't invent values; any
   non-default is named with its reason in the run report and held constant across arms.
-  **Distributed SPO uses the YDF defaults too (2026-11-03):** exponent 2, max 6000, density 2, min 1, so
+  **Distributed SPO uses the YDF defaults too (2026-11-03, superseded 2026-11-29: new runs use `kdd28_hao`):** exponent 2, max 6000, density 2, min 1, so
   P = min(F², 6000) per node, as a per-node total split across workers (`--sparse_oblique_split_budget`, the
   default), the same as single-machine SPO. This supersedes the 2026-10-12 P = F exception. P = F stays only to
   reproduce recorded profiles in `params/kdd28_params.json`. New runs use profile `kdd28_ydf`. Cost: 7.5× the
@@ -111,6 +115,9 @@ Claude Code is the hub and this repo is the source of truth.
 - Only **fully numeric, NaN-free** features. Massage, never drop rows/columns; report what changed.
 - **NaNs → training-fold column mean** (test reuses it; all-NaN column → 0.0). Not YDF's in-training
   substitution.
+  **Categorical NaN → training-fold most frequent category (user directive, 2026-11-29)**, as YDF GLOBAL_IMPUTATION
+  (ties → alphabetically first). Only Diabetes130US and HR_Analytics changed. Rows on their older folds (mean code) warn
+  as legacy and may differ from the SPAA paper numbers (`eval_suites.json` `legacy_note`, REPLICABILITY.md §K).
 - **Categoricals → ordinal codes** (distinct values sorted alphabetically; bool 0/1; datetime epoch s),
   identical for every arm incl. XGBoost/LightGBM/CatBoost; no native categorical handling.
 - **Multi-class/multi-label → majority-vs-rest:** label 1 iff the row's class (or one of its labels) is
@@ -145,6 +152,13 @@ Claude Code is the hub and this repo is the source of truth.
 - **Boxes run from git (user directive, 2026-11-23):** code is a git checkout at current `origin/main` (plus named
   uncommitted files), binaries are built from that commit. Never a copied code dir or old `bin/` from another study.
   Profile names (e.g. `kdd28_hao`) are parameter sets, not binaries.
+- **Python `ydf` is built from this fork, never pip (user directive, 2026-11-29):** a run that needs the Python package
+  (e.g. native CATEGORICAL features, which the harness cannot train) builds the wheel from this repo at the run's commit
+  (`yggdrasil_decision_forests/port/python/tools/`). PyPI `ydf` is upstream Google YDF without the fork's changes, and it
+  carries the same version string (0.16.1), so check the origin: `ydf-*.dist-info/direct_url.json` absent = installed from
+  an index. If a pip wheel is used or found, open the report with "⚠️ PIP YDF USED: upstream wheel, not this fork" and say
+  it in the run README. Found 2026-11-29: tab:ordinal-vs-native's run (`runs/2026-11-29_categorical_handling_...`) used
+  the PyPI wheel (`~/ydf016_venv` on the box).
 - **Agents may start EC2 instances on their own and must stop them when the job is done (2026-11-02):**
   `aws ec2 stop-instances --instance-ids <id>` (stop, never terminate; "ariel" boxes only) after mirroring the
   results off. Auto-stop is a backstop, not the plan.
