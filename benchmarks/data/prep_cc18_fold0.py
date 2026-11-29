@@ -25,6 +25,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from tabular_suite_prep import encode_binary_label  # noqa: E402
+import source_fill  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC_DIR = os.path.join(REPO_ROOT, "benchmarks", "data", "cc18_binary_csv")
@@ -101,10 +102,12 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         tr.to_csv(os.path.join(out_dir, "fold0_train.csv"), index=False, float_format="%.9g")
         te.to_csv(os.path.join(out_dir, "fold0_test.csv"), index=False, float_format="%.9g")
+        raw = pd.concat([pd.read_csv(p, dtype=str) for p in (src_train, src_test)], ignore_index=True)
         meta = {"dataset": name, "task_id": e["task_id"], "label_col": label,
                 "rows_train": int(len(tr)), "rows_test": int(len(te)),
                 "features": int(tr.shape[1] - 1), "label": lstats,
-                "features_encoding": fstats, "source": {"train": src_train, "test": src_test}}
+                "features_encoding": fstats, "source": {"train": src_train, "test": src_test},
+                "source_fill": source_fill.summary(source_fill.detect(raw, label))}  # report only, data unchanged
         with open(os.path.join(out_dir, "meta.json"), "w") as f:
             json.dump(meta, f, indent=2)
         done.append(name)

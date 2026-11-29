@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Overleaf clone pre-push: numbers reach Overleaf before any repo commit, so gate the repo's results first.
+# Inactive until copied: cp tools/git-hooks/overleaf-pre-push /private/tmp/overleaf-<id>/.git/hooks/pre-push
+set -uo pipefail
+REPO=${KDD28_REPO:-/Users/ariellubonja/prog/randals_lab/oblique_forests/yggdrasil-decision-forests}
+P=$REPO/benchmarks/src/distributed_spo_gbt/params
+[ -f "$P/output_gate.py" ] || { echo "overleaf pre-push: $P/output_gate.py missing (set KDD28_REPO)" >&2; exit 1; }
+python3 "$P/output_gate.py" --root "$REPO" || {
+  echo "overleaf pre-push: output gate failed for $REPO (lines above), push refused." >&2
+  exit 1
+}
