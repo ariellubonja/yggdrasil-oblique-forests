@@ -118,6 +118,8 @@ Claude Code is the hub and this repo is the source of truth.
   **Categorical NaN → training-fold most frequent category (user directive, 2026-11-29)**, as YDF GLOBAL_IMPUTATION
   (ties → alphabetically first). Only Diabetes130US and HR_Analytics changed. Rows on their older folds (mean code) warn
   as legacy and may differ from the SPAA paper numbers (`eval_suites.json` `legacy_note`, REPLICABILITY.md §K).
+  **`output_gate.py` fails legacy-fold rows (user directive, 2026-11-29):** pre-change CSVs pass only through
+  `output_gate_baseline.txt` (byte-pinned). Never baseline a new run. Rerun on current folds, then delete the line.
 - **Categoricals → ordinal codes** (distinct values sorted alphabetically; bool 0/1; datetime epoch s),
   identical for every arm incl. XGBoost/LightGBM/CatBoost; no native categorical handling.
 - **Multi-class/multi-label → majority-vs-rest:** label 1 iff the row's class (or one of its labels) is

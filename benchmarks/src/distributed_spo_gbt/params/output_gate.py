@@ -53,6 +53,7 @@ FORK_PREFIX = "fork:"  # library_source of a package matched to a fork build rec
 PIP_WARN = "⚠️ PIP YDF USED: upstream wheel, not this fork"
 INSTALL_ROOTS = ("benchmarks",)  # Dockerfiles / *.sh scanned for index installs of ydf (results/ only under RUNS)
 UPSTREAM_OK = "upstream-ydf-ok:"
+LEGACY_FOLDS = "rows on legacy folds"  # evalsuite.check_rows warning text for legacy_data_sha rows
 PIP_LINE = re.compile(r"\bpip3?\b.*?\binstall\b(?P<args>.*)")
 YDF_REQ = re.compile(r"(?:^|[\s'\"])ydf(?:\[[^\]]*\])?(?:[=<>!~]=?[^\s'\"]*)?(?=$|[\s'\"])")
 F_COLS, W_COLS =("cols", "num_features", "F", "features"), ("workers", "W")
@@ -233,9 +234,13 @@ class Gate:
                 continue
             rc, err = _captured(evalsuite.check_rows, grp, spec, label, max_lines=5, strict=True, coverage=False,
                                 transforms=(tr,) if tr else ())
+            # Legacy categorical-NaN folds warn in evalsuite but fail here: agents act on exit codes (user, 2026-11-29).
+            legacy = [ln for ln in err if ln.startswith(evalsuite.PREFIX) and LEGACY_FOLDS in ln]
+            out += [f"eval_suite {suite}: " + ln.split(f"{label}: ", 1)[-1].split(". ", 1)[0]
+                    + " (pre-2026-11-29 categorical NaN = mean code, rerun on current folds)" for ln in legacy]
             if rc:
                 out += [f"eval_suite {suite}: " + ln.split(f"{label}: ", 1)[-1] for ln in err
-                        if ln.startswith(evalsuite.PREFIX) and "more dataset lines" not in ln][:5]
+                        if ln.startswith(evalsuite.PREFIX) and "more dataset lines" not in ln and ln not in legacy][:5]
             out += self._sha_problems(grp, spec)
         return out
 
@@ -523,6 +528,13 @@ def selftest():
             [good[:6] + ["off-paper:categorical screen", "", ""]])), "legacy off-paper stamp on 1 rows"), True))
         cases.append(("argv-check stub rows fail", has(lambda: put(f"{RUNS}/off/results.csv", table(
             [good[:6] + [evalsuite.STUB, "", ""]])), "argv-check stub stamp"), True))
+        tab, lds = evalsuite.load_suite("kdd28_tabarena33"), "Diabetes130US"  # suite with legacy_data_sha
+        lrow = lambda sha: table([[lds, "0"] + good[2:6] + ["kdd28_tabarena33", sha, tab["metric_impl"]]])
+        cases.append(("legacy categorical-NaN fold rows fail", has(lambda: put(f"{RUNS}/leg/results.csv", lrow(
+            tab["legacy_data_sha"][lds]["0"])), "1 rows on legacy folds"), True))
+        build()
+        put(f"{RUNS}/leg/results.csv", lrow(evalsuite.expected_sha(tab, lds, 0)))
+        cases.append(("current-fold rows of a legacy dataset pass", run(), []))
         build()
         put(f"{RUNS}/der/results.csv", table([good[:6] + [suite + "~mean_label"] + good[7:]]))
         cases.append(("derived row (registered transform, source sha) passes", run(), []))
