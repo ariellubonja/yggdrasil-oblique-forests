@@ -60,6 +60,10 @@ struct ColumnAndWeight {
 // Sort record of the exact scan: a projected value and its example index,
 // ordered by (value, row). Tied rows must come out in a fixed order: VQSort
 // seeds its pivots per process, and K32V32 left ties in a random order.
+// For this reason, value-rowID are packed into a uint64 and sorted
+// HWY uses the rowID as tiebreak in this case (sorts by high then low bits)
+// Ariel FYI: HWY K32V32 is python's [(key,value)].sort lambda x: x[0]
+//  i.e. value is not considered in the sort, but is carried along
 #ifdef EXACT_STD_SORT
 struct SortRecordTraits {
   using Record = std::pair<float, ExampleIndex>;
@@ -77,8 +81,11 @@ template <size_t kIndexBytes>
 struct HighwaySortRecordTraits;
 
 // Whole-word key: sort-monotone value bits above the row.
+// value-rowID are packed into a uint64 and sorted
+// HWY uses the rowID as tiebreak in this case (sorts by high then low bits)
 template <>
 struct HighwaySortRecordTraits<4> {
+  // here's the packing for value-rowID
   using Record = uint64_t;
   static Record Pack(const float value, const ExampleIndex row) {
     return (static_cast<uint64_t>(
@@ -240,6 +247,10 @@ absl::Status ScoreProjectionChunk(
         value = std::fma(term.column[row], term.weight, value);
       }
       // TODO: Test packing (value, label) like single-machine FlatBucketTraits.
+      // Tested vs. K128v128 on 2026-11-30: a 128-bit (value, gradient, hessian) record was
+      // 47-131 % slower in tree training (in-process EC2).
+      // Testing against K64V64 causes ties to be handled arbitrarily. Currently we're tie-
+      // breaking from the row index in V64
       records[i] = Traits::Pack(value, row);
     }
     Traits::Sort(records.data(), num_examples);
