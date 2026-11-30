@@ -257,6 +257,32 @@ def outputs(e, out, raw_files):
 
 P.build, P.outputs = build, outputs
 
+_orig_encode, _orig_make_folds = P.encode_features_keep_nan, P.make_folds
+_CAT = {}
+
+
+def encode_features_keep_nan(X):
+  """Unchanged encoding, plus the categorical columns (string dtype, the ordinal-code ones) and those with NaN."""
+  feats = _orig_encode(X)
+  cat = [c for c in X.columns if not (pd.api.types.is_numeric_dtype(X[c]) or pd.api.types.is_bool_dtype(X[c])
+                                      or pd.api.types.is_datetime64_any_dtype(X[c]))]
+  _CAT.update(categorical=cat, categorical_with_nan=[c for c in cat if feats[c].isna().any()])
+  return feats
+
+
+def make_folds(name, train_csv, *a, **kw):
+  """Write categorical_columns.json (as make_train_nan.write_categorical_columns, only when a categorical column has
+  NaN), so run_suite.make_folds fills those NaN with the training-fold most frequent category (2026-11-29 rule)."""
+  if _CAT.get("categorical_with_nan"):
+    with open(os.path.join(os.path.dirname(train_csv), "categorical_columns.json"), "w") as f:
+      json.dump(_CAT, f, indent=1)
+    print(f"  {name}: {len(_CAT['categorical_with_nan'])} of {len(_CAT['categorical'])} categorical columns have NaN "
+          "-> categorical_columns.json (training-fold mode)", flush=True)
+  return _orig_make_folds(name, train_csv, *a, **kw)
+
+
+P.encode_features_keep_nan, P.make_folds = encode_features_keep_nan, make_folds
+
 _orig_to_csv = pd.DataFrame.to_csv
 _PAR = {"df": None}
 

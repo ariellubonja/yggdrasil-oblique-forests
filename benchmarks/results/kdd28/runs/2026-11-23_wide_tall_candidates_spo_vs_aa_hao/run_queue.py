@@ -2,7 +2,7 @@
 """Queue for the wide-and-tall candidate runs (2026-11-23): one run_kdd28_ydf_ec2.py job per (dataset, profile, seed),
 started once the dataset's folds are built (data/build/<name>.sha256 exists), under a CPU and RAM budget.
 SPO = kdd28_hao.distacc_single_spo, AA = kdd28_ydf.distacc_single_aa (reg: --task regression), seeds 1-5, 4 threads.
-Usage (run dir on the box): python3 run_queue.py <dataset>... [--cpus 376] [--mem_gb 640]"""
+Usage (run dir on the box): python3 run_queue.py <dataset>... | --jobs FILE [--cpus 376] [--mem_gb 640] [--git C --machine M]"""
 import argparse
 import glob
 import json
@@ -45,7 +45,7 @@ def launch(n, prof, seed):
   cpus, _ = job_cost(n)
   argv = ["python3", DRV, "--out", out, "--profile", prof, "--seed", str(seed), "--tab_folds", tf,
           "--eval_suite", "kdd28_wide_tall_candidates", "--bin_dir", f"{B}/bin", "--single_threads", "4",
-          "--worker_threads", "2", "--git", "d43e0809", "--machine", "c8i.96xlarge", "--cpus", str(cpus)]
+          "--worker_threads", "2", "--git", A.git, "--machine", A.machine, "--cpus", str(cpus)]
   argv += ["--tables", "reg", "--reg_arms", arm] if reg else ["--tables", "distacc_stamped", "--single_axes", arm, "--dist_axes="]
   log = open(f"{B}/logs/q_{n}__{prof}__s{seed}.log", "a")
   # own session: a queue restart (tmux window closing) must not hang up running drivers (lost 32 jobs 2026-11-23)
@@ -92,13 +92,20 @@ def adopt():
 
 def main():
   ap = argparse.ArgumentParser()
-  ap.add_argument("datasets", nargs="+")
+  ap.add_argument("datasets", nargs="*")
+  ap.add_argument("--jobs", help="file of 'dataset profile seed' lines, run in file order instead of datasets x profiles x seeds"
+                  " (2026-11-30: queue split over two boxes)")
   ap.add_argument("--cpus", type=int, default=376)
   ap.add_argument("--mem_gb", type=float, default=640)
   ap.add_argument("--reserve_gb", type=float, default=60, help="keep this much MemAvailable after admitting a job "
                   "(fold builds run outside the queue's own estimate; OOM 2026-11-23)")
-  a = ap.parse_args()
+  ap.add_argument("--git", default="d43e0809", help="commit the bin/ binaries were built from")
+  ap.add_argument("--machine", default="c8i.96xlarge")
+  global A
+  a = A = ap.parse_args()
   todo = [(n, p, s) for n in a.datasets for s in (1, 2, 3, 4, 5) for p in ("kdd28_hao", "kdd28_ydf")]
+  if a.jobs:
+    todo = [(l.split()[0], l.split()[1], int(l.split()[2])) for l in open(a.jobs) if l.strip()]
   running, cpu, mem, started = {}, 0, 0.0, {}
   for j, pid in adopt().items():
     if j in todo:

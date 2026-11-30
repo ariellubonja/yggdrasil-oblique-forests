@@ -154,6 +154,9 @@ Claude Code is the hub and this repo is the source of truth.
 - **Boxes run from git (user directive, 2026-11-23):** code is a git checkout at current `origin/main` (plus named
   uncommitted files), binaries are built from that commit. Never a copied code dir or old `bin/` from another study.
   Profile names (e.g. `kdd28_hao`) are parameter sets, not binaries.
+  **Build on the run box, never copy binaries in (user directive, 2026-11-30):** a box without the toolchain gets it from
+  `benchmarks/SETUP_FRESH_BOX.md` (`SKIP_DATASETS=1`). Vertex AI images are the only exception. Accuracy-only runs keep
+  SMT and turbo on (`SKIP_SMT=1`).
 - **Always use the harness (user directive, 2026-11-29):** every experiment runs through the harness: binaries
   (`train_oblique_forest`, `train_distributed_gbt`) built from this fork at the run's commit, a `kdd28_params.json` profile
   checked per cell (`drift.sh` / `check-effective`), the eval-suite check, stamped CSVs and the output gate. Never hand-write
