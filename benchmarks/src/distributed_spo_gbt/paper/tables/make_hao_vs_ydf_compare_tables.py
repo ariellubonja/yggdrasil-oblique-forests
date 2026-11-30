@@ -249,7 +249,8 @@ def check_float_inputs(*input_dicts):
     listed = {l.split("#")[0].strip() for l in (ROOT / FLOAT / "inputs.txt").read_text().splitlines()} - {""}
     miss = sorted({str(v[1].relative_to(ROOT)) for d in input_dicts for v in d.values()} - listed)
     if miss:
-        sys.exit(f"ERROR: {len(miss)} input CSVs missing from {FLOAT}/inputs.txt, e.g. {miss[0]}")
+        print(f"ERROR: {len(miss)} input CSVs missing from {FLOAT}/inputs.txt, e.g. {miss[0]}", file=sys.stderr)
+        sys.exit(2)
 
 
 def load_subset(inputs, ds, suite):
@@ -282,7 +283,8 @@ def load_trunks(suite):
     sel = pd.read_csv(TRUNK_SEL).set_index("dataset")
     tds = list(TRUNKS)
     if not sel.loc[tds, "pass_a"].astype(bool).all():
-        sys.exit(f"ERROR: a picked trunk fails rule F: {sel.loc[tds, 'pass_a'].to_dict()}")
+        print(f"ERROR: a picked trunk fails rule F: {sel.loc[tds, 'pass_a'].to_dict()}", file=sys.stderr)
+        sys.exit(2)
     for d, r in pd.read_csv(TRUNK_SHAPES).set_index("dataset").loc[tds].iterrows():
         mpt.SHAPES[d], mpt.CATS[d], mpt.SHORT[d] = (int(r.rows), int(r.features)), (0, int(r.features)), TRUNKS[d]
     return (sel.loc[tds, "pass_a"].astype(bool).to_dict(), tds, *load_subset(TRUNK_INPUTS, tds, suite))

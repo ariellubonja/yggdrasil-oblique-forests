@@ -1,6 +1,6 @@
 # runs/2026-11-22_wide_real_dataset_candidates_spo_vs_aa_screen_hao
 
-Measurement, stored once. Screening study, read by no float. Index and rules: `benchmarks/results/kdd28/README.md`.
+Measurement, stored once. Screening study, read by tab:accuracy-hao-vs-ydf-params-single-machine (AutoML block). Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **Files:** `<profile>/seed<s>/{distacc_stamped,reg,reg_dist}/results.csv` as the driver wrote them, all rc = 0 (1151 rows).
   `kdd28_hao`: single:SPO on 17 sets (seed 1) and the 14 sets with a positive seed-1 effect (seeds 2-5), plus `{4,8,16,32}:SPO`
@@ -45,4 +45,4 @@ Measurement, stored once. Screening study, read by no float. Index and rules: `b
 - **Raw cells:** gitignored `ariel_notes/results/2026-11-22_wide_real_dataset_candidates_spo_vs_aa_screen_hao/box/` (CSVs,
   logs, launch scripts, fold meta.json, `models_and_cells.tar.zst` sha256 a45dea98). Box copy:
   `~/results/2026-11-22_wide_real_dataset_candidates_spo_vs_aa_screen_hao/` on ariel-ydf-4 (fold files under `data/`)
-- **Read by:** no float
+- **Read by:** `floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine` (AutoML block)

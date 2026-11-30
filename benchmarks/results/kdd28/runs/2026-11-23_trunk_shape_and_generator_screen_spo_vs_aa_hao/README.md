@@ -1,6 +1,6 @@
 # runs/2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao
 
-Measurement, stored once. Screening study, read by no float. Index and rules: `benchmarks/results/kdd28/README.md`.
+Measurement, stored once. Screening study, read by tab:accuracy-hao-vs-ydf-params-single-machine (3 trunks). Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **Question:** on which synthetic trunk shapes and generator settings does single-machine SPO-GBT (Hao's settings) beat
   AA-GBT, by rule F of `floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine/select_spo_clearly_beats_aa.py`
@@ -15,13 +15,16 @@ Measurement, stored once. Screening study, read by no float. Index and rules: `b
   mu_j = 1/sqrt(j), AR(1) correlation rho among them, other columns N(0,1). shift = classes at +-m mu. mix = class 0 at 0,
   class 1 at +m mu or -m mu. m solved so the Bayes test AUC equals the target (0.75 / 0.90 / 0.97). Balanced 0/1 labels.
   Rows {1k, 4k, 16k, 100k} x cols {256 .. 4096}. 5 StratifiedKFold folds seed 0 (`run_suite.make_folds`). No NaN, no
-  categoricals. A second build on the box reproduced 60/60 fold files. A Mac build (numpy 1.26.4) differs in 2 of 200k
-  cells by 1 float32 ulp (Gaussian tail values). Runs read the box files (numpy 2.4.4, pandas 3.0.2, scikit-learn 1.9.0)
+  categoricals. A second build on the box reproduced 60/60 fold files. A Mac build (macOS arm64, numpy 1.26.4 and 2.4.6 give
+  identical bytes) matches only some fold hashes (verifier 2026-11-29: 3 of 5 small trunks 10/10, others 2-5/10), so the
+  prep script exits 1 (MISMATCH) on a Mac. Cause untested (hypothesis: float32 libm differences, Linux x86-64 vs arm64).
+  Runs read the box files (numpy 2.4.4, pandas 3.0.2, scikit-learn 1.9.0)
 - **Profile:** SPO `kdd28_hao.distacc_single_spo` (exponent 1, max 1000, density 1.5, BINARY), AA `kdd28_ydf.distacc_single_aa`.
   Hao's 1000-projection cap kept for F >= 1024 (user decision 2026-11-23), so those trunks have P = 1000 < F
 - **Settings:** trees=300, max_depth=6, min_examples=5, split=EXACT, validation_set_ratio=0, early_stopping=NONE, 4 threads
 - **Eval suite:** `kdd28_trunk_generator_screen`. Seed 1 on every trunk, seeds 2-5 where the seed-1 effect is > 0 (70 trunks).
-  `params.py check-eval --suite kdd28_trunk_generator_screen`: every row's data_sha matches the manifest
+  Every row's data_sha matches the manifest (390/390 trunk-fold pairs). `params.py check-eval --suite
+  kdd28_trunk_generator_screen` passes on the seed-1 CSVs and exits 2 on seeds 2-5 (8 of 78 trunks not run, by design)
 - **Machine:** EC2 ariel-ydf-4 (c8i.metal-96xl, SMT + turbo on, stopped after the run). Up to ~640 CPU slots on 384 vCPUs
   during seeds 2-5: train_s is oversubscribed shared-box time, ballpark only
 - **Date:** 2026-11-23 11:08Z to 13:38Z
@@ -40,4 +43,4 @@ Measurement, stored once. Screening study, read by no float. Index and rules: `b
 - **Raw cells:** gitignored `ariel_notes/results/2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao/box/`
   (`box_all_but_fold_data.tar.zst` with models, sha256 e108ea05...). Box copy: `~/results/2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao/`
   on ariel-ydf-4 (fold files under `data/folds`, 160 GB, rebuilt by the prep script)
-- **Read by:** no float
+- **Read by:** `floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine` (trunk block, 3 trunks in `TRUNKS`)

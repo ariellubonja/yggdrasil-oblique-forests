@@ -32,17 +32,18 @@ def load(arm, prof):
         for r in read(p):
             if r["rc"] == "0" and r["arm"] == arm:
                 out.setdefault(r["dataset"], {}).setdefault(int(r["seed"]), {})[r["fold"]] = float(r["test_auc"])
-                sha[r["dataset"], r["fold"]] = r["data_sha"]
+                sha.setdefault((r["dataset"], r["fold"]), set()).add(r["data_sha"])
                 secs.setdefault(r["dataset"], []).append(float(r["train_s"]))
     return out, sha, secs
 
 
 spo, sha_s, t_spo = load("single:SPO", "kdd28_hao")
 aa, sha_a, t_aa = load("single:AA", "kdd28_ydf")
-assert all(sha_s[k] == sha_a[k] for k in sha_s if k in sha_a), "SPO and AA cells read different fold files"
+assert sha_s.keys() == sha_a.keys() and all(len(sha_s[k] | sha_a[k]) == 1 for k in sha_s), "cells read different fold files"
 rows = []
 for d in sorted(spo):
-    seeds = sorted(s for s in spo[d] if s in aa.get(d, {}))
+    assert set(spo[d]) == set(aa.get(d, {})), f"{d}: SPO and AA seeds differ"
+    seeds = sorted(spo[d])
     folds = sorted(spo[d][seeds[0]])
     assert all(sorted(spo[d][s]) == folds == sorted(aa[d][s]) for s in seeds), d
     eff = {s: {f: spo[d][s][f] - aa[d][s][f] for f in folds} for s in seeds}
