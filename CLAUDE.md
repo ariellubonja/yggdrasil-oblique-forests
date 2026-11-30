@@ -292,11 +292,13 @@ same turn and report the result instead of offering to test it.
 Never use ";" in text written for the user. Split the clauses into separate sentences ending in "." and reword them so
 each reads naturally. Code, commands and quoted file contents are exempt.
 
-## Long-running scripts: check progress every hour (user directive, 2026-11-05)
+## Long-running scripts: backoff checks, at least hourly (user directive, 2026-11-05, backoff 2026-11-30)
 
-Background shell jobs, waiter loops and remote queues (EC2 tmux, Vertex) get a sanity read of their first output right after
-launch, then a progress check every 1 h (wakeup ~3600 s): log tail, CSV rows, box state. Fix or rerun on the spot. A silent
-waiter is not proof it works (2026-11-04: a broken waiter spun all night, the box auto-stopped). Agents stay unpolled (below).
+Background shell jobs, waiter loops and remote queues (EC2 tmux, Vertex) get checks on a backoff after launch: about
++2, +5, +10, +20 and +40 min, then every 1 h until done (never less often than hourly). Each check is a log tail, CSV rows
+and box state (CPU, RAM, processes alive). Fix or rerun on the spot. A silent waiter is not proof it works (2026-11-04: a
+broken waiter spun all night, the box auto-stopped. 2026-11-30: an OOM killed the whole trunk colrep queue 1 min after
+launch, unseen for 20 min). Agents stay unpolled (below).
 
 ## Agents: spawn, then wait for the notification (user directive, 2026-11-03)
 
