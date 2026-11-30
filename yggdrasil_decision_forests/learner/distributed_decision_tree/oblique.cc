@@ -197,6 +197,8 @@ struct ObliqueChunkResult {
 // rule applies: a candidate replaces the best only with a strictly higher
 // score, so the first (projection, threshold) reaching the chunk maximum
 // wins.
+// TODO: Single-machine SPO scorer could potentially be reused, maybe with a
+// template for VerticalDataset vs. DatasetCacheReader.
 template <typename LabelFiller>
 absl::Status ScoreProjectionChunk(
     const ObliqueSplitArgs& args, const absl::Span<const ExampleIndex> rows,
@@ -237,6 +239,7 @@ absl::Status ScoreProjectionChunk(
       for (const auto& term : terms) {
         value = std::fma(term.column[row], term.weight, value);
       }
+      // TODO: Test packing (value, label) like single-machine FlatBucketTraits.
       records[i] = Traits::Pack(value, row);
     }
     Traits::Sort(records.data(), num_examples);

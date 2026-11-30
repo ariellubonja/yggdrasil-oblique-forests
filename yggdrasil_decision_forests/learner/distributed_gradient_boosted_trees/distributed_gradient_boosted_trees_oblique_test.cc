@@ -387,6 +387,19 @@ TEST(ThreeValueColumn, SparseObliqueRejectsForcedDiscretization) {
               test::StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+TEST(ThreeValueColumn, SparseObliqueRejectsIncludeAxisAlignedSplits) {
+  const std::string path = WriteThreeValueDataset();
+  auto config = ThreeValueTrainConfig();
+  EXPECT_OK(TrainThreeValue(config, path, ThreeValueDataSpec(path)).status());
+  config.MutableExtension(proto::distributed_gradient_boosted_trees_config)
+      ->mutable_gbt()
+      ->mutable_decision_tree()
+      ->mutable_sparse_oblique_split()
+      ->set_include_axis_aligned_splits(true);
+  EXPECT_THAT(TrainThreeValue(config, path, ThreeValueDataSpec(path)).status(),
+              test::StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace distributed_gradient_boosted_trees
 }  // namespace model

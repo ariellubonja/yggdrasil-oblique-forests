@@ -350,6 +350,15 @@ absl::Status SetDefaultHyperParameters(
   // In-worker oblique splits keep every attribute of a projection on the
   // proposing worker, so feature ownership must not move during training.
   if (spe_config->gbt().decision_tree().has_sparse_oblique_split()) {
+    // The workers never run the axis-aligned splitter on numerical features.
+    if (spe_config->gbt()
+            .decision_tree()
+            .sparse_oblique_split()
+            .include_axis_aligned_splits()) {
+      return absl::InvalidArgumentError(
+          "Distributed sparse oblique splits do not support "
+          "include_axis_aligned_splits=true");
+    }
     auto* balancer = spe_config->mutable_load_balancer();
     if (balancer->dynamic_balancing_frequency_iteration() != -1 ||
         balancer->dynamic_balancing_frequency_seconds() != -1) {
