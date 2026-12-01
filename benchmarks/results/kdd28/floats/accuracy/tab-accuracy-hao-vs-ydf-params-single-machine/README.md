@@ -15,11 +15,19 @@ Results behind the KDD28 floats below (section `sec:accuracy-hao-vs-ydf-params`,
   the run's `derived/what_changed.csv`), the sets of `runs/2026-11-30_beyondarena_candidates_spo_vs_aa_hao` that pass rule F,
   mercedes_benz_greener_manufacturing dropped (user: 1.6k rows). Hao SPO vs AA only, seeds 1-5, one BeyondArena holdout fold,
   eval suite `kdd28_beyondarena_candidates` (subset). Caption and footnote are hand-owned and not updated
-- **Wide-and-tall blocks (2026-12-01):** mc_reg body, after the BeyondArena blocks. prostate, top_tagging (test AUC) and
-  loan_default (test RMSE, label std from the run's `derived/what_changed.csv`), the 3 of 24 sets of
-  `runs/2026-11-23_wide_tall_candidates_spo_vs_aa_hao` that pass rule F. Hao SPO vs AA only, seeds 1-5, eval suite
-  `kdd28_wide_tall_candidates` (subset, main tier like the other new-dataset suites). Mean time rows: oversubscribed boxes.
-  Caption and footnote are hand-owned and not updated
+- **Wide-and-tall blocks (2026-12-01, Overleaf 8eac7e1):** own continuation float (body
+  `table_accuracy_hao_vs_ydf_params_single_machine_wide_tall_body.tex`, caption "(continued): wide and tall datasets", added
+  with the float since the mc_reg page overflowed). All 24 sets of `runs/2026-11-23_wide_tall_candidates_spo_vs_aa_hao` (user,
+  first only the 3 rule-F picks), check marks = rule F there (prostate, top_tagging, loan_default). Hao SPO vs AA only, seeds
+  1-5, eval suite `kdd28_wide_tall_candidates` (subset, main tier). Label std from the run's `derived/what_changed.csv`. Mean
+  time rows: oversubscribed boxes
+- **Cell colors (user decision 2026-12-01, Overleaf 17d9ca8):** every SPO-GBT and AA+SPO-GBT cell (YDF and Hao) is colored
+  by its delta to the same table's AA-GBT column (AUC gain in 1e-3, RMSE reduction in %, blue = beats AA), so the colors
+  follow the check marks. Distributed table: against AA-GBT dist. W = 4 (its only AA column). Before: Hao cells colored
+  against the YDF cell of the same arm. The three color sentences of the footnotes were reworded to match (user OK via "do 3")
+- **`*` notes (2026-12-01, user wording):** AutoML and BeyondArena block headings carry `$^{*}$`. Footnote sentences added on
+  user request: CC18 float "The AutoML Benchmark screen contains 17 datasets", mc_reg float "The BeyondArena screen contains 16
+  datasets", each followed by "Only the ones where SPO significantly outperforms AA are listed for brevity."
 - **Runs:** `runs/2026-11-06_hao_seeds/` (kdd28_hao seeds 1-5, with the adopted seed-1 rows), `runs/2026-11-03_distacc/` and
   `runs/2026-11-04_distacc_aaspo/` (kdd28_ydf seed 1) and `runs/2026-11-20_ydf_seeds/` (kdd28_ydf seeds 2-5), comparison tables.
   Wide block: `runs/2026-11-06_hao_seeds/wide_eval/` (kdd28_hao seeds 1-5) and `runs/2026-11-04_wide_eval/` (kdd28_ydf seed 1). Run facts: their READMEs

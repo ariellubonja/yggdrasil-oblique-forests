@@ -4,10 +4,11 @@
   (`kdd28_hao.distacc_single_spo`) vs AA-GBT (`kdd28_ydf.distacc_single_aa`), seeds 1-5, eval suite
   `kdd28_wide_tall_candidates`. Classification (binary, multiclass as majority-vs-rest): test AUC. Regression: harness
   `--task regression`, test RMSE. 24 datasets x 2 arms x 5 seeds = 240 jobs, every fold of each (`cells/`).
-- **Float:** `tab:accuracy-hao-vs-ydf-params-single-machine`, mc_reg body, the rule-F picks only: prostate, top_tagging
-  (test AUC) and loan_default (test RMSE). `select_wide_tall_candidates.py` (rule F: floor 0.005 AUC / 1 % RMSE, BH q=0.05 on
-  the one-sided paired t, positive in every seed) writes `derived/candidates_per_dataset.csv`, `derived/candidates_report.txt`
-  and, with `--meta <fold build root>`, `derived/what_changed.csv` (shapes, categorical columns, label std).
+- **Float:** `tab:accuracy-hao-vs-ydf-params-single-machine`, wide-and-tall continuation page, all 24 sets (user 2026-12-01),
+  check marks = rule F: prostate, top_tagging (test AUC) and loan_default (test RMSE). `select_wide_tall_candidates.py` (rule F:
+  floor 0.005 AUC / 1 % RMSE, BH q=0.05 on the one-sided paired t, positive in every seed) writes
+  `derived/candidates_per_dataset.csv`, `derived/candidates_report.txt` and, with `--meta <fold build root>`,
+  `derived/what_changed.csv` (shapes, categorical columns, label std).
 - **Not here:** newsgroups_drift (invalid data, excluded), the 8 pascal sets (on hold, not rerun on this build).
 - **Data:** folds from `benchmarks/data/prep_wide_tall_candidate_folds.py` (sources and pins:
   `benchmarks/data/kdd28_wide_tall_candidates_manifest.json`, hashes: `.sha256`). Categoricals to ordinal codes, numeric NaN

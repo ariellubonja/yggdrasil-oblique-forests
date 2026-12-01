@@ -1,0 +1,45 @@
+{
+ "_doc": "kdd28_higgs_susy_youtube8m: the three tall sets of the runtime study (HIGGS, SUSY, YouTube-8M), screened for single SPO-GBT (kdd28_hao) vs AA-GBT (kdd28_ydf) by rule F (2026-12-01, user request). Raw files as SETUP_FRESH_BOX.md makes them (UCI zips -> <NAME>_with_header.csv, download_youtube8m.py -> youtube8m/), read from <raw_root>, sha256 recorded in the .sha256 file. Folds by benchmarks/data/prep_higgs_susy_youtube8m_folds.py <out_dir> --raw <raw_root>. Same encoding, label and fold rules as kdd28_wide_tall_candidates (prep_wide_real_candidate_folds.build() and the prep_wide_tall_candidate_folds wrapper, unchanged).",
+ "suite": "kdd28_higgs_susy_youtube8m",
+ "encoding": "encode_features_keep_nan (numeric -> float32). All three sets are numeric and NaN-free.",
+ "labels": "encode_binary_label: two classes, majority 0. YouTube-8M is multi-label, its class column is already majority-label-vs-rest (entity 0 among the labels, download_youtube8m.py).",
+ "folds": "shipped: one holdout fold k=0, train rows first. HIGGS and SUSY: UCI's split, the last 500,000 rows are the test set. YouTube-8M: the train partition trains, the validate partition tests (test has no labels).",
+ "datasets": [
+  {
+   "name": "higgs",
+   "source": "shipped_csv",
+   "files": {"all": "HIGGS_with_header.csv", "test_tail_rows": 500000},
+   "target": "class",
+   "drop_columns": [],
+   "task": "binary",
+   "folds": "shipped",
+   "expected_rows": {"train": 10500000, "test": 500000},
+   "expected_features": 28,
+   "note": "UCI HIGGS (id 280), full 11M rows. Last 500k rows = test, as UCI ships it. Signal (53 %) is the majority, so label 0 = signal."
+  },
+  {
+   "name": "susy",
+   "source": "shipped_csv",
+   "files": {"all": "SUSY_with_header.csv", "test_tail_rows": 500000},
+   "target": "class",
+   "drop_columns": [],
+   "task": "binary",
+   "folds": "shipped",
+   "expected_rows": {"train": 4500000, "test": 500000},
+   "expected_features": 18,
+   "note": "UCI SUSY (id 279), full 5M rows. Last 500k rows = test, as UCI ships it."
+  },
+  {
+   "name": "youtube8m",
+   "source": "shipped_csv",
+   "files": {"train": "youtube8m/youtube8m_video_train.csv", "test": "youtube8m/youtube8m_video_validate.csv"},
+   "target": "class",
+   "drop_columns": [],
+   "task": "binary",
+   "folds": "shipped",
+   "expected_rows": {"train": 3888919, "test": 1112356},
+   "expected_features": 1152,
+   "note": "YouTube-8M 2018 video-level features (CC BY 4.0), 1024 mean RGB + 128 mean audio. class = 1 iff entity 0 (most frequent, 20.3 %) is among the labels. Train partition = train, validate partition = test."
+  }
+ ]
+}
