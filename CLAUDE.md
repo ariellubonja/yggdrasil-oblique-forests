@@ -209,8 +209,11 @@ Claude Code is the hub and this repo is the source of truth.
 - **Accuracy runs may shard over several EC2 boxes (user directive, 2026-11-20):** accuracy is identical across AWS
   instance types with the same Linux and compiler (user-tested). After the smoke test, split big queues over several
   "ariel" boxes (same binaries, same thread counts).
-- **Column replication r grid (user directive, 2026-11-21):** every column-replication result uses r = 0, 0.05, …, 0.5
-  (5 % steps), then 0.6, …, 1.0 (10 % steps), at every W. Profile `kdd28_hao.colrep_distacc_spo` (W = 4/8/16/32).
+- **Column replication: W = 16, r = 0 to 0.25 (user directive, 2026-11-30):** new column-replication runs use W = 16 only,
+  r = 0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25. Profile
+  `kdd28_hao.colrep_w16_r0_to_25pct`, driver `--colrep_grid w16_r0_to_25pct`.
+  Supersedes the 2026-11-21 grid (r = 0..0.5 in 5 % steps, then 10 % steps, at W = 4/8/16/32), which stays only to reproduce
+  `kdd28_hao.colrep_w4_to_w32_r0_to_100pct` (renamed 2026-11-30 from `colrep_distacc_spo`, still an alias).
 - **Real distributed numbers come only from Vertex AI CustomJobs (2026-10-25).** The in-process driver
   `examples/train_distributed_gbt` and `run_dgbt*.sh` / `run_barrier_cell.sh` are smoke tests only;
   never report them as distributed.
