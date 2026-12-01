@@ -4,13 +4,20 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
 
 - **Labels:** `tab:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa-regression` (2026-11-21), `fig:column-replication-where-spo-outperforms-aa`, `fig:column-replication-where-spo-outperforms-aa-regression` (2026-11-21) (section
   `sec:accuracy-where-spo-outperforms-aa`, "Accuracy on Datasets Where SPO Outperforms AA"). Added 2026-11-06 (Overleaf 8c3e81d). Metric: test ROC AUC
-- **Status:** current (main body).
+- **Status:** current (main body). Since 2026-12-01 the r = 0 subsection (table, trunk continuation, mean figures) sits in the Introduction, before "Current YDF Distributed GBT" (user: the paper's motivation).
 - **fig:col-correlation-vs-colrep** (2026-11-23, Overleaf 8fa11ae, `sec:col-correlation-vs-colrep`): per-dataset column
   correlation (mean over columns of the max |Spearman| to another column, `col_correlation.py`, all rows, values and source
   files in `derived/col_correlation.csv`) vs. gain r = 0 -> 1 from `derived/hao_{cls,reg}/{colrep,r0}.csv` (Δ test AUC pts,
   RMSE drop %), 21 cls (CC18 copies of TabArena sets counted once) + 6 reg. Body: `python3
   benchmarks/src/distributed_spo_gbt/paper/figures/make_col_correlation_vs_colrep_fig.py` (also writes
   `derived/col_correlation_vs_colrep_gain.csv`). Epsilon, AutoML and regression scores were computed on EC2 (ariel-ydf-1/-4).
+- **2026-12-01 (user request, Overleaf c221cda):** the table drops the AA+SPO-GBT single-machine column (generator `TCOLS`). The mean
+  figures fig:accuracy-where-spo-outperforms-aa{,-regression} drop their AA+SPO line too (Overleaf 966c533). The same command adds a
+  trunk continuation page: body `table_dist_accuracy_where_spo_outperforms_aa_trunk_body.tex` (34 trunks of eval suite
+  `kdd28_trunk_colrep_selected`, single SPO + SPO W = 4-32 at r = 0 from `runs/2026-11-30_colrep_w4_to_w32_r5pct_trunk34_spo_beats_aa_hao`,
+  single AA from the trunk screen, SPO W = 1 and distributed AA not run, cells empty) and figure
+  `fig_dist_accuracy_mean_where_spo_outperforms_aa_trunk_body.tex` (fig:accuracy-where-spo-outperforms-aa-trunk). The continuation float
+  reuses the table number with `\addtocounter{table}{-1}` (`\ContinuedFloat` refuses: figures sit in between). `--no_trunks` skips it.
 - **Table since 2026-11-21:** Hao settings, rows = kdd28_hao `pass_rec` of `spo_clearly_beats_aa_per_dataset.csv` (26 rows), body from
   `python3 benchmarks/src/distributed_spo_gbt/paper/tables/make_where_spo_beats_aa_hao_table.py`. Distributed CC18 + regression cells:
   `runs/2026-11-21_where_spo_beats_aa_cc18_reg_distributed/`. Table ± (since 2026-11-21): sample std over seeds of the

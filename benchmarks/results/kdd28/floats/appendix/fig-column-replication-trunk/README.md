@@ -3,7 +3,7 @@
 Results behind the KDD28 float below. Rebuild the bodies with the generator commands. Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **Labels:** `fig:column-replication-trunk` (user request 2026-11-30). Same panels as fig:column-replication-where-spo-outperforms-aa
-- **Status:** generated 2026-11-30, not yet in main.tex (preview compiled in a scratch copy of the Overleaf clone). Appendix tier
+- **Status:** generated 2026-11-30, in main.tex since 2026-12-01 (Overleaf c221cda), below fig:column-replication-where-spo-outperforms-aa. Appendix tier
 - **Runs:** `runs/2026-11-30_colrep_w4_to_w32_r5pct_trunk34_spo_beats_aa_hao/` (grid + single SPO), single AA from
   `runs/2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao/kdd28_ydf/`. Run facts: their READMEs
 - **Profile:** `kdd28_hao.colrep_distacc_spo` (W = 4/8/16/32, r grid incl. r = 0), `kdd28_hao.distacc_single_spo`, single AA
