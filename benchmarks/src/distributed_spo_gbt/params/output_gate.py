@@ -374,6 +374,24 @@ class Gate:
             out[self.rel(p)] = self.csv_problems(p)
         for p in self.generators():  # a run-dir script can already hold ydf-import problems: keep both
             out[self.rel(p)] = out.get(self.rel(p), []) + self.generator_problems(p)
+        out.update(self.dataset_list_pins())
+        return out
+
+    def dataset_list_pins(self):
+        """Float READMEs: every --dataset_list pin in a recipe resolves (dataset_lists.json name@version)."""
+        import dataset_lists
+        out = {}
+        for p in sorted(glob.glob(os.path.join(self.root, FLOATS, "**", "README.md"), recursive=True)):
+            pins = [x.split("=", 1)[-1] for m in re.findall(r"--dataset_list[ =]([^\s`]+)", open(p).read())
+                    for x in m.split(",") if x]
+            if pins:
+                probs = []
+                for pin in dict.fromkeys(pins):
+                    try:
+                        dataset_lists.resolve(pin)
+                    except ValueError as e:
+                        probs.append(f"dataset list pin {pin}: {e}")
+                out[self.rel(p)] = probs
         return out
 
 

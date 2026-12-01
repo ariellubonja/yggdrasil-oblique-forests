@@ -45,6 +45,7 @@ SHORT = {"hazelnut-spread-contaminant-detection": "hazelnut-spread", "climate-mo
 EXTRA = {"column_correlation": ("column correlation", "color={rgb,255:red,148;green,52;blue,190}, densely dashed, semithick"),
          "prior_model_gain": ("prior-model gain", "color=black, densely dash dot, semithick")}
 EXTRA_ARMS = ["colrep_prior_model_gain_w16_r0_to_25pct", "colrep_column_correlation_w16_r0_to_25pct"]
+PINS = {}  # task -> dataset_lists.json pin (--dataset_list)
 XLINE = r"""\addplot[%(sty)s, const plot, mark=*, mark size=0.5pt, mark repeat=1000, mark phase=%(n)d] table[x=r, y=g] {%(rel)s/%(f)s_%(st)s.dat};
 """
 LEGEND = r"""\nextgroupplot[hide axis, xmin=0, xmax=1, ymin=0, ymax=1, legend style={font=\tiny, draw=none, at={(0,0.5)}, anchor=west}, legend cell align=left]
@@ -61,6 +62,8 @@ def load_extra(task, rmax, g):
     m = "test_auc" if task == "cls" else "test_rmse"
     p = pd.read_csv(DER / f"hao_{task}_w16_r0_to_{round(rmax * 100)}pct" / "placement.csv", low_memory=False)
     kdd28.check_frame(p, "kdd28_hao", EXTRA_ARMS + ["distacc_spo"], f"{task} placement")
+    for st in sorted(set(p.strategy)):
+        kdd28.check_dataset_list(p[p.strategy == st], PINS.get(task, ""), f"{task} placement ({st})")
     if set(p.strategy) != set(EXTRA) or set(p.dataset) != set(g.index):
         sys.exit(f"ERROR {task}: placement strategies or datasets differ")
     if (p.groupby(["strategy", "dataset", "fold", "replication"]).seed.agg(lambda v: tuple(sorted(v)))).nunique() != 1:
@@ -76,6 +79,8 @@ def load(task, rmax):
     kdd28.check_frame(c, "kdd28_hao", ["colrep_w16_r0_to_25pct", "colrep_w4_to_w32_r0_to_100pct", "distacc_spo"], f"{task} colrep")
     r0 = pd.read_csv(d / "r0.csv")
     kdd28.check_frame(r0, "kdd28_hao", ["distacc_spo"], f"{task} r0", arm_of=lambda r: "distacc_spo")
+    kdd28.check_dataset_list(c, PINS.get(task, ""), f"{task} colrep")
+    kdd28.check_dataset_list(r0, PINS.get(task, ""), f"{task} r0")
     x = pd.concat([c, r0.assign(replication=0.0)], ignore_index=True)
     sets = x.groupby(["dataset", "fold", "replication"]).seed.agg(lambda v: tuple(sorted(v)))
     if sets.nunique() != 1:
@@ -117,7 +122,10 @@ def main():
     ap.add_argument("--profile", default="kdd28_hao")
     ap.add_argument("--extra", action="store_true", help="add the prior_model_gain and column_correlation arms (placement.csv)")
     ap.add_argument("--width", default="1.8cm", help="axis width per panel (scale only axis): 7 panels + seps fit \\textwidth")
+    ap.add_argument("--dataset_list", default="", help="cls=<name>@<v>,reg=<name>@<v>: dataset_lists.json pins the "
+                    "rows must cover exactly (exit 2 on a gap)")
     a = ap.parse_args()
+    PINS.update(kv.split("=", 1) for kv in a.dataset_list.split(",") if kv)
     out = EVAL / f"column_replication{a.suffix}"
     out.mkdir(parents=True, exist_ok=True)
     rel = f"figures/evaluation/column_replication{a.suffix}"

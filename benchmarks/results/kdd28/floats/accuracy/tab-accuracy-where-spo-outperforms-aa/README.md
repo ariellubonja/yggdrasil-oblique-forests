@@ -22,10 +22,13 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
   (one panel, dots under mean + band, labels "single machine SPO" / "AA") with `--profile kdd28_hao --eval_suite none --r0_arm distacc_spo
   --dist_arm colrep_w16_r0_to_25pct,colrep_w4_to_w32_r0_to_100pct,distacc_spo --single_arms distacc_single_spo,cc18_spo --workers 16
   --xmax 0.5` and `--csv/--r0_csv/--single_csv/--aa_means` from the derived dir: classification `--metric test_auc --clip 3
-  --top_ylim=-3,1 --suffix _w16_r0_to_50pct` (3 climate-model dots at -4.19 hidden, footnote says so), regression `--metric test_rmse
-  --relative --clip 6 --top_ylim=-1,6 --spo_label_below --suffix _w16_r0_to_50pct_regression`. Trajectories (26 panels, test AUC or
+  --top_ylim=-3,1 --suffix _w16_r0_to_50pct --dataset_list where_spo_beats_aa_cls@1` (3 climate-model dots at -4.19 hidden, footnote says so), regression `--metric test_rmse
+  --relative --clip 6 --top_ylim=-1,6 --spo_label_below --suffix _w16_r0_to_50pct_regression --dataset_list where_spo_beats_aa_reg@1`. Trajectories (26 panels, test AUC or
   RMSE per dataset, +-1 SE over seed means, y ticks = single AA and single SPO, sorted by columns descending, titles "(rows, cols, cat=n)"
-  from the accuracy table's shape CSVs, Overleaf 6fd6376): `make_column_replication_trajectories_fig.py`.
+  from the accuracy table's shape CSVs, Overleaf 6fd6376): `make_column_replication_trajectories_fig.py --dataset_list cls=where_spo_beats_aa_cls@1,reg=where_spo_beats_aa_reg@1`.
+  **Dataset lists (2026-12-01):** these floats pin `where_spo_beats_aa_cls@1` (17 sets, without madeline/jasmine/fabert/robert) and
+  `where_spo_beats_aa_reg@1` of `params/dataset_lists.json`. The generators exit 2 on a missing or extra dataset or fold. `@2` (21 sets)
+  adds the 4 wide real sets and stops until their W = 16 cells exist. Show: `python3 params/dataset_lists.py show`.
   **Informed placement lines (2026-12-01, user request):** `prior_model_gain` and `column_correlation` (profiles
   `colrep_{prior_model_gain,column_correlation}_w16_r0_to_25pct`) of the same run, r = 0.01..0.25, lines end at 0.25. The select
   command also writes `derived/hao_{cls,reg}_w16_r0_to_50pct/placement.csv` from `placement/<group>/seed<s>/run/` (skipped duplicate

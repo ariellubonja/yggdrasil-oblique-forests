@@ -388,6 +388,18 @@ def check_frame(df, profile, allowed, label, arm_of=None, ctx_of=None):
     check_rows(df.to_dict("records"), profile, allowed, label, arm_of, ctx_of, columns=list(df.columns))
 
 
+def add_dataset_list_arg(ap, help_extra=""):
+    ap.add_argument("--dataset_list", default="", help="<name>@<version> of dataset_lists.json the rows must cover "
+                    "exactly (exit 2 on a missing or extra dataset or fold)" + help_extra)
+
+
+def check_dataset_list(df, pin, label):
+    """Exit 2 unless the rows cover the pinned dataset list exactly (dataset_lists.py). No pin: no check."""
+    if pin:
+        import dataset_lists
+        dataset_lists.check(df, pin, label)
+
+
 def eval_stamp(e):
     """Stamp-like row of a Vertex cell's eval.json: effective_params (train.py since 2026-11-03), else trees + kwargs."""
     if e.get("effective_params"):

@@ -98,6 +98,7 @@ def main():
     ap.add_argument("--legend_pos", default="north east", choices=["north east", "south east", "south"], help="legend place (with --extra_csv), south = right of centre")
     ap.add_argument("--workers", type=int, default=4, help="keep the distributed rows of this W (CSVs without a workers column: all)")
     kdd28.add_profile_arg(ap, __file__)
+    kdd28.add_dataset_list_arg(ap, ", checked on every input")
     a = ap.parse_args()
     M, rel = a.metric, f"figures/evaluation/column_replication{a.suffix}"
     out = Path(a.out or OUT.parent / f"column_replication{a.suffix}")
@@ -121,9 +122,11 @@ def main():
         a.r0_filter = f"arm={a.workers}:SPO"
     dist_arms = a.dist_arm.split(",")
     kdd28.check_frame(d, a.profile, dist_arms, Path(a.csv).name + " (distributed)")
+    kdd28.check_dataset_list(d, a.dataset_list, Path(a.csv).name + " (distributed)")
     if a.r0_csv:  # r = 0 cells reused from distacc, as in make_column_replication_table.py
         r0 = filt(pd.read_csv(a.r0_csv).query("rc == 0"), a.r0_filter)
         kdd28.check_frame(r0, a.profile, [a.r0_arm], Path(a.r0_csv).name + " (r = 0)", arm_of=lambda r: a.r0_arm)
+        kdd28.check_dataset_list(r0, a.dataset_list, Path(a.r0_csv).name + " (r = 0)")
         d = pd.concat([d[d.replication != 0], r0.assign(replication=0.0)])
     seeds_balanced(d, ["dataset", "fold", "replication"], "distributed rows")
     m = d.groupby(["dataset", "replication"])[M].mean().unstack()
@@ -131,6 +134,7 @@ def main():
     sg = filt(pd.read_csv(single_path), a.single_filter)
     kdd28.check_frame(sg[sg.rc == 0], a.profile, single_arms, single_path.name + " (single)",
                       arm_of=(lambda r: single_arms[0]) if a.single_filter else None)
+    kdd28.check_dataset_list(sg[sg.rc == 0], a.dataset_list, single_path.name + " (single)")
     seeds_balanced(sg[sg.rc == 0], ["dataset", "fold"], "single rows")
     sg = sg[sg.rc == 0].groupby("dataset")[M].mean().reindex(m.index)
     assert sg.notna().all(), "single-machine run misses datasets"
@@ -180,6 +184,8 @@ def main():
         assert a.merged and a.r0_csv, "--extra_csv needs --merged and --r0_csv"
         ex = pd.read_csv(a.extra_csv, low_memory=False).query("rc == 0")
         kdd28.check_frame(ex, a.profile, a.extra_arms.split(",") + [a.r0_arm], Path(a.extra_csv).name + " (extra arms)")
+        for st in sorted(set(ex.strategy)):
+            kdd28.check_dataset_list(ex[ex.strategy == st], a.dataset_list, f"{Path(a.extra_csv).name} ({st})")
         assert set(ex.strategy) == set(EXTRA) and set(ex.dataset) == set(m.index), "--extra_csv strategies or datasets"
         extra = "\\addlegendentry{random}\n"
         for st, (lab, sty) in EXTRA.items():

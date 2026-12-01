@@ -390,10 +390,15 @@ def build_cells(a):
             profs[strat] = kdd28.load_profile(f"{PR}.colrep_{strat}" + (f"_{a.colrep_grid}" if a.colrep_grid else ""))
             if profs[strat].get("column_placement") != strat:
                 stop(f"STOP {profs[strat]['profile']}: column_placement={profs[strat].get('column_placement')!r}")
+        listed = None
+        if a.dataset_list:  # main() keeps only the list's datasets: demand placement files for those only
+            import dataset_lists
+            suite = a.eval_suite or evalsuite.load_db()["_driver_tables"].get(T)
+            listed = dataset_lists.members_for_suite(dataset_lists.resolve(a.dataset_list), suite) if suite else set()
         for d, k, tr, te, lbl in folds():  # datasets outer, strategies and W, r inner
             # --only / --exclude drop cells later: do not demand placement files for datasets they drop.
             if (a.only and not any(o in d for o in a.only.split(","))) or \
-               (a.exclude and any(o in d for o in a.exclude.split(","))):
+               (a.exclude and any(o in d for o in a.exclude.split(","))) or (listed is not None and d not in listed):
                 continue
             for strat, cp in profs.items():
                 prof = cp["profile"]
@@ -505,6 +510,10 @@ def main():
                     "(new rows still go to --out)")
     ap.add_argument("--only", default="", help="comma list of dataset substrings")
     ap.add_argument("--exclude", default="", help="comma list of dataset substrings to skip (applied after --only)")
+    ap.add_argument("--dataset_list", default="", help="<name>@<version> of params/dataset_lists.json: run exactly its datasets "
+                    "of each table's suite, exit 2 when one has no cell (not with --only/--exclude)")
+    ap.add_argument("--size", default="", choices=["", "small", "large"], help="with --dataset_list: only that runtime class "
+                    "(params/dataset_runtime.json)")
     ap.add_argument("--workers", default="", help="distacc, dist and colrep tables: comma list of W replacing the profile's workers")
     ap.add_argument("--reg_arms", default="SPO,AA,AA+SPO", help="reg: single-machine arms (SPO, AA, AA+SPO)")
     ap.add_argument("--dist_axes", default="SPO,AA", help="distacc: distributed split axes to run (SPO, AA)")
@@ -548,6 +557,10 @@ def main():
         ap.error(f"--reg_arms takes SPO, AA, AA+SPO, got {a.reg_arms!r}")
     if set(a.dist_axes.split(",")) - {"SPO", "AA", ""} or set(a.single_axes.split(",")) - {"SPO", "AA", ""}:
         ap.error(f"--dist_axes/--single_axes take SPO and/or AA, got {a.dist_axes!r}/{a.single_axes!r}")
+    if a.dataset_list and (a.only or a.exclude):
+        ap.error("--dataset_list runs a whole list: no --only/--exclude (use --size, or pin another version)")
+    if a.size and not a.dataset_list:
+        ap.error("--size needs --dataset_list")
     cells = build_cells(a)
     if a.work_root:  # dataset caches are scratch (deleted after each cell), e.g. /dev/shm when the disk is short
         for c in cells:
@@ -558,6 +571,11 @@ def main():
         cells = [c for c in cells if any(o in c.key[0] for o in a.only.split(","))]
     if a.exclude:
         cells = [c for c in cells if not any(o in c.key[0] for o in a.exclude.split(","))]
+    if a.dataset_list:  # exact names, every listed dataset must have cells (dataset_lists.py)
+        import dataset_lists
+        db = evalsuite.load_db()
+        cells = dataset_lists.filter_cells(cells, a.dataset_list, lambda t: a.eval_suite or db["_driver_tables"].get(t),
+                                           size=a.size or None, db=db)
     bin_sha = {}  # per binary: distributed cells stamp train_distributed_gbt's sha (2026-11-21)
     for dist_cell, b in ((False, "train_oblique_forest"), (True, "train_distributed_gbt")):
         try:
