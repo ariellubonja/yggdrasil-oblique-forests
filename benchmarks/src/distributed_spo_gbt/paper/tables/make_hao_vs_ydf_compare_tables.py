@@ -57,11 +57,11 @@ TRUNK_INPUTS = {**{f"hao_s{s}": (HAO, TR / f"{HAO}/seed{s}/distacc_stamped/resul
 TRUNK_SEL, TRUNK_SHAPES = TR / "derived/trunk_per_dataset.csv", TR / "what_changed.csv"
 TRUNKS = {"trunk_shift_n16000_f256_k256_auc90_rho0": "Trunk-Linear", "trunk_mix_n16000_f256_k256_auc90_rho0": "Trunk-Mixture",
           "trunk_shift_n100000_f1024_k256_auc90_rho0": "Trunk-Linear"}
-# 2026-11-30: BeyondArena sets that pass rule F in the BeyondArena screen, Hao SPO vs AA only. mercedes_benz passes too,
-# dropped (user 2026-11-30: 1.6k rows). Classification rows in the CC18 body, regression rows in the mc_reg body.
+# 2026-11-30: BeyondArena sets that pass rule F in the BeyondArena screen, Hao SPO vs AA only.
+# Classification rows in the CC18 body, regression rows in the mc_reg body.
 BA = R / "2026-11-30_beyondarena_candidates_spo_vs_aa_hao"
-BA_CLS, BA_REG = ["covertype", "kick"], ["rossmann_store_sales"]
-BA_SHORT = {"rossmann_store_sales": "rossmann"}
+BA_CLS, BA_REG = ["covertype", "kick"], ["rossmann_store_sales", "mercedes_benz_greener_manufacturing"]
+BA_SHORT = {"rossmann_store_sales": "rossmann", "mercedes_benz_greener_manufacturing": "mercedes_benz"}
 
 
 def _ba_inputs(dsets, table):
@@ -187,6 +187,9 @@ def load_checks(path):
     return {(r.profile, r.suite, r.dataset): bool(r.pass_rec) for r in x.itertuples()}
 
 
+BOTH = set()  # datasets in both the TabArena and the CC18 suite (same data, other folds): "$^{*}$" after the name (user 2026-12-01)
+
+
 def body(hdr, groups, blocks, joint, setup, stretch=1.0, checks=None):
     """groups: [(top label, [sub labels])]. blocks: [(cols, folds, by_source, mean label, scale)], cols = [(stats,
     AA stats to color against or None)] in header order, by_source = [(italic heading, datasets)], scale = None (AUC)
@@ -236,7 +239,7 @@ def body(hdr, groups, blocks, joint, setup, stretch=1.0, checks=None):
                             sys.exit(f"ERROR: {prof} {suite} {ds}: no row in the SPO-beats-AA selection")
                         v = checks[prof, suite, ds]  # None: that profile's SPO was not run on this set
                         out.append("--" if v is None else r"\checkmark" if v else "")
-                rows.append(mpt.ds_label(ds) + " & " + " & ".join(out) + r" \\")
+                rows.append(mpt.ds_label(ds, "$^{*}$" if ds in BOTH else "") + " & " + " & ".join(out) + r" \\")
         alld = [d for _, ds in by_source for d in ds]  # mean over datasets of the per-dataset mean train_s
         rows += [r"\midrule", mean_row(mean_name, cols, alld, scale, nchk),
                  "Mean time (s) & " + " & ".join("--" if s is None else sec(s.loc[alld, "time"].mean()) for s, _ in cols)
@@ -396,6 +399,8 @@ def main():
               f"profile {HAO} {seeds_text(hao_seeds)}")
     ds, wds = sorted(spec["datasets"]), sorted(wspec["datasets"])
     cds, mds, rds = (sorted(s["datasets"]) for s in (cspec, mspec, rspec))
+    BOTH.update(set(ds) & set(cds))
+    print(f"in both TabArena and CC18: {sorted(BOTH)}")
     by_src = mpt.sources(ds)
     mpt.sources(wds)  # exits if a wide dataset is in none or several benchmark manifests
     wlab = r"OpenML ${\ge}100$ column datasets"  # user's wording (2026-11-20)

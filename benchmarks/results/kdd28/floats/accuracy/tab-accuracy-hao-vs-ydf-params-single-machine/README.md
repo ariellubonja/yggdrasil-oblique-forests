@@ -11,9 +11,9 @@ Results behind the KDD28 floats below (section `sec:accuracy-hao-vs-ydf-params`,
   (`kdd28_hao.distacc_single_spo`) vs AA (`kdd28_ydf.distacc_single_aa`), seeds 1-5, eval suite `kdd28_trunk_generator_screen`
   (subset). Mean time row: oversubscribed shared box (up to ~640 slots on 384 vCPUs), ballpark only
 - **BeyondArena blocks (2026-11-30, Overleaf 61e3cc8):** mc_reg body, after the regression block (the CC18 body fills its
-  page: +25pt overflow when tried there). covertype, kick (test AUC) and rossmann_store_sales (test RMSE, label std from
-  the run's `derived/what_changed.csv`), the sets of `runs/2026-11-30_beyondarena_candidates_spo_vs_aa_hao` that pass rule F,
-  mercedes_benz_greener_manufacturing dropped (user: 1.6k rows). Hao SPO vs AA only, seeds 1-5, one BeyondArena holdout fold,
+  page: +25pt overflow when tried there). covertype, kick (test AUC), rossmann_store_sales (test RMSE, label std from
+  the run's `derived/what_changed.csv`) and mercedes_benz_greener_manufacturing (test RMSE, re-added 2026-12-01 by the user),
+  the sets of `runs/2026-11-30_beyondarena_candidates_spo_vs_aa_hao` that pass rule F. Hao SPO vs AA only, seeds 1-5, one BeyondArena holdout fold,
   eval suite `kdd28_beyondarena_candidates` (subset). Caption and footnote are hand-owned and not updated
 - **Wide-and-tall blocks (2026-12-01, Overleaf 8eac7e1):** own continuation float (body
   `table_accuracy_hao_vs_ydf_params_single_machine_wide_tall_body.tex`, caption "(continued): wide and tall datasets", added
@@ -90,3 +90,6 @@ Results behind the KDD28 floats below (section `sec:accuracy-hao-vs-ydf-params`,
   over seed-averaged fold differences survives Benjamini-Hochberg q = 0.05 over all testable rows, effect positive in every
   seed. Writes `derived/spo_clearly_beats_aa_{per_dataset.csv,report.txt}`. The distributed body shows the same
   single-machine marks. `Mean (all 41)` rows dropped from both main bodies (user 2026-11-21)
+- **2026-12-01 (user request, Overleaf 515d70a):** `$^{*}$` after a dataset name marks the 8 sets in both the TabArena and the CC18
+  suite (Bioresponse, bank-marketing, blood-transfusion-service-center, churn, credit-g, diabetes, jm1, qsar-biodeg), set `BOTH` in
+  `make_hao_vs_ydf_compare_tables.py`, legend in the single-machine, CC18 and distributed footnotes. Run with `--single_arraystretch 0.75`.
