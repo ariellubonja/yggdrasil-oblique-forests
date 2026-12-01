@@ -170,6 +170,12 @@ Claude Code is the hub and this repo is the source of truth.
   an index. If a pip wheel is used or found, open the report with "⚠️ PIP YDF USED: upstream wheel, not this fork" and say
   it in the run README. Found 2026-11-29: tab:ordinal-vs-native's run (`runs/2026-11-29_categorical_handling_...`) used
   the PyPI wheel (`~/ydf016_venv` on the box).
+- **Efficiency reviews of large runs (user directive, 2026-12-01):** at 1 h, 10 h and 1 day after launching a large EC2 experiment,
+  spawn a Fable agent at high effort (standing exception to "agents only on request") to look for inefficiencies (idle CPU,
+  RAM-budget throttling, scheduling, duplicate cells) and whether a different instance type, or a mix, would be faster, cheaper
+  or both. Give it box stats, per-cell RSS/time, queue sizes and on-demand prices. The running agent acts on findings it agrees
+  with (restarts, type switches, more boxes) without waiting, since the user may be away overnight. "ariel" boxes only, stop never
+  terminate. Report the change and its cost/time trade-off afterward.
 - **Agents may start EC2 instances on their own and must stop them when the job is done (2026-11-02):**
   `aws ec2 stop-instances --instance-ids <id>` (stop, never terminate; "ariel" boxes only) after mirroring the
   results off. Auto-stop is a backstop, not the plan.
@@ -275,6 +281,9 @@ Claude Code is the hub and this repo is the source of truth.
 - **No machine specs in captions (2026-09-18)** (CPU, threads, trees, instance type); the setup section has them.
 - **Don't commit paper figure/table edits (2026-09-25)** after pushing to Overleaf; the user picks between
   versions. Commit only when asked.
+- **Dataset list = the SPO vs AA tables (user directive, 2026-12-01):** tab:all-datasets is dropped.
+  tab:accuracy-hao-vs-ydf-params-single-machine and its continuations list every dataset used plus a subset of those screened.
+  TabReD 40k rows are the HF mirror's chronological prefix (`danil-e/harbor-datasets-tabred`), not our truncation.
 - **Accuracy tables always show dataset shapes (user directive, 2026-11-04):** "Name (rows, cols)" after every
   dataset. `make_paper_tables.py` always does it and fails if a dataset has no shape.
 - **Figures wait for final tables (2026-09-09):** regenerate tables only while numbers are in flux; one
