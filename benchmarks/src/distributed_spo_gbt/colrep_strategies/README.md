@@ -60,6 +60,14 @@ Scorers: `prior_model_gain` (per column, the sum over a prior model's splits of 
 only trees [0, T0), port of `colgain` in `ariel_notes/results/2026-11-23_informative_columns_*`),
 `column_correlation` (max |Spearman| to any other column, constant columns dropped and ranked last).
 
+Rearranged strategies (2026-12-01), built from a `prior_model_gain` file of the same dataset, fold, seed and W
+(`--base_placement`, its manifest checked: strategy, training-fold sha256, owners dump sha256). Scorer
+`base_placement_rank` rebuilds the file's global ranking G, each strategy has its own allocator:
+`prior_model_gain_strided` (worker w ranks G[w], G[w+W], ... minus owned first, then the rest of C_w in G order. Past
+about |C_w| / W replicas the tail is G's top columns again, shared by all workers), `prior_model_gain_blocked`
+(worker 0 keeps its gain ranking, the others the dump's random ranking), `owner_dump_random` (control: every worker
+replays the dump, must equal the random arm).
+
 ## Budget rule: equal per-worker counts
 
 Allocators decide **which** columns a worker replicates, never **how many**: `rank_by_score` ranks all of C_w

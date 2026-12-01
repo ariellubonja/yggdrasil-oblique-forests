@@ -8,7 +8,8 @@
 2. Owners: the r = 0 dump fed back (owner rows) == plain r = 0. A rotated owner assignment trains, its dump == input.
 3. Zero-owner worker: every column on workers 0..W-2, at r = 0 and r = 0.3.
 4. Each loader / config validation error exits non-zero with its message.
-5. make_placement.py with both scorers on the r = 0 dump: the binary accepts the file and trains.
+5. make_placement.py with both scorers on the r = 0 dump: the binary accepts the file and trains. Same for the
+   strided / blocked files built from it, and owner_dump_random (the dump replayed) == random at r = 0.3.
 Exit 0 when every check passes, 1 otherwise. Models compare with benchmarks/src/compare_models.sh.
 """
 import argparse
@@ -132,6 +133,19 @@ def main():
         sha = pl.sha256(out) if ok else "?"
         record(f"strategy {strat} r=0.3 accepted and trains", rc == 0 and "Accuracy:" in log and
                f"column_placement={sha}" in log, m_s)
+    # Strategies built from that prior_model_gain file; owner_dump_random replays the dump and must equal random
+    for strat in ("prior_model_gain_strided", "prior_model_gain_blocked", "owner_dump_random"):
+        out = path(f"{strat}_w4.tsv")
+        extra = [] if strat == "owner_dump_random" else ["--base_placement", path("prior_model_gain_w4.tsv")]
+        rc = subprocess.call([sys.executable, mk, "--strategy", strat, "--owners_dump", dump0, "--train_csv",
+                              a.train_csv, "--out", out] + extra)
+        ok = rc == 0 and os.path.exists(out + ".manifest.json")
+        record(f"make_placement {strat} writes file + manifest", ok, out)
+        rc, m_s, log = run(f"strategy_{strat}_r0.3", "--column_replication", "0.3", "--column_placement_file", out)
+        record(f"strategy {strat} r=0.3 accepted and trains", rc == 0 and "Accuracy:" in log and
+               f"column_placement={pl.sha256(out) if ok else '?'}" in log, m_s)
+        if strat == "owner_dump_random":
+            record("owner_dump_random r=0.3 == random r=0.3", rc == 0 and same(m_plain30, m_s), m_s)
     # ---- 4. validation errors: (case, file text or None, extra flags, expected message, force_numerical)
     text = open(dump).read()
     rows = text.splitlines()
