@@ -10,6 +10,16 @@ Results behind the KDD28 floats below (section `sec:accuracy-hao-vs-ydf-params`,
   Trunk-Mixture (16k, 256), Trunk-Linear (100k, 1024), display names = `TRUNKS` in the generator (IDs unchanged). Hao SPO
   (`kdd28_hao.distacc_single_spo`) vs AA (`kdd28_ydf.distacc_single_aa`), seeds 1-5, eval suite `kdd28_trunk_generator_screen`
   (subset). Mean time row: oversubscribed shared box (up to ~640 slots on 384 vCPUs), ballpark only
+- **BeyondArena blocks (2026-11-30, Overleaf 61e3cc8):** mc_reg body, after the regression block (the CC18 body fills its
+  page: +25pt overflow when tried there). covertype, kick (test AUC) and rossmann_store_sales (test RMSE, label std from
+  the run's `derived/what_changed.csv`), the sets of `runs/2026-11-30_beyondarena_candidates_spo_vs_aa_hao` that pass rule F,
+  mercedes_benz_greener_manufacturing dropped (user: 1.6k rows). Hao SPO vs AA only, seeds 1-5, one BeyondArena holdout fold,
+  eval suite `kdd28_beyondarena_candidates` (subset). Caption and footnote are hand-owned and not updated
+- **Wide-and-tall blocks (2026-12-01):** mc_reg body, after the BeyondArena blocks. prostate, top_tagging (test AUC) and
+  loan_default (test RMSE, label std from the run's `derived/what_changed.csv`), the 3 of 24 sets of
+  `runs/2026-11-23_wide_tall_candidates_spo_vs_aa_hao` that pass rule F. Hao SPO vs AA only, seeds 1-5, eval suite
+  `kdd28_wide_tall_candidates` (subset, main tier like the other new-dataset suites). Mean time rows: oversubscribed boxes.
+  Caption and footnote are hand-owned and not updated
 - **Runs:** `runs/2026-11-06_hao_seeds/` (kdd28_hao seeds 1-5, with the adopted seed-1 rows), `runs/2026-11-03_distacc/` and
   `runs/2026-11-04_distacc_aaspo/` (kdd28_ydf seed 1) and `runs/2026-11-20_ydf_seeds/` (kdd28_ydf seeds 2-5), comparison tables.
   Wide block: `runs/2026-11-06_hao_seeds/wide_eval/` (kdd28_hao seeds 1-5) and `runs/2026-11-04_wide_eval/` (kdd28_ydf seed 1). Run facts: their READMEs

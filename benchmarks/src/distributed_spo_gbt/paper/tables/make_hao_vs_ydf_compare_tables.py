@@ -57,6 +57,30 @@ TRUNK_INPUTS = {**{f"hao_s{s}": (HAO, TR / f"{HAO}/seed{s}/distacc_stamped/resul
 TRUNK_SEL, TRUNK_SHAPES = TR / "derived/trunk_per_dataset.csv", TR / "what_changed.csv"
 TRUNKS = {"trunk_shift_n16000_f256_k256_auc90_rho0": "Trunk-Linear", "trunk_mix_n16000_f256_k256_auc90_rho0": "Trunk-Mixture",
           "trunk_shift_n100000_f1024_k256_auc90_rho0": "Trunk-Linear"}
+# 2026-11-30: BeyondArena sets that pass rule F in the BeyondArena screen, Hao SPO vs AA only. mercedes_benz passes too,
+# dropped (user 2026-11-30: 1.6k rows). Classification rows in the CC18 body, regression rows in the mc_reg body.
+BA = R / "2026-11-30_beyondarena_candidates_spo_vs_aa_hao"
+BA_CLS, BA_REG = ["covertype", "kick"], ["rossmann_store_sales"]
+BA_SHORT = {"rossmann_store_sales": "rossmann"}
+
+
+def _ba_inputs(dsets, table):
+    return {**{f"hao_s{s}_{d}": (HAO, BA / f"cells/{HAO}/seed{s}/{d}/{table}/results.csv", ["distacc_single_spo"])
+               for s in SEEDS for d in dsets},
+            **{f"ydf_s{s}_{d}": (YDF, BA / f"cells/{YDF}/seed{s}/{d}/{table}/results.csv", ["distacc_single_aa"])
+               for s in SEEDS for d in dsets}}
+
+
+BA_CLS_INPUTS, BA_REG_INPUTS = _ba_inputs(BA_CLS, "distacc_stamped"), _ba_inputs(BA_REG, "reg")
+BA_SEL, BA_SHAPES = BA / "derived/candidates_per_dataset.csv", BA / "derived/what_changed.csv"
+# 2026-12-01: wide-and-tall candidates that pass rule F (select_wide_tall_candidates.py), Hao SPO vs AA only, mc_reg body
+WT = R / "2026-11-23_wide_tall_candidates_spo_vs_aa_hao"
+WT_CLS, WT_REG = ["prostate", "top_tagging"], ["loan_default"]
+WT_CLS_INPUTS, WT_REG_INPUTS = (
+    {**{f"hao_s{s}_{d}": (HAO, WT / f"cells/{HAO}/seed{s}/{d}/{t}/results.csv", ["distacc_single_spo"]) for s in SEEDS for d in ds},
+     **{f"ydf_s{s}_{d}": (YDF, WT / f"cells/{YDF}/seed{s}/{d}/{t}/results.csv", ["distacc_single_aa"]) for s in SEEDS for d in ds}}
+    for ds, t in ((WT_CLS, "distacc_stamped"), (WT_REG, "reg")))
+WT_SEL, WT_SHAPES = WT / "derived/candidates_per_dataset.csv", WT / "derived/what_changed.csv"
 X = R / "2026-11-20_regression_multiclass_tabarena_tabred"
 MC_INPUTS = {  # TabArena multiclass, majority-vs-rest (kdd28_tabarena_multiclass)
     **{f"ydf_s{s}": (YDF, X / f"{YDF}/seed{s}/distacc/results.csv", SINGLE_ARMS[:2]) for s in SEEDS},
@@ -253,19 +277,22 @@ def check_float_inputs(*input_dicts):
         sys.exit(2)
 
 
-def load_subset(inputs, ds, suite):
+def load_subset(inputs, ds, suite, metric="test_auc"):
     """(YDF frame, Hao frame, folds) of datasets `ds`, checked against `suite` as a row subset, seeds 1-5 everywhere."""
     kdd28._declare_eval(suite, __file__)
     kdd28._EVAL["subset"] = set(ds)
-    def side(s):
-        xs = []
+    def side(s):  # files of one "<side>_s<seed>" key prefix are checked as one frame (BeyondArena: one CSV per dataset)
+        grp = {}
         for k, (prof, path, arms) in inputs.items():
             if k.startswith(s):
                 x = pd.read_csv(path)
-                x = x[(x.rc == 0) & x.dataset.isin(ds)]
-                kdd28.check_frame(x, prof, arms, path.name)
-                xs.append(x)
-        return per_seed(pd.concat(xs), list(SEEDS))
+                g = grp.setdefault("_".join(k.split("_")[:2]), [prof, arms, [], []])
+                g[2].append(x[(x.rc == 0) & x.dataset.isin(ds)])
+                g[3].append(path.name)
+        xs = [pd.concat(fs) for _, _, fs, _ in grp.values()]
+        for (prof, arms, _, names), x in zip(grp.values(), xs):
+            kdd28.check_frame(x, prof, arms, "+".join(dict.fromkeys(names)))
+        return per_seed(pd.concat(xs), list(SEEDS), metric)
     ay, ah = side("ydf"), side("hao")
     kdd28._EVAL["subset"] = None
     return ay, ah, {d: len(f) for d, f in evalsuite.load_suite(suite)["datasets"].items() if d in ds}
@@ -290,6 +317,21 @@ def load_trunks(suite):
     return (sel.loc[tds, "pass_a"].astype(bool).to_dict(), tds, *load_subset(TRUNK_INPUTS, tds, suite))
 
 
+def load_beyondarena(suite, dsets, inputs, metric, sel_csv=BA_SEL, shapes_csv=BA_SHAPES):
+    """(rule-F selection, label std, YDF frame, Hao frame, folds) of BeyondArena (or wide-tall) picks. Every pick must be selected_a."""
+    sel = pd.read_csv(sel_csv).set_index("dataset")
+    if not sel.loc[dsets, "selected_a"].astype(bool).all():
+        print(f"ERROR: a pick fails rule F: {sel.loc[dsets, 'selected_a'].to_dict()}", file=sys.stderr)
+        sys.exit(2)
+    shp = pd.read_csv(shapes_csv).set_index("dataset").loc[dsets]
+    for d, r in shp.iterrows():
+        mpt.SHAPES[d], mpt.CATS[d] = (int(r.rows), int(r.features)), (int(r.categorical_encoded), int(r.features))
+        if d in BA_SHORT:
+            mpt.SHORT[d] = BA_SHORT[d]
+    return (sel.loc[dsets, "selected_a"].astype(bool).to_dict(), shp.label_std.to_dict(),
+            *load_subset(inputs, dsets, suite, metric))
+
+
 def automl_shapes(ads):
     for d, r in pd.read_csv(AUTOML_SHAPES).set_index("dataset").loc[ads].iterrows():
         mpt.SHAPES[d], mpt.CATS[d] = (int(r.rows), int(r.features)), (int(r.categorical_encoded), int(r.features))
@@ -308,6 +350,10 @@ def main():
                     help="suite of the CC18 body's AutoML block (row subset: the screen's selected sets)")
     ap.add_argument("--trunk_eval_suite", default="kdd28_trunk_generator_screen", type=suite_arg,
                     help="suite of the CC18 body's synthetic trunk block (row subset: TRUNKS)")
+    ap.add_argument("--beyondarena_eval_suite", default="kdd28_beyondarena_candidates", type=suite_arg,
+                    help="suite of the BeyondArena blocks (row subset: BA_CLS in the CC18 body, BA_REG in the mc_reg body)")
+    ap.add_argument("--wide_tall_eval_suite", default="kdd28_wide_tall_candidates", type=suite_arg,
+                    help="suite of the wide-and-tall blocks (row subset: WT_CLS + WT_REG, mc_reg body)")
     ap.add_argument("--wide_ydf_seeds", default="1", help="comma list: kdd28_ydf seeds every wide cell must have")
     ap.add_argument("--dataset_shapes", default=mpt.SHAPES_CSV)
     ap.add_argument("--wide_dataset_shapes", default=WIDE_SHAPES, help="dataset,rows,features of the wide block")
@@ -318,7 +364,8 @@ def main():
     ap.add_argument("--beats_aa", default=FLOAT + "/derived/spo_clearly_beats_aa_per_dataset.csv",
                     help="select_spo_clearly_beats_aa.py output: check-mark column, empty string = no column")
     a = ap.parse_args()
-    check_float_inputs(INPUTS, WIDE_INPUTS, CC18_INPUTS, AUTOML_INPUTS, TRUNK_INPUTS, MC_INPUTS, REG_INPUTS)
+    check_float_inputs(INPUTS, WIDE_INPUTS, CC18_INPUTS, AUTOML_INPUTS, TRUNK_INPUTS, MC_INPUTS, REG_INPUTS,
+                       BA_CLS_INPUTS, BA_REG_INPUTS, WT_CLS_INPUTS, WT_REG_INPUTS)
     chk = load_checks(a.beats_aa) if a.beats_aa else None
     spec, wspec = evalsuite.load_suite(a.eval_suite), evalsuite.load_suite(a.wide_eval_suite)
     cspec, mspec, rspec = (evalsuite.load_suite(s) for s in (a.cc18_eval_suite, a.mc_eval_suite, a.reg_eval_suite))
@@ -412,14 +459,46 @@ def main():
         a.single_arraystretch, chk))
     mpt.SHAPES.clear(), mpt.CATS.clear()
     set_shapes(f"{a.derived}/extra_shapes.csv", f"{a.derived}/extra_categoricals.csv")
+    # BeyondArena blocks (2026-11-30), mc_reg body (the CC18 body fills its page): Hao SPO and AA only, eval-suite subsets
+    bpass, _, by, bh, bfolds = load_beyondarena(a.beyondarena_eval_suite, BA_CLS, BA_CLS_INPUTS, "test_auc")
+    bcols = [(None, None), (stats(bh, "single:SPO"), None), (None, None), (None, None), (stats(by, "single:AA"), None)]
+    if chk is not None:
+        chk.update({(p, "beyondarena", d): (bpass[d] if p == HAO else None) for d in BA_CLS for p in (YDF, HAO)})
+    rpass, rstd, bry, brh, brfolds = load_beyondarena(a.beyondarena_eval_suite, BA_REG, BA_REG_INPUTS, "test_rmse")
+    brcols = [(None, None), (stats(brh, "single:SPO"), None), (None, None), (None, None), (stats(bry, "single:AA"), None)]
+    if chk is not None:
+        chk.update({(p, "beyondarena", d): (rpass[d] if p == HAO else None) for d in BA_REG for p in (YDF, HAO)})
+    # wide-and-tall blocks (2026-12-01): rule-F picks of the wide-tall candidate run, Hao SPO and AA only, eval-suite subsets
+    wtpass, _, wty, wth, wtfolds = load_beyondarena(a.wide_tall_eval_suite, WT_CLS, WT_CLS_INPUTS, "test_auc", WT_SEL, WT_SHAPES)
+    wtcols = [(None, None), (stats(wth, "single:SPO"), None), (None, None), (None, None), (stats(wty, "single:AA"), None)]
+    wrpass, wrstd, wry, wrh, wrfolds = load_beyondarena(a.wide_tall_eval_suite, WT_REG, WT_REG_INPUTS, "test_rmse", WT_SEL, WT_SHAPES)
+    wrcols = [(None, None), (stats(wrh, "single:SPO"), None), (None, None), (None, None), (stats(wry, "single:AA"), None)]
+    if chk is not None:
+        chk.update({(p, "wide_tall", d): ({**wtpass, **wrpass}[d] if p == HAO else None) for d in WT_CLS + WT_REG for p in (YDF, HAO)})
     (out / "table_accuracy_hao_vs_ydf_params_single_machine_mc_reg_body.tex").write_text(body(
         f"% source: YDF = kdd28_ydf, Hao = kdd28_hao, mean over seeds 1-5, eval suites {a.mc_eval_suite} + {a.reg_eval_suite}, "
-        f"{rel(MC_INPUTS)} + {rel(REG_INPUTS)}\n", groups(single_arms),
+        f"{rel(MC_INPUTS)} + {rel(REG_INPUTS)}\n"
+        f"% source (BeyondArena blocks): Hao SPO + YDF AA, seeds 1-5, eval suite {a.beyondarena_eval_suite} "
+        f"(subset {', '.join(BA_CLS + BA_REG)}), {rel(BA_CLS_INPUTS)} + {rel(BA_REG_INPUTS)}\n"
+        f"% source (wide-and-tall blocks): Hao SPO + YDF AA, seeds 1-5, eval suite {a.wide_tall_eval_suite} "
+        f"(subset {', '.join(WT_CLS + WT_REG)}), {rel(WT_CLS_INPUTS)} + {rel(WT_REG_INPUTS)}\n", groups(single_arms),
         [(cols(single_arms, my, mh), fold_n(mspec), [("TabArena multiclass, majority class vs.\\ rest (test AUC)", mds)],
           f"Mean ({len(mds)} multiclass datasets)", None, "multiclass"),
          (cols(single_arms, ry, rh), fold_n(rspec), [s for s in r_src if s[1]],
-          f"Mean RMSE / label std ({len(rds)} datasets)", std, "regression")], None,
-        f"% eval suites {a.mc_eval_suite}, {a.reg_eval_suite}: profile arms distacc_single_* (+ --task regression), seeds 1-5",
+          f"Mean RMSE / label std ({len(rds)} datasets)", std, "regression"),
+         (bcols, bfolds, [(r"BeyondArena (test AUC, 1 holdout fold, covertype: majority class vs.\ rest)", BA_CLS)],
+          f"Mean ({len(BA_CLS)} BeyondArena datasets)", None, "beyondarena"),
+         (brcols, brfolds, [(r"BeyondArena regression (test RMSE, 1 holdout fold)", BA_REG)],
+          f"Mean RMSE / label std ({len(BA_REG)} BeyondArena dataset{'s' if len(BA_REG) > 1 else ''})", rstd, "beyondarena"),
+         (wtcols, wtfolds, [(r"Wide and tall (${\ge}100$ columns, ${\ge}100$k rows, test AUC, prostate: 5 CV folds, top\_tagging: shipped holdout)", WT_CLS)],
+          f"Mean ({len(WT_CLS)} wide-and-tall datasets)", None, "wide_tall"),
+         (wrcols, wrfolds, [(r"Wide and tall regression (test RMSE, 5 CV folds)", WT_REG)],
+          f"Mean RMSE / label std ({len(WT_REG)} wide-and-tall dataset{'s' if len(WT_REG) > 1 else ''})", wrstd, "wide_tall")], None,
+        f"% eval suites {a.mc_eval_suite}, {a.reg_eval_suite}: profile arms distacc_single_* (+ --task regression), seeds 1-5\n"
+        f"% BeyondArena blocks: eval suite {a.beyondarena_eval_suite}, {HAO}.distacc_single_spo + "
+        f"{YDF}.distacc_single_aa (regression: --task regression), seeds 1-5\n"
+        f"% wide-and-tall blocks: eval suite {a.wide_tall_eval_suite}, {HAO}.distacc_single_spo + "
+        f"{YDF}.distacc_single_aa (regression: --task regression), seeds 1-5",
         a.single_arraystretch, chk))
     mpt.SHAPES.clear(), mpt.CATS.clear()
     set_shapes(a.dataset_shapes, a.dataset_categoricals)
