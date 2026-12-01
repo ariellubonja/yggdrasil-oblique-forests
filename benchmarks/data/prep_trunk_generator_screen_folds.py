@@ -4,7 +4,8 @@ Gaussian trunk, signal on the first k <= 256 columns along mu_j = 1/sqrt(j), AR(
 N(0,1) noise. sim=shift: classes at +-m*mu (linear oblique boundary). sim=mix: class 0 at 0, class 1 at +m*mu or -m*mu
 (two parallel oblique boundaries). m is solved so the Bayes (oracle) test AUC equals the trunk's target. Balanced labels
 (0/1, tie rule keeps 0 = majority). Folds: run_suite.make_folds, 5 StratifiedKFold folds, seed 0, unchanged.
-  python prep_trunk_generator_screen_folds.py <out_dir> [--only a,b] [--jobs N] [--plan]
+  python prep_trunk_generator_screen_folds.py <out_dir> [--only a,b] [--jobs N] [--plan] [--suite mix_screen]
+--suite mix_screen (2026-12-01): the 23-trunk mixture screen (grid_mix), own manifest kdd28_trunk_mix_screen_manifest.sha256.
 Writes <out_dir>/src/<name>/train.csv (deleted after folds), <out_dir>/folds/<name>/{fold<k>_*.csv,folds.json,meta.json},
 <out_dir>/what_changed.csv. Fold sha256 checked against (or first recorded in) kdd28_trunk_generator_screen_manifest.sha256."""
 import argparse, csv, hashlib, json, math, os, sys, zlib
@@ -15,7 +16,8 @@ import numpy as np
 D = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(D))
 sys.path.insert(0, os.path.join(REPO, "benchmarks/src/spaa27_experiments"))
-SHA = os.path.join(D, "kdd28_trunk_generator_screen_manifest.sha256")
+SHAS = {"generator_screen": os.path.join(D, "kdd28_trunk_generator_screen_manifest.sha256"),
+        "mix_screen": os.path.join(D, "kdd28_trunk_mix_screen_manifest.sha256")}
 FOLDS = 5
 
 
@@ -56,6 +58,19 @@ def grid():
     add("mix", 100000, 256)
     add("shift", 100000, 256, rho=0.9)
     return g
+
+
+def grid_mix():
+    # Mixture screen (user request 2026-12-01): rows x cols x k x auc, rho 0, minus the 3 mixes already in grid(),
+    # plus k64 auc .75 at 256 cols. 23 trunks.
+    g, old = {}, grid()
+    for n in (16000, 100000):
+        for f in (256, 512):
+            for k in (16, 64, 256):
+                for auc in (0.90, 0.97):
+                    g[name_of("mix", n, f, k, auc, 0.0)] = dict(sim="mix", rows=n, cols=f, k=k, bayes_auc=auc, rho=0.0)
+        g[name_of("mix", n, 256, 64, 0.75, 0.0)] = dict(sim="mix", rows=n, cols=256, k=64, bayes_auc=0.75, rho=0.0)
+    return {k: v for k, v in g.items() if k not in old}
 
 
 def mu_dir(k):
@@ -167,8 +182,10 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--plan", action="store_true", help="print the grid with m and a cost estimate, build nothing")
+    ap.add_argument("--suite", choices=sorted(SHAS), default="generator_screen")
     a = ap.parse_args()
-    g = grid()
+    g = grid() if a.suite == "generator_screen" else grid_mix()
+    SHA = SHAS[a.suite]
     only = set(filter(None, a.only.split(",")))
     todo = sorted(((k, v) for k, v in g.items() if not only or k in only), key=lambda kv: -kv[1]["rows"] * kv[1]["cols"])
     if a.plan:
