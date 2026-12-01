@@ -26,6 +26,22 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
   --relative --clip 6 --top_ylim=-1,6 --spo_label_below --suffix _w16_r0_to_50pct_regression`. Trajectories (26 panels, test AUC or
   RMSE per dataset, +-1 SE over seed means, y ticks = single AA and single SPO, sorted by columns descending, titles "(rows, cols, cat=n)"
   from the accuracy table's shape CSVs, Overleaf 6fd6376): `make_column_replication_trajectories_fig.py`.
+  **Informed placement lines (2026-12-01, user request):** `prior_model_gain` and `column_correlation` (profiles
+  `colrep_{prior_model_gain,column_correlation}_w16_r0_to_25pct`) of the same run, r = 0.01..0.25, lines end at 0.25. The select
+  command also writes `derived/hao_{cls,reg}_w16_r0_to_50pct/placement.csv` from `placement/<group>/seed<s>/run/` (skipped duplicate
+  cells filled from `same_as_replication`, 0 = the r = 0 cell, `prior_r0/` checked equal to those r = 0 cells), same datasets, means
+  match `summary.csv` (max 5e-7). Mean panels: the commands above plus `--extra_csv <derived dir>/placement.csv --extra_arms
+  colrep_prior_model_gain_w16_r0_to_25pct,colrep_column_correlation_w16_r0_to_25pct` and `--legend_pos south` (classification) or
+  `--legend_pos "north east"` (regression): mean lines only, no dots or band. Trajectories: `--extra` (per-dataset mean step lines, panel
+  y ranges widened to hold them, legend in the spare slot). Legend: "random", "column correlation", "prior-model gain".
+- **fig:column-replication-w16-pair-coverage** (2026-12-01, Overleaf 7f8fa85, `sec:column-replication-w16-r0-to-50pct`, right after
+  the trajectories): W = 16 classification cells at r <= 0.5 against r (left) and against pair coverage (right), y = (score - single AA)
+  / (single SPO - single AA), black = one isotonic curve, titles give its R2 (0.51, 0.77, computed). 20 sets (`derived/hao_cls/`
+  minus homecredit-default), 316 cells. Inputs: `derived/hao_cls/{colrep,r0,single,single_means}.csv` plus the r values of
+  `derived/hao_cls_w16_r0_to_50pct/colrep.csv` the 0.05 grid lacks, each checked on profile `kdd28_hao` and, per row stamp, its eval
+  suite. Self-check against the approved chart's `cells.csv` (ariel_notes, 2026-12-01 pair-coverage analysis). Body: `python3
+  benchmarks/src/distributed_spo_gbt/paper/figures/make_column_replication_pair_coverage_fig.py` (`--datasets trajectories
+  --print_only`: the 16 trajectory sets, R2 0.53 / 0.78).
 - **fig:col-correlation-vs-colrep** (2026-11-23, Overleaf 8fa11ae, `sec:col-correlation-vs-colrep`): per-dataset column
   correlation (mean over columns of the max |Spearman| to another column, `col_correlation.py`, all rows, values and source
   files in `derived/col_correlation.csv`) vs. gain r = 0 -> 1 from `derived/hao_{cls,reg}/{colrep,r0}.csv` (Δ test AUC pts,
@@ -39,6 +55,11 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
   single AA from the trunk screen, SPO W = 1 and distributed AA not run, cells empty) and figure
   `fig_dist_accuracy_mean_where_spo_outperforms_aa_trunk_body.tex` (fig:accuracy-where-spo-outperforms-aa-trunk). The continuation float
   reuses the table number with `\addtocounter{table}{-1}` (`\ContinuedFloat` refuses: figures sit in between). `--no_trunks` skips it.
+  **Trunk swap (2026-12-01 later, user request, Overleaf 50dd4f8):** rows = eval suite `kdd28_trunk_table_selected` (43): the 34
+  minus 12 near-duplicate linear trunks with near-zero W = 32 drop (advisor list `ariel_notes/results/2026-12-01_trunk_swap_advice/`),
+  plus the 21 of 23 mixture-screen trunks passing rule F with BH pooled over 101 trunk rows
+  (`runs/2026-12-01_trunk_mix_screen_spo_vs_aa_and_w4_to_w32_r0_hao`, single SPO/AA + distacc_spo W = 4-32, shown equal to colrep
+  r = 0 on 40 cells). Mean W = 32 drop -1.50 AUC pts (was -0.66). fig:column-replication-trunk still shows the old 34.
 - **Table since 2026-11-21:** Hao settings, rows = kdd28_hao `pass_rec` of `spo_clearly_beats_aa_per_dataset.csv` (26 rows), body from
   `python3 benchmarks/src/distributed_spo_gbt/paper/tables/make_where_spo_beats_aa_hao_table.py`. Distributed CC18 + regression cells:
   `runs/2026-11-21_where_spo_beats_aa_cc18_reg_distributed/`. Table ± (since 2026-11-21): sample std over seeds of the

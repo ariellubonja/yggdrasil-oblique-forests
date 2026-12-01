@@ -41,9 +41,32 @@ SHORT = {"hazelnut-spread-contaminant-detection": "hazelnut-spread", "climate-mo
          "polish_companies_bankruptcy": "polish-bankruptcy", "Another-Dataset-on-used-Fiat-500": "used-Fiat-500",
          "concrete_compressive_strength": "concrete", "physiochemical_protein": "physiochem.-protein", "Food_Delivery_Time": "Food-Delivery",
          "Marketing_Campaign": "Marketing", "homecredit-default": "homecredit"}  # panel titles only (the table keeps full names)
+# --extra: placement.csv arms, per-dataset mean step line to r = 0.25 (dot = last r), no band. Legend in a spare slot
+EXTRA = {"column_correlation": ("column correlation", "color={rgb,255:red,148;green,52;blue,190}, densely dashed, semithick"),
+         "prior_model_gain": ("prior-model gain", "color=black, densely dash dot, semithick")}
+EXTRA_ARMS = ["colrep_prior_model_gain_w16_r0_to_25pct", "colrep_column_correlation_w16_r0_to_25pct"]
+XLINE = r"""\addplot[%(sty)s, const plot, mark=*, mark size=0.5pt, mark repeat=1000, mark phase=%(n)d] table[x=r, y=g] {%(rel)s/%(f)s_%(st)s.dat};
+"""
+LEGEND = r"""\nextgroupplot[hide axis, xmin=0, xmax=1, ymin=0, ymax=1, legend style={font=\tiny, draw=none, at={(0,0.5)}, anchor=west}, legend cell align=left]
+\addlegendimage{legend image code/.code={\draw[thick, color=%(c1)s] (0cm,0cm) -- (0.3cm,0cm); \draw[thick, color=%(c2)s] (0.3cm,0cm) -- (0.6cm,0cm);}}
+\addlegendentry{random}
+""" 
 TAIL = r"""\end{groupplot}
 \end{tikzpicture}
 """
+
+
+def load_extra(task, rmax, g):
+    """Mean over folds and seeds per (strategy, dataset, r) of placement.csv, r = 0 = the random arm's r = 0 mean."""
+    m = "test_auc" if task == "cls" else "test_rmse"
+    p = pd.read_csv(DER / f"hao_{task}_w16_r0_to_{round(rmax * 100)}pct" / "placement.csv", low_memory=False)
+    kdd28.check_frame(p, "kdd28_hao", EXTRA_ARMS + ["distacc_spo"], f"{task} placement")
+    if set(p.strategy) != set(EXTRA) or set(p.dataset) != set(g.index):
+        sys.exit(f"ERROR {task}: placement strategies or datasets differ")
+    if (p.groupby(["strategy", "dataset", "fold", "replication"]).seed.agg(lambda v: tuple(sorted(v)))).nunique() != 1:
+        sys.exit(f"ERROR {task}: unequal seed sets per placement cell")
+    e = p.groupby(["strategy", "dataset", "replication"])[m].mean().unstack()
+    return {st: pd.concat([g[[0.0]], e.loc[st].reindex(g.index)], axis=1) for st in EXTRA}
 
 
 def load(task, rmax):
@@ -92,6 +115,7 @@ def main():
     ap.add_argument("--cols", type=int, default=7)
     ap.add_argument("--suffix", default="_w16_r0_to_50pct_trajectories")
     ap.add_argument("--profile", default="kdd28_hao")
+    ap.add_argument("--extra", action="store_true", help="add the prior_model_gain and column_correlation arms (placement.csv)")
     ap.add_argument("--width", default="1.8cm", help="axis width per panel (scale only axis): 7 panels + seps fit \\textwidth")
     a = ap.parse_args()
     out = EVAL / f"column_replication{a.suffix}"
@@ -100,6 +124,7 @@ def main():
     panels, n = [], 0
     for task in ("cls", "reg"):
         g, se, sm, F = load(task, a.rmax)
+        ex = load_extra(task, a.rmax, g) if a.extra else {}
         for ds in F.index:
             R = g.columns.values
             gv, sv = g.loc[ds].values, se.loc[ds].values
@@ -112,15 +137,25 @@ def main():
             name = SHORT.get(ds.replace(" (CC18)", ""), ds.replace(" (CC18)", "")) + (" (CC18)" if "(CC18)" in ds else "")
             name = name.replace("_", r"\_")
             aa, spo = sm.single_aa[ds], sm.single_spo[ds]
-            lo_, hi_ = min(aa, spo, (gv - sv).min()), max(aa, spo, (gv + sv).max())
+            ev = {st: e.loc[ds] for st, e in ex.items()}
+            lo_ = min([aa, spo, (gv - sv).min()] + [v.min() for v in ev.values()])
+            hi_ = max([aa, spo, (gv + sv).max()] + [v.max() for v in ev.values()])
             pad = 0.08 * (hi_ - lo_)
             fmt = (lambda v: f"{v:.3f}") if task == "cls" else (lambda v: f"{v:.3g}")  # noqa: E731
             panels.append(PANEL % {"title": f"{name}\\\\{shape(task, ds, F[ds])}", "c": COLOR[task], "rel": rel, "f": f, "xmax": a.rmax,
                                    "y0": lo_ - pad, "y1": hi_ + pad, "aa": aa, "spo": spo, "aal": fmt(aa), "spol": fmt(spo)})
+            for st, v in ev.items():
+                assert v.notna().all() and v[0.0] == gv[0]
+                pd.DataFrame({"r": v.index.values, "g": v.values}).to_csv(out / f"{f}_{st}.dat", sep=" ", index=False, float_format="%.6f")
+                panels[-1] += XLINE % {"sty": EXTRA[st][1], "n": len(v), "rel": rel, "f": f, "st": st}
+    if a.extra:
+        assert len(panels) % a.cols != 0, "no spare slot for the legend"
+        leg = LEGEND % {"c1": COLOR["cls"], "c2": COLOR["reg"]} + "".join(
+            "\\addlegendimage{%s}\n\\addlegendentry{%s}\n" % (sty, lab) for lab, sty in EXTRA.values())
     rows = -(-len(panels) // a.cols)
     w = a.width
-    body = HEAD % {"cols": a.cols, "rows": rows, "w": w, "xmax": a.rmax} + "".join(panels) + TAIL
-    line = kdd28.setup_line(a.profile, ["colrep_w16_r0_to_25pct", "colrep_w4_to_w32_r0_to_100pct", "distacc_spo"])
+    body = HEAD % {"cols": a.cols, "rows": rows, "w": w, "xmax": a.rmax} + "".join(panels) + (leg if a.extra else "") + TAIL
+    line = kdd28.setup_line(a.profile, ["colrep_w16_r0_to_25pct", "colrep_w4_to_w32_r0_to_100pct", "distacc_spo"] + (EXTRA_ARMS if a.extra else []))
     (EVAL / f"fig_column_replication{a.suffix}_body.tex").write_text(kdd28.add_setup(body, line))
     print(f"{len(panels)} panels in {rows} x {a.cols}")
 

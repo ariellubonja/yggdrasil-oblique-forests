@@ -2,7 +2,8 @@
 """Inputs of fig:column-replication-w16-r0-to-50pct{,-regression} (2026-12-01): W = 16, r = 0..0.25 (--rmax 0.5: ..0.5), Hao, seeds 1-5.
 colrep = runs/2026-11-30_colrep_w16_r0_to_25pct_... random arm + the 2026-11-21 W = 16 cells it reused (seeds 2-5,
 r = 0.05..0.25), skipped duplicate cells filled from the cell they equal. r0/single/single_means = the W = 16 rows of
-derived/hao_{cls,reg}/ (select_where_spo_beats_aa_hao.py), minus the 4 wide real sets this grid never ran. Run from the repo root."""
+derived/hao_{cls,reg}/ (select_where_spo_beats_aa_hao.py), minus the 4 wide real sets this grid never ran.
+placement = the same run's prior_model_gain and column_correlation arms (r = 0.01..0.25, same datasets). Run from the repo root."""
 import argparse
 import pathlib
 import sys
@@ -25,14 +26,65 @@ G = {"spaa": ("colrep_distacc", "kdd28_tabarena33", "cls"), "phil": ("colrep_dis
      "eps": ("colrep_distacc", "kdd28_wide_datasets", "cls"), "cc18": ("colrep_cc18", "kdd28_cc18_10fold", "cls"),
      "reg": ("colrep_reg", "kdd28_regression", "reg")}
 KEY = ["dataset", "fold", "seed", "replication"]
+# informed placement arms (same run, placement/): group -> (run table, prior r = 0 table), r = 0.01..0.25 only
+PLACE = NEW.parent / "placement"
+PG = {"spaa": ("colrep_placement", "distacc_stamped"), "phil": ("colrep_placement", "distacc_stamped"),
+      "eps": ("colrep_placement", "distacc_stamped"), "cc18": ("colrep_placement_cc18", "cc18_dist"),
+      "reg": ("colrep_placement_reg", "reg_dist")}
+PARMS = {"prior_model_gain": "colrep_prior_model_gain_w16_r0_to_25pct",
+         "column_correlation": "colrep_column_correlation_w16_r0_to_25pct"}
 
 
 def checked(x, suite, arm, label):
     kdd28._declare_eval(suite, __file__)
     kdd28._EVAL["subset"] = set(x.dataset)
-    kdd28.check_frame(x, "kdd28_hao", [arm], label)
+    kdd28.check_frame(x, "kdd28_hao", arm if isinstance(arm, list) else [arm], label)
     kdd28._EVAL["subset"] = None
     return x
+
+
+def placement(task, ds, r0):
+    """placement.csv: prior_model_gain + column_correlation cells, r = 0.01..0.25, skipped duplicates filled from
+    the cell they equal (0 = the chart's r = 0 cell). Each seed's prior r = 0 runs must equal those r = 0 cells."""
+    met = "test_auc" if task == "cls" else "test_rmse"
+    runs, skips = [], []
+    for g, (t, p0) in PG.items():
+        if G[g][2] != task:
+            continue
+        for s in S:
+            x = pd.read_csv(PLACE / f"{g}/seed{s}/run/{t}/results.csv").query("rc == 0")
+            x = checked(x, G[g][1], list(PARMS.values()), f"{g} seed{s} placement")
+            assert set(x.strategy) == set(PARMS) and (x.seed == s).all(), f"{g} seed{s}: strategies or seeds"
+            p = pd.read_csv(PLACE / f"{g}/seed{s}/prior_r0/{p0}/results.csv").query("rc == 0")
+            sk = PLACE / f"{g}/seed{s}/run/{t}/skipped_duplicate_replica_counts.csv"  # absent: nothing skipped
+            k = pd.read_csv(sk).assign(seed=s) if sk.exists() else pd.DataFrame(columns=["dataset", "seed"])
+            if g == "cc18":
+                x, p, k = (v.assign(dataset=v.dataset + " (CC18)") for v in (x, p, k))
+            mp = p[p.dataset.isin(ds)].merge(r0, on=["dataset", "fold", "seed"], suffixes=("", "_chart"))
+            if len(mp) != len(p[p.dataset.isin(ds)]) or (mp[met] != mp[met + "_chart"]).any():
+                sys.exit(f"ERROR {task} {g} seed{s}: prior r = 0 runs differ from the chart's r = 0 cells")
+            runs.append(x)
+            skips.append(k)
+    x, k = pd.concat(runs), pd.concat(skips)
+    x, k = x[x.dataset.isin(ds)], k[k.dataset.isin(ds)]
+    pk = KEY + ["strategy"]
+    have = x.set_index(pk)
+    src = r0.assign(replication=0.0)
+    fill = []
+    for c in k.itertuples():
+        if c.same_as_replication == 0:
+            m = src[(src.dataset == c.dataset) & (src.fold == c.fold) & (src.seed == c.seed)].assign(strategy=c.strategy)
+        else:
+            m = x[(x.dataset == c.dataset) & (x.fold == c.fold) & (x.seed == c.seed) & (x.strategy == c.strategy)
+                  & (x.replication == c.same_as_replication)]
+        if len(m) != 1 or (c.dataset, c.fold, c.seed, c.replication, c.strategy) in have.index:
+            sys.exit(f"ERROR {task}: {len(m)} source cells for skipped {c}, or it was also run")
+        fill.append(m.assign(replication=c.replication, same_as_replication=c.same_as_replication))
+    x = pd.concat([x] + fill)
+    n = x.groupby(["dataset", "fold", "seed", "strategy"]).replication.nunique()
+    if x.duplicated(pk).any() or (n != len(GRID)).any() or set(x.dataset) != ds:
+        sys.exit(f"ERROR {task}: placement cells duplicated, incomplete or on other datasets")
+    return x.sort_values(["strategy"] + KEY), len(fill)
 
 
 def main():
@@ -112,6 +164,9 @@ def main():
         assert set(sm.dataset) == ds and set(r0.dataset) == ds, f"{task}: r0 or single means miss datasets"
         sm.to_csv(o / "single_means.csv", index=False, float_format="%.8f")
         print(f"wrote {o}: colrep {len(x)} rows ({len(fill)} filled duplicates), r0 {len(r0)}, {len(ds)} datasets")
+        pl, nf = placement(task, ds, r0)
+        pl.to_csv(o / "placement.csv", index=False)
+        print(f"wrote {o / 'placement.csv'}: {len(pl)} rows ({nf} filled duplicates), r = 0.01..0.25")
 
 
 if __name__ == "__main__":
