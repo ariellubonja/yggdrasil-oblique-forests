@@ -42,6 +42,35 @@ TEST(LoadBalancer, StaticBalancing) {
   EXPECT_THAT(balancer.WorkersPerFeatures(), ElementsAre(1, 0, 0, 1));
 }
 
+TEST(LoadBalancer, OwnerOverride) {
+  distributed_decision_tree::dataset_cache::proto::CacheMetadata
+      cache_metadata = PARSE_TEST_PROTO(R"pb(
+        columns { categorical { num_values: 15 } }
+        columns { numerical { num_unique_values: 20 } }
+        columns { numerical { discretized: true num_discretized_values: 10 } }
+        columns { boolean {} }
+      )pb");
+  // Uneven on purpose: worker 1 owns three features, worker 0 one.
+  const std::vector<int> owners = {1, 1, 0, 1};
+  auto balancer = LoadBalancer::Create(/*features=*/{0, 1, 2, 3},
+                                       /*num_workers=*/2, cache_metadata, {},
+                                       &owners)
+                      .value();
+  EXPECT_THAT(balancer.WorkersPerFeatures(), ElementsAre(1, 1, 0, 1));
+  EXPECT_EQ(balancer.FeaturesPerWorker(0).size(), 1);
+  EXPECT_EQ(balancer.FeaturesPerWorker(1).size(), 3);
+
+  // A worker outside [0, num_workers) and a feature without an owner fail.
+  const std::vector<int> bad_worker = {1, 2, 0, 1};
+  EXPECT_FALSE(LoadBalancer::Create({0, 1, 2, 3}, 2, cache_metadata, {},
+                                    &bad_worker)
+                   .ok());
+  const std::vector<int> too_short = {1, 1, 0};
+  EXPECT_FALSE(LoadBalancer::Create({0, 1, 2, 3}, 2, cache_metadata, {},
+                                    &too_short)
+                   .ok());
+}
+
 TEST(LoadBalancer, Replicas) {
   distributed_decision_tree::dataset_cache::proto::CacheMetadata
       cache_metadata = PARSE_TEST_PROTO(R"pb(

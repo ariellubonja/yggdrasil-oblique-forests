@@ -98,11 +98,13 @@ class LoadBalancer {
     std::vector<int> unload_features;  // The removed features.
   };
 
-  // Initialize the load balancer.
+  // Initialize the load balancer. "owner_override" (indexed by feature, every
+  // active feature in [0, num_workers)) replaces the round-robin ownership.
   static absl::StatusOr<LoadBalancer> Create(
       const std::vector<int>& features, int num_workers,
       const dataset_cache::proto::CacheMetadata& cache_metadata,
-      const proto::LoadBalancerOptions& options);
+      const proto::LoadBalancerOptions& options,
+      const std::vector<int>* owner_override = nullptr);
 
   // Gets the index of the workers currently owning a given feature.
   absl::StatusOr<int> FeatureOwner(int feature) const;
@@ -234,7 +236,8 @@ class LoadBalancer {
   absl::Status Initialize(
       const std::vector<int>& features, int num_workers,
       const proto::LoadBalancerOptions& options,
-      const dataset_cache::proto::CacheMetadata& cache_metadata);
+      const dataset_cache::proto::CacheMetadata& cache_metadata,
+      const std::vector<int>* owner_override);
 
   // Estimation of the working time of a worker (total and per features) of a
   // worker.

@@ -69,7 +69,10 @@ CHECK_ONLY = {"column_shipping": "column_shipping"}
 # when the profile leaves the field undefined, None = skip). A log without the key fails: rebuild the binary.
 DIST_CHECK = {"column_replication": ("column_replication", 0), "column_shipping": ("column_shipping", False),
               "max_unique_discretized": ("max_unique_discretized", None), "force_numerical": ("force_numerical", None),
-              "workers": ("num_workers", None)}
+              "workers": ("num_workers", None), "column_placement": ("column_placement", "-")}
+# column_placement: sha256 of --column_placement_file ("-" = none). A colrep_<strategy> profile names its strategy,
+# the run script passes the cell's file sha as expect={"column_placement": sha} (CSV column placement_sha).
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
 # Every binary, every profile: SPO weights are BINARY (CLAUDE.md, 2026-10-12), "-" for AA.
 SPO_WEIGHTS_OK = ("BINARY", "-")
 # stamp column -> profile field (seed is checked against the profile's seed list)
@@ -109,9 +112,18 @@ def _split(name):
     return top, arm
 
 
-def load_profile(name, db=None):
-    """Values of a profile or sub-profile (no _ keys), plus "profile": name."""
+def resolve(name, db=None):
+    """Current name of a renamed sub-profile: a profile's "_aliases" {old arm: new arm}. Others unchanged."""
     db = db or load_db()
+    top, arm = _split(name)
+    new = db["profiles"].get(top, {}).get("_aliases", {}).get(arm) if arm else None
+    return f"{top}.{new}" if new else name
+
+
+def load_profile(name, db=None):
+    """Values of a profile or sub-profile (no _ keys), plus "profile": its current name (aliases resolved)."""
+    db = db or load_db()
+    name = resolve(name, db)
     top, arm = _split(name)
     if top not in db["profiles"]:
         raise KeyError(f"unknown profile {top!r}; known: {', '.join(db['profiles'])}")
@@ -128,7 +140,7 @@ def load_profile(name, db=None):
 def profile_meta(name, db=None):
     """_floats, _source (arm sources merged over the parent's), _note of a profile."""
     db = db or load_db()
-    top, arm = _split(name)
+    top, arm = _split(resolve(name, db))
     p = db["profiles"][top]
     meta = {"_floats": p.get("_floats", []), "_source": dict(p.get("_source", {})), "_note": p.get("_note", "")}
     if arm:
@@ -233,7 +245,7 @@ def check_rows(rows, profile, allowed, label, arm_of=None, ctx_of=None, columns=
     Prints "WARN <label>: unchecked: <fields>" for stamp columns absent from the CSV; exits 2 on any mismatch.
     row_columns: check each row only on the stamp columns it carries (eval.json rows of mixed vintages)."""
     db = load_db()
-    names = [f"{profile}.{a}" if a else profile for a in allowed]
+    names = [resolve(f"{profile}.{a}", db) if a else profile for a in allowed]
     try:
         exp = {n: load_profile(n, db) for n in names}
     except KeyError as e:
@@ -256,14 +268,14 @@ def check_rows(rows, profile, allowed, label, arm_of=None, ctx_of=None, columns=
         ctx = ctx_of(r) if ctx_of else {}
         named = _norm(r.get(src["profile"])) if "profile" in present and src["profile"] in r else ""
         if named:
-            named = reuse.get(named, named)  # a profile's _reuses: rows of another profile it adopts, values still checked
+            named = resolve(reuse.get(named, named), db)  # _reuses: rows of another profile it adopts. Old names resolve
             cands = [named] if named in exp else []
             if not cands:
                 bad.append((i, r, f"profile {named!r} not in {names}"))
                 continue
         elif arm_of is not None:
             a = arm_of(r)
-            n = f"{profile}.{a}" if a else profile
+            n = resolve(f"{profile}.{a}", db) if a else profile
             cands = [n] if n in exp else []
             if not cands:
                 bad.append((i, r, f"arm {a!r} not in {names}"))
@@ -446,6 +458,9 @@ def effective_mismatches(profile, eff, ctx=None, expect=None):
             if field not in exp and default is None:
                 continue
             got = _norm(eff.get(key))
+            if field == "column_placement":
+                out += _placement_mismatch(want, got if key in eff else None)
+                continue
             if key not in eff:
                 if new_bin or field in CHECK_ONLY or field == "column_replication":
                     out.append(f"{field}=<missing> (profile: {_fmt(want) or 'null'}, the binary must print it)")
@@ -465,6 +480,17 @@ def effective_mismatches(profile, eff, ctx=None, expect=None):
         if field in exp and _match(exp[field], _norm(eff.get(key)), ctx or {}) is False:
             out.append(f"{field}={_norm(eff.get(key)) or '<empty>'} (profile: {_fmt(exp[field]) or 'null'})")
     return out
+
+
+def _placement_mismatch(want, got):
+    """want: "-" (no placement file), a strategy name (profile only) or the cell's sha256. got None = not printed."""
+    if got is None:
+        return [] if want == "-" else [f"column_placement=<missing> (profile: {want}, the binary must print it)"]
+    if want == "-":
+        return [] if got == "-" else [f"column_placement={got} (profile: no placement file)"]
+    if not SHA256_RE.fullmatch(str(want)):
+        return [f"column_placement={got} (profile: strategy {want}, the run script must pass the cell's file sha256)"]
+    return [] if got == want else [f"column_placement={got} (profile: {want})"]
 
 
 def _drift_result(profile, mism, where):
@@ -637,6 +663,10 @@ def selftest():
             except SystemExit as e:
                 return e.code, err.getvalue()
         return 0, err.getvalue()
+    old, new = "kdd28_hao.colrep_distacc_spo", "kdd28_hao.colrep_w4_to_w32_r0_to_100pct"  # renamed arm, 2026-11-30
+    cases.append(("alias: old name loads the renamed arm", load_profile(old) == load_profile(new), True))
+    cases.append(("alias: old-name rows pass the renamed arm", code(check_rows, [{"profile": old}], "kdd28_hao",
+                                                                    ["colrep_w4_to_w32_r0_to_100pct"], "a")[0], 0))
     rc, err = code(check_rows, [{"trees": "10"}], "table3", ["dist_split"], "t")
     cases.append(("missing arm exits 2 (no KeyError)", (rc, "dist_split" in err), (2, True)))
     new = {"arm": "spo", "cols": 1152, "workers": 16, "effective_params": {
@@ -682,14 +712,18 @@ def _dist_selftest(code):
             "spo_exponent": "2", "spo_max": "6000", "spo_density": "2", "spo_min": "1", "seed": "1",
             "split_budget": "true", "local_projection_count": "false", "column_replication": "0",
             "column_shipping": "false", "spo_weights": "BINARY", "max_unique_discretized": "1",
-            "force_numerical": "true", "num_workers": "4"}
+            "force_numerical": "true", "num_workers": "4", "column_placement": "-"}
     cell = {"workers": 4, "column_replication": 0.0}
 
     def drifts(field, value, prof="kdd28_ydf.distacc_spo", expect=cell):
         m = effective_mismatches(prof, dict(good, **{field: value}) if field else good, expect=expect)
         return [x.split("=")[0] for x in m]
+    def placement(value, expect):  # the hao strategy arm differs from `good` on SPO fields: placement field only
+        return [x for x in drifts("column_placement", value, "kdd28_hao.colrep_column_correlation", expect)
+                if x == "column_placement"]
+    pcell = {"workers": 4, "column_replication": 0.3, "column_placement": "a" * 64}
     old = {k: v for k, v in good.items() if k not in ("spo_weights", "max_unique_discretized", "force_numerical",
-                                                       "num_workers")}
+                                                       "num_workers", "column_placement")}
     rc, err = code(lambda: print(effective_mismatches("kdd28_ydf.distacc_spo", old, expect=cell), file=sys.stderr))
     return [("dist: matching cell has no drift", drifts(None, None), []),
             ("dist: CONTINUOUS weights drift", drifts("spo_weights", "CONTINUOUS"), ["spo_weights"]),
@@ -700,6 +734,12 @@ def _dist_selftest(code):
             ("dist: shipping in a no-ship arm drifts", drifts("column_shipping", "true"), ["column_shipping"]),
             ("dist: colrep cell r=0.3 matches", drifts("column_replication", "0.3", "kdd28_ydf.colrep_distacc_spo",
                                                        {"workers": 4, "column_replication": 0.3}), []),
+            ("dist: placement file in a no-placement cell drifts", drifts("column_placement", "a" * 64), ["column_placement"]),
+            ("dist: placement cell with its sha matches", placement("a" * 64, pcell), []),
+            ("dist: placement cell with another sha drifts", placement("b" * 64, pcell), ["column_placement"]),
+            ("dist: placement cell without its sha drifts",
+             placement("a" * 64, {"workers": 4, "column_replication": 0.3}), ["column_placement"]),
+            ("dist: placement cell without a file drifts", placement("-", pcell), ["column_placement"]),
             ("dist: old binary warns, no drift", (rc, "binary predates" in err, "[]" in err), (0, True, True)),
             ("dist: old binary again, no drift", effective_mismatches("kdd28_ydf.distacc_spo", old, expect=cell), []),
             ("single: CONTINUOUS weights drift",

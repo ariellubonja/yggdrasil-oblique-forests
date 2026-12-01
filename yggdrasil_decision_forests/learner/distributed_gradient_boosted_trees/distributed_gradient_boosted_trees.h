@@ -60,6 +60,7 @@
 #include "yggdrasil_decision_forests/learner/distributed_decision_tree/load_balancer/load_balancer.h"
 #include "yggdrasil_decision_forests/learner/distributed_decision_tree/splitter.h"
 #include "yggdrasil_decision_forests/learner/distributed_decision_tree/training.h"
+#include "yggdrasil_decision_forests/learner/distributed_gradient_boosted_trees/column_placement.h"
 #include "yggdrasil_decision_forests/learner/distributed_gradient_boosted_trees/distributed_gradient_boosted_trees.pb.h"
 #include "yggdrasil_decision_forests/learner/distributed_gradient_boosted_trees/worker.pb.h"
 #include "yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_library.h"
@@ -515,6 +516,16 @@ absl::StatusOr<int> ObliqueSplitEvaluator(
 // worker holds every numerical column.
 absl::Status SetColumnReplicas(
     float replication, int64_t seed,
+    const dataset::proto::DataSpecification& data_spec,
+    const std::vector<int>& features,
+    distributed_decision_tree::LoadBalancer* load_balancer);
+
+// Column placement path of SetColumnReplicas: rankings from "placement" (else
+// random), replicas when column_replication > 0, then the optional dump.
+absl::Status ApplyColumnPlacement(
+    const proto::DistributedGradientBoostedTreesTrainingConfig::InWorkerOblique&
+        in_worker,
+    int64_t seed, const ColumnPlacement* placement,
     const dataset::proto::DataSpecification& data_spec,
     const std::vector<int>& features,
     distributed_decision_tree::LoadBalancer* load_balancer);

@@ -41,6 +41,7 @@
 #include "absl/flags/flag.h"
 #include "absl/flags/reflection.h"
 #include "absl/log/log.h"
+#include "absl/strings/escaping.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_join.h"
 #include "absl/strings/str_split.h"
@@ -48,6 +49,7 @@
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "google/protobuf/text_format.h"
+#include "openssl/sha.h"
 #include "yggdrasil_decision_forests/dataset/data_spec.h"
 #include "yggdrasil_decision_forests/dataset/data_spec.pb.h"
 #include "yggdrasil_decision_forests/dataset/data_spec_inference.h"
@@ -128,6 +130,14 @@ ABSL_FLAG(double, column_replication, 0.0,
           "worker does not own that it also holds and samples projections "
           "from. 0 = disjoint F/W columns per worker, 1 = every worker holds "
           "all F columns.");
+ABSL_FLAG(std::string, column_placement_file, "",
+          "In-worker oblique: TSV of per-worker replica rankings (and optional "
+          "owners) by column name. Worker w holds the first "
+          "lround(column_replication * C_w) ranked columns. Format: "
+          "benchmarks/src/distributed_spo_gbt/colrep_strategies/README.md.");
+ABSL_FLAG(std::string, dump_column_placement, "",
+          "In-worker oblique: write the effective placement (owners + full "
+          "rankings, random or from --column_placement_file) to this path.");
 ABSL_FLAG(int64_t, seed, -1,
           "Training random seed (TrainingConfig.random_seed); <0 keeps the "
           "library default.");
@@ -215,6 +225,10 @@ int main(int argc, char** argv) {
         absl::GetFlag(FLAGS_sparse_oblique_split_budget));
     dgbt->mutable_in_worker_oblique()->set_ship_foreign_columns(
         absl::GetFlag(FLAGS_sparse_oblique_ship_columns));
+    dgbt->mutable_in_worker_oblique()->set_column_placement_path(
+        absl::GetFlag(FLAGS_column_placement_file));
+    dgbt->mutable_in_worker_oblique()->set_dump_column_placement_path(
+        absl::GetFlag(FLAGS_dump_column_placement));
   } else {
     QCHECK_EQ(split_axis, "AXIS_ALIGNED") << "Unknown --split_axis";
     // Never silently ignore a flag (2026-11-03): SPO flags fail under AXIS_ALIGNED.
@@ -227,7 +241,9 @@ int main(int argc, char** argv) {
           &absl::GetFlagReflectionHandle(FLAGS_sparse_oblique_local_projection_count),
           &absl::GetFlagReflectionHandle(FLAGS_sparse_oblique_split_budget),
           &absl::GetFlagReflectionHandle(FLAGS_sparse_oblique_ship_columns),
-          &absl::GetFlagReflectionHandle(FLAGS_column_replication)}) {
+          &absl::GetFlagReflectionHandle(FLAGS_column_replication),
+          &absl::GetFlagReflectionHandle(FLAGS_column_placement_file),
+          &absl::GetFlagReflectionHandle(FLAGS_dump_column_placement)}) {
       if (absl::flags_internal::WasPresentOnCommandLine(f->Name())) {
         unused.push_back(absl::StrCat("--", f->Name()));
       }
@@ -251,6 +267,16 @@ int main(int argc, char** argv) {
     const int64_t num_workers =
         addrs.empty() ? absl::GetFlag(FLAGS_num_workers)
                       : static_cast<int64_t>(std::count(addrs.begin(), addrs.end(), ',')) + 1;
+    // Placement file: its sha256 lets the profile checks pin the exact file.
+    std::string placement_sha = "-";
+    if (!iw.column_placement_path().empty()) {
+      const auto content = file::GetContent(iw.column_placement_path());
+      QCHECK_OK(content.status()) << "--column_placement_file";
+      uint8_t digest[SHA256_DIGEST_LENGTH];
+      SHA256(reinterpret_cast<const uint8_t*>(content->data()), content->size(), digest);
+      placement_sha = absl::BytesToHexString(absl::string_view(
+          reinterpret_cast<const char*>(digest), SHA256_DIGEST_LENGTH));
+    }
     LOG(INFO) << "effective-params: num_trees=" << gbt.num_trees()
               << " max_depth=" << dtc.max_depth()
               << " min_examples=" << dtc.min_examples()
@@ -275,7 +301,10 @@ int main(int argc, char** argv) {
               << dgbt->create_cache().max_unique_values_for_discretized_numerical()
               << " force_numerical="
               << (absl::GetFlag(FLAGS_force_numerical_features) ? "true" : "false")
-              << " num_workers=" << num_workers << " task=" << task;
+              << " num_workers=" << num_workers << " task=" << task
+              << " column_placement=" << placement_sha
+              << " column_placement_file="
+              << (iw.column_placement_path().empty() ? "-" : iw.column_placement_path());
   }
   if (absl::GetFlag(FLAGS_print_params_only)) return 0;
 

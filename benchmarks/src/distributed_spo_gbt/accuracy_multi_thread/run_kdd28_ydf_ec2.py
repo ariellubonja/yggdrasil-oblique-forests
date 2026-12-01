@@ -10,12 +10,15 @@ and the cross-network (column shipping) arm of tab:cross-network (cross_network)
 Cells run concurrently under a CPU-slot budget, datasets outer and arms inner, heaviest datasets first.
 Flags mirror run_table8_local.sh, run_replication_sweep.py, run_single_machine_cc18.sh, run_cc18_aa_spo_gbt.sh."""
 import argparse
+import collections
 import csv
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
+import struct
 import sys
 import threading
 import time
@@ -25,6 +28,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "params"))
 import params as kdd28  # noqa: E402
 import evalsuite  # noqa: E402  (params/eval_suites.json: dataset/fold/hash/metric checks, exit 2 on mismatch)
 import transforms  # noqa: E402  (registered fold transforms of appendix-tier arms)
+sys.path.insert(0, os.path.join(HERE, "..", "colrep_strategies"))
+import placement as colrep_placement  # noqa: E402  (column placement files: sha256, manifest)
 
 # cathandling arm suffix -> transforms.py transform (ordinal / native arms read the suite's fold files as they are)
 CAT_TRANSFORM = {"dropped": "drop_categoricals", "meanlabel": "mean_label", "meanlabel_oof": "mean_label_oof"}
@@ -60,6 +65,14 @@ ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps 
                    "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,machine",
     "colrep_reg": "dataset,fold,replication,workers,threads,rc,test_rmse,"
                   "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,machine",
+    # colrep_distacc with --column_placement_file per (dataset, fold, W) of a colrep_<strategy> profile (2026-11-30)
+    "colrep_placement": "dataset,fold,strategy,replication,workers,threads,rc,test_acc,test_auc,test_logloss,"
+                        "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,placement_sha,machine",
+    # colrep_placement on the CC18 10-fold and regression rows of colrep_cc18 / colrep_reg (2026-11-30)
+    "colrep_placement_cc18": "dataset,fold,strategy,replication,workers,threads,rc,test_acc,test_auc,test_logloss,"
+                             "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,placement_sha,machine",
+    "colrep_placement_reg": "dataset,fold,strategy,replication,workers,threads,rc,test_rmse,"
+                            "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,placement_sha,machine",
     "cross_network": "dataset,seed,workers,threads,trees,max_depth,rc,test_acc,test_auc,test_logloss,num_conditions,"
                      "num_oblique,num_multi_col,held_cols,ship_bytes_in,ship_bytes_out,ship_cols_in,ship_s_max,"
                      "ship_s_sum,cross_worker_splits,train_s,wall_s,git,log",
@@ -71,6 +84,9 @@ KEYS = {"distacc": ("dataset", "fold", "arm"), "distacc_stamped": ("dataset", "f
         "cc18_dist": ("dataset", "fold", "arm"), "reg_dist": ("dataset", "fold", "arm"),
         "colrep_cc18": ("dataset", "fold", "workers", "replication"),
         "colrep_reg": ("dataset", "fold", "workers", "replication"),
+        "colrep_placement": ("dataset", "fold", "strategy", "workers", "replication"),
+        "colrep_placement_cc18": ("dataset", "fold", "strategy", "workers", "replication"),
+        "colrep_placement_reg": ("dataset", "fold", "strategy", "workers", "replication"),
         "cross_network": ("dataset", "seed")}
 
 
@@ -115,6 +131,58 @@ class Cell:
         self.derived = None  # {"transform", "train", "test", "manifest"}: argv trains on transforms.py output
 
 
+def replica_counts(owned, r):
+    """Per-worker replica counts the binary holds: lround(float32(r) * C_w), C_w = F - owned_w (all numerical)."""
+    r32 = struct.unpack("f", struct.pack("f", float(r)))[0]
+    return tuple(math.floor(r32 * (sum(owned) - o) + 0.5) for o in owned)
+
+
+def skip_duplicate_replica_counts(cells, owned_csvs, out):
+    """Drops colrep cells whose per-worker replica counts equal a lower r's (r = 0 included) at the same dataset, fold,
+    W (and strategy). Owned counts come from recorded rows' held_cols ("owned+replicated;..."). Skipped cells are listed
+    in <out>/<table>/skipped_duplicate_replica_counts.csv with the r they equal."""
+    owned = {}
+    for path in [x for x in owned_csvs.split(",") if x]:
+        for r in csv.DictReader(open(path)):
+            if r.get("rc") == "0" and r.get("held_cols") and r.get("workers", "").isdigit():
+                owned[(r["dataset"], r["fold"], r["workers"])] = [int(x.split("+")[0]) for x in r["held_cols"].split(";")]
+    colrep = [c for c in cells if c.table.startswith("colrep_")]
+    groups = collections.defaultdict(list)
+    for c in colrep:
+        groups[(c.table,) + tuple(str(k) for k in c.key[:-1])].append(c)
+    keep, skipped, unknown = {id(c) for c in cells if not c.table.startswith("colrep_")}, collections.defaultdict(list), 0
+    for g, cs in groups.items():
+        d, k, w = g[1], g[2], g[-1]  # key = (dataset, fold, [strategy,] workers, replication)
+        o = owned.get((d, k, w))
+        if o is None or len(o) != int(w):
+            unknown += 1
+            keep.update(id(c) for c in cs)
+            continue
+        seen = {replica_counts(o, 0): 0.0}
+        for c in sorted(cs, key=lambda c: c.key[-1]):
+            n = replica_counts(o, c.key[-1])
+            if n in seen:
+                skipped[c.table].append(list(c.key) + [seen[n], ";".join(map(str, n))])
+            else:
+                seen[n] = c.key[-1]
+                keep.add(id(c))
+    for t, rows in skipped.items():
+        os.makedirs(os.path.join(out, t), exist_ok=True)
+        with open(os.path.join(out, t, "skipped_duplicate_replica_counts.csv"), "w", newline="") as f:
+            wr = csv.writer(f)
+            wr.writerow(list(KEYS[t]) + ["same_as_replication", "replicas_per_worker"])
+            wr.writerows(rows)
+    n_skip = sum(len(v) for v in skipped.values())
+    print(f"skip duplicate replica counts: {n_skip} of {len(colrep)} colrep cells skipped, "
+          f"{unknown} (dataset, fold, W) groups without recorded held_cols run in full", flush=True)
+    return [c for c in cells if id(c) in keep]
+
+
+def stop(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(2)
+
+
 def build_cells(a):
     B = a.bin_dir
     single_bin, dist_bin = os.path.join(B, "train_oblique_forest"), os.path.join(B, "train_distributed_gbt")
@@ -126,7 +194,8 @@ def build_cells(a):
                 "--early_stopping", "NONE", "--num_threads", str(ts), "--seed", str(seed), "--model_out_dir", model]
         cells.append(Cell(table, key, prof, argv, ts, ts, cost, extra, False))
 
-    def dist(table, key, prof, train, test, w, seed, aa, r, model, work, extra, cost, ship=False, label="label", task=None):
+    def dist(table, key, prof, train, test, w, seed, aa, r, model, work, extra, cost, ship=False, label="label", task=None,
+             placement=None):
         p = kdd28.load_profile(prof)
         spo = [] if aa else ["--sparse_oblique_num_projections_exponent", kdd28._fmt(p["spo_exponent"]),
                              "--sparse_oblique_max_num_projections", kdd28._fmt(p["spo_max_projections"]),
@@ -134,7 +203,8 @@ def build_cells(a):
                              f"--sparse_oblique_local_projection_count={kdd28._fmt(p['local_projection_count'])}",
                              f"--sparse_oblique_split_budget={kdd28._fmt(p['split_budget'])}",
                              "--sparse_oblique_weights", "BINARY"] + ([] if r is None else ["--column_replication", str(r)]) \
-            + (["--sparse_oblique_ship_columns"] if ship else [])
+            + (["--sparse_oblique_ship_columns"] if ship else []) \
+            + (["--column_placement_file", placement] if placement else [])
         argv = [dist_bin, "--alsologtostderr", "--train_csv", train, "--test_csv", test, "--label", label,
                 *(["--force_numerical_features"] if p["force_numerical"] else []), "--work_dir", work,
                 "--num_workers", str(w), "--num_threads", str(a.worker_threads), "--num_trees", str(p["trees"]),
@@ -144,6 +214,8 @@ def build_cells(a):
         t = w * a.worker_threads
         # the cell's own W and r, checked against the binary's effective-params line
         exp = {"workers": w, "column_replication": 0 if r is None else float(r)}
+        if placement:  # the binary prints the file's sha256: drift checks pin the exact file
+            exp["column_placement"] = colrep_placement.sha256(placement)
         cells.append(Cell(table, key, prof, argv, t, min(t, a.max_weight), cost, extra, True, work, exp))
 
     def shape(train):  # (features, rows ~ bytes / 8 B per value); (0, 0) when unreadable
@@ -252,15 +324,22 @@ def build_cells(a):
                      os.path.join(a.out, table, "models", tag), os.path.join(a.out, table, "work", tag),
                      {"workers": w, "split_axis": "AXIS_ALIGNED" if x == "AA" else "SPARSE_OBLIQUE"},
                      cost(tr, x == "AA") * (3 if task else 1), label=label, task=task)
-    def colrep_tag(d, k, w, r):  # W = 4 keeps its pre-2026-11-21 model dir name
-        return f"{d}__f{k}__r{r:.2f}" if w == 4 else f"{d}__f{k}__w{w}__r{r:.2f}"
+    def rtag(r):  # 2 decimals as before (dir names unchanged), more only when needed (0.075 -> 0.075, not 0.07)
+        return f"{r:.2f}" if round(r, 2) == r else f"{r:g}"
 
-    def colrep_arms(d, k, tr, te, table, label, task):  # colrep_distacc_spo: each W, r > 0 (r = 0 = the dist cell at W)
-        cp = kdd28.load_profile(f"{PR}.colrep_distacc_spo")
+    def colrep_tag(d, k, w, r):  # W = 4 keeps its pre-2026-11-21 model dir name
+        return f"{d}__f{k}__r{rtag(r)}" if w == 4 else f"{d}__f{k}__w{w}__r{rtag(r)}"
+
+    # --colrep_grid picks the random arm colrep_<grid> (default the alias colrep_distacc_spo), stamped by its current name.
+    colrep_arm = kdd28.load_profile(f"{PR}.colrep_{a.colrep_grid or 'distacc_spo'}")["profile"] \
+        if set(tables) & {"colrep_cc18", "colrep_reg", "colrep_distacc", "colrep_distacc_stamped"} else None
+
+    def colrep_arms(d, k, tr, te, table, label, task):  # colrep arm: each W, r > 0 (r = 0 = the dist cell at W)
+        cp = kdd28.load_profile(colrep_arm)
         for w in (list(map(int, a.workers.split(","))) if a.workers else cp["workers"]):
             for r in [r for r in cp["column_replication"] if r > 0]:
                 tag = colrep_tag(d, k, w, r)
-                dist(table, (d, k, w, float(r)), f"{PR}.colrep_distacc_spo", tr, te, w, a.seed, False, r,
+                dist(table, (d, k, w, float(r)), colrep_arm, tr, te, w, a.seed, False, r,
                      os.path.join(a.out, table, "models", tag), os.path.join(a.out, table, "work", tag),
                      {}, cost(tr, False) * (3 if task else 1), label=label, task=task)
     if "colrep_cc18" in tables:
@@ -284,7 +363,7 @@ def build_cells(a):
         for d, k, tr, te in tab_folds():
             dist_arms(d, k, tr, te, "reg_dist", "label", "REGRESSION")
     for T in [t for t in ("colrep_distacc", "colrep_distacc_stamped") if t in tables]:  # r = 0 only for --colrep_r0
-        cp = kdd28.load_profile(f"{PR}.colrep_distacc_spo")
+        cp = kdd28.load_profile(colrep_arm)
         r0 = {tuple(x.rsplit(":", 1)) for x in a.colrep_r0.split(",") if x}
         o = os.path.join(a.out, T)
         for d, k, tr, te in tab_folds():
@@ -293,8 +372,51 @@ def build_cells(a):
                     if r == 0 and (d, str(k)) not in r0:
                         continue
                     tag = colrep_tag(d, k, w, r)
-                    dist(T, (d, k, w, float(r)), f"{PR}.colrep_distacc_spo", tr, te, w, a.seed, False, r,
+                    dist(T, (d, k, w, float(r)), colrep_arm, tr, te, w, a.seed, False, r,
                          os.path.join(o, "models", tag), os.path.join(o, "work", tag), {}, cost(tr, False))
+    def cc18_folds():  # (dataset, fold, train, test, label) of the CC18 10-fold suite
+        for d in sorted(x for x in os.listdir(a.cc18_10fold) if os.path.isdir(os.path.join(a.cc18_10fold, x))):
+            lbl = json.load(open(os.path.join(a.cc18_10fold, d, "meta.json")))["label_col"]
+            for k in kdd28.load_profile(f"{PR}.cc18_aa")["folds"]:
+                yield (d, k, *(os.path.join(a.cc18_10fold, d, f"fold{k}_{s}.csv") for s in ("train", "test")), lbl)
+
+    placement_sources = {"colrep_placement": (lambda: ((*f, "label") for f in tab_folds()), None),
+                         "colrep_placement_cc18": (cc18_folds, None),
+                         "colrep_placement_reg": (lambda: ((*f, "label") for f in tab_folds()), "REGRESSION")}
+    for T in [t for t in placement_sources if t in tables]:  # colrep_<strategy>: <placement_root>/<strategy>/<ds>__f<k>__w<W>.tsv
+        folds, task = placement_sources[T]
+        missing, o, profs, tr_sha = [], os.path.join(a.out, T), {}, {}
+        for strat in a.placement_strategies.split(","):
+            profs[strat] = kdd28.load_profile(f"{PR}.colrep_{strat}" + (f"_{a.colrep_grid}" if a.colrep_grid else ""))
+            if profs[strat].get("column_placement") != strat:
+                stop(f"STOP {profs[strat]['profile']}: column_placement={profs[strat].get('column_placement')!r}")
+        for d, k, tr, te, lbl in folds():  # datasets outer, strategies and W, r inner
+            # --only / --exclude drop cells later: do not demand placement files for datasets they drop.
+            if (a.only and not any(o in d for o in a.only.split(","))) or \
+               (a.exclude and any(o in d for o in a.exclude.split(","))):
+                continue
+            for strat, cp in profs.items():
+                prof = cp["profile"]
+                for w in (list(map(int, a.workers.split(","))) if a.workers else cp["workers"]):
+                    f = os.path.join(a.placement_root, strat, f"{d}__f{k}__w{w}.tsv")
+                    try:
+                        man = json.load(open(f + ".manifest.json"))
+                    except OSError:
+                        missing.append(f)
+                        continue
+                    if man["strategy"] != strat or man["placement"]["sha256"] != colrep_placement.sha256(f):
+                        stop(f"STOP {f}: manifest strategy/sha256 does not match the file (rerun make_placement.py)")
+                    # Leakage guard: scored on this cell's training fold and made for this W.
+                    tr_sha[tr] = tr_sha.get(tr) or colrep_placement.sha256(tr)
+                    if man.get("num_workers") != w or man.get("inputs", {}).get("train_csv", {}).get("sha256") != tr_sha[tr]:
+                        stop(f"STOP {f}: manifest num_workers / train_csv sha256 does not match W={w} and {tr}")
+                    for r in [r for r in cp["column_replication"] if r > 0]:
+                        tag = f"{d}__f{k}__{strat}__w{w}__r{rtag(r)}"
+                        dist(T, (d, k, strat, w, float(r)), prof, tr, te, w, a.seed, False, r,
+                             os.path.join(o, "models", tag), os.path.join(o, "work", tag), {},
+                             cost(tr, False) * (3 if task else 1), label=lbl, task=task, placement=f)
+        if missing:
+            stop(f"STOP {T}: {len(missing)} placement files missing (make_placement.py), e.g. {missing[0]}")
     if "colrep_w32_large" in tables:  # colrep_distacc setup at W = 32 on large sets with a shipped test set (2026-11-04)
         cp = kdd28.load_profile(f"{PR}.colrep_w32_large_spo")
         o = os.path.join(a.out, "colrep_w32_large")
@@ -391,6 +513,13 @@ def main():
     ap.add_argument("--single_axes", default="SPO,AA", help="distacc: single-machine split axes to run (SPO, AA, or empty)")
     ap.add_argument("--cat_columns", default="", help="cathandling: JSON {dataset: [categorical feature columns]}")
     ap.add_argument("--cat_arms", default=",".join(CAT_ARMS), help="cathandling arms")
+    ap.add_argument("--colrep_grid", default="", help="colrep tables: arm colrep_<grid> (random) and colrep_<strategy>_<grid> "
+                    "(placement) of the profile, e.g. w16_r0_to_25pct. Default: colrep_distacc_spo / colrep_<strategy>")
+    ap.add_argument("--skip_duplicate_replica_counts", default="", help="comma list of results CSVs whose held_cols give "
+                    "the owned columns per (dataset, fold, W): skip colrep cells whose replica counts equal a lower r's")
+    ap.add_argument("--placement_root", default="", help="colrep_placement: <root>/<strategy>/<ds>__f<k>__w<W>.tsv (make_placement.py)")
+    ap.add_argument("--placement_strategies", default="prior_model_gain,column_correlation",
+                    help="colrep_placement: strategies, profile <profile>.colrep_<strategy> each")
     ap.add_argument("--derived_root", default="", help="cathandling: transforms.py apply --out dir (dropped / mean-label arms)")
     a = ap.parse_args()
     global PR
@@ -398,12 +527,16 @@ def main():
     need = {"distacc": "tab_folds", "distacc_stamped": "tab_folds", "distacc_aaspo": "tab_folds", "distacc_exact300": "tab_folds",
             "colrep_distacc": "tab_folds", "colrep_distacc_stamped": "tab_folds", "reg": "tab_folds", "reg_dist": "tab_folds", "cc18_dist": "cc18_10fold",
             "colrep_reg": "tab_folds", "colrep_cc18": "cc18_10fold", "cathandling": "cat_columns",
-            "colrep_w32_large": "large_csvs", "colrep": "cc18_fold0", "cross_network": "cc18_fold0", "cc18": "cc18_10fold"}
+            "colrep_w32_large": "large_csvs", "colrep": "cc18_fold0", "cross_network": "cc18_fold0", "cc18": "cc18_10fold",
+            "colrep_placement": "placement_root", "colrep_placement_cc18": "placement_root", "colrep_placement_reg": "placement_root"}
     for t in a.tables.split(","):
         if t not in need:
             ap.error(f"unknown table {t!r} (known: {', '.join(need)})")
         if not getattr(a, need[t]):
             ap.error(f"--tables {t} needs --{need[t]}")
+    for t, src in (("colrep_placement", "tab_folds"), ("colrep_placement_cc18", "cc18_10fold"), ("colrep_placement_reg", "tab_folds")):
+        if t in a.tables.split(",") and (a.profile != "kdd28_hao" or not getattr(a, src)):
+            ap.error(f"--tables {t} needs --profile kdd28_hao and --{src}")
     if "cathandling" in a.tables.split(","):
         if a.profile != "kdd28_hao" or not a.tab_folds:
             ap.error("--tables cathandling needs --profile kdd28_hao and --tab_folds")
@@ -458,6 +591,8 @@ def main():
         for r in csv.DictReader(open(path)):
             if r["rc"] == "0" and r.get("seed", str(a.seed)) == str(a.seed):
                 done[(t,) + tuple(r[k] for k in KEYS[t])] = 1
+    if a.skip_duplicate_replica_counts:  # same per-worker replica counts = same replicas (prefix of one ranking)
+        cells = skip_duplicate_replica_counts(cells, a.skip_duplicate_replica_counts, a.out)
     todo = [c for c in cells if (c.table,) + tuple(str(k) for k in c.key) not in done]
     print(f"{len(cells)} cells, {len(cells) - len(todo)} done, {len(todo)} to run on {a.cpus} CPU slots", flush=True)
     pre = set()
@@ -490,7 +625,8 @@ def main():
                 shutil.rmtree(c.work, ignore_errors=True)
             drift = kdd28.check_cell(c.profile, log, expect=c.expect)  # exit 2 on drift (ALLOW_DRIFT=1 -> "!drift")
             v = dict(zip(KEYS[c.table], c.key)) | c.extra | m | {"rc": rc, "wall_s": wall, "git": a.git,
-                                                                  "bin_sha": bin_sha[c.dist if c.table in ("cc18_dist", "reg_dist", "colrep_cc18", "colrep_reg", "distacc_stamped", "colrep_distacc_stamped") else False], "threads": c.threads,
+                                                                  "bin_sha": bin_sha[c.dist if c.table in ("cc18_dist", "reg_dist", "colrep_cc18", "colrep_reg", "distacc_stamped", "colrep_distacc_stamped", "colrep_placement", "colrep_placement_cc18", "colrep_placement_reg") else False], "threads": c.threads,
+                                                                  "placement_sha": (c.expect or {}).get("column_placement", ""),
                                                                   "machine": a.machine, "log": c.tag + ".log"}
             row = [v.get(k, "") for k in ROWS[c.table].split(",")] + kdd28.stamp_values(c.profile + drift, log)[:stamp_w[c.table]]
             if eval_cols[c.table]:

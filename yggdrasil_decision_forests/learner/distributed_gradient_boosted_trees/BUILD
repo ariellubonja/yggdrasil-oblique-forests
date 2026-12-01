@@ -11,8 +11,14 @@ package(
 
 cc_library_ydf(
     name = "dgbt",
-    srcs = ["distributed_gradient_boosted_trees.cc"],
-    hdrs = ["distributed_gradient_boosted_trees.h"],
+    srcs = [
+        "column_placement.cc",
+        "distributed_gradient_boosted_trees.cc",
+    ],
+    hdrs = [
+        "column_placement.h",
+        "distributed_gradient_boosted_trees.h",
+    ],
     deps = [
         ":common",
         ":dgbt_cc_proto",

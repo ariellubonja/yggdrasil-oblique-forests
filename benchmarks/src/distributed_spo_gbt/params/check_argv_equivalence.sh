@@ -73,6 +73,45 @@ cp "$STUB/python" "$W/home/vertex_venv/bin/python"
 FH=$W/home/yggdrasil-oblique-forests; mkdir -p "$FH/bazel-bin/examples" "$FH/benchmarks/data/cc18_binary_csv/task_7_cc"
 cp "$STUB/train_oblique_forest" "$STUB/dump_forest_nodes" "$FH/bazel-bin/examples/"
 echo '{"entries": [{"status": "ok", "task_id": 7, "folder_name": "cc", "label_column": "label"}]}' > "$FH/benchmarks/data/cc18_manifest.json"
+# Placement files of the colrep_placement table (paths + manifest shas only; stubs read nothing)
+python3 - "$D/placements" <<'PY'
+import hashlib, json, os, sys
+for s in ("prior_model_gain", "column_correlation"):
+    for d in ("dsA", "dsB"):
+        for k in (0, 1):
+          for nw in (4, 16):
+            f = os.path.join(sys.argv[1], s, f"{d}__f{k}__w{nw}.tsv")
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            open(f, "w").write(f"# column_placement v1\n# argv-check stub {s} {d} {k}\nnum_workers\t{nw}\n")
+            sha = hashlib.sha256(open(f, "rb").read()).hexdigest()
+            tr = os.path.join(os.path.dirname(sys.argv[1]), "folds", d, f"fold{k}_train.csv")
+            open(tr, "a").close()
+            json.dump({"strategy": s, "placement": {"path": f, "sha256": sha}, "num_workers": nw,
+                       "inputs": {"train_csv": {"sha256": hashlib.sha256(open(tr, "rb").read()).hexdigest()}}},
+                      open(f + ".manifest.json", "w"))
+PY
+# CC18 placement stubs: dsA folds 0-9 at W = 16 (empty fold files to hash, manifests as above)
+python3 - "$D/placements_cc18" "$D/cc18aa/data/dsA" <<'PY'
+import hashlib, json, os, sys
+for s in ("prior_model_gain", "column_correlation"):
+    for k in range(10):
+        f = os.path.join(sys.argv[1], s, f"dsA__f{k}__w16.tsv")
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        open(f, "w").write(f"# column_placement v1\n# argv-check stub {s} dsA {k}\nnum_workers\t16\n")
+        tr = os.path.join(sys.argv[2], f"fold{k}_train.csv")
+        open(tr, "a").close()
+        json.dump({"strategy": s, "placement": {"path": f, "sha256": hashlib.sha256(open(f, "rb").read()).hexdigest()},
+                   "num_workers": 16, "inputs": {"train_csv": {"sha256": hashlib.sha256(open(tr, "rb").read()).hexdigest()}}},
+                  open(f + ".manifest.json", "w"))
+PY
+# Owned columns per worker at W = 16 for the skip-duplicates case: dsA 20 columns (4 workers own 2), dsB 300.
+python3 - "$D/owned_w16.csv" <<'PY'
+import csv, sys
+w = csv.writer(open(sys.argv[1], "w", newline="")); w.writerow(["dataset", "fold", "workers", "rc", "held_cols"])
+for d, f in (("dsA", 20), ("dsB", 300)):
+    for k in (0, 1):
+        w.writerow([d, k, 16, 0, ";".join(f"{f // 16 + (i < f % 16)}+0" for i in range(16))])
+PY
 
 # ---- sandbox tree: BASE or working copy at the same path, a git repo whose objects are the real repo's -------
 T=$W/tree
@@ -98,7 +137,9 @@ DS=benchmarks/src/distributed_spo_gbt
 CASES=${CASES:-"table8_local table8_fixed dgbt_suite dgbt_spo dgbt_aa barrier_spo barrier_aa pf_grid pf_followups vertex_grid_fixed
   single_cc18 seed_single seed_w1 vertex_fixed colrep_default colrep_table3 replication_sweep barriers_per_worker barriers_split
   barriers_split_budget  cc18_aa_spo cc18_exact300 cc18_gbt train_cells train_cells_nosplit train_cells_table2 train_spo train_aa kdd28_ydf_ec2
-  kdd28_ydf_distacc_aaspo kdd28_ydf_distacc_exact300 kdd28_ydf_colrep_distacc kdd28_ydf_cross_network kdd28_hao_cc18 kdd28_ydf_reg kdd28_hao_reg"}
+  kdd28_ydf_distacc_aaspo kdd28_ydf_distacc_exact300 kdd28_ydf_colrep_distacc kdd28_ydf_cross_network kdd28_hao_cc18 kdd28_ydf_reg kdd28_hao_reg kdd28_hao_colrep_placement
+  kdd28_hao_colrep_default kdd28_hao_colrep_w16 kdd28_hao_colrep_placement_w16 kdd28_hao_colrep_w16_skip_dup
+  kdd28_hao_colrep_placement_cc18_w16 kdd28_hao_colrep_placement_reg_w16"}
 run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
   local O=$W/out/$1; rm -rf "$O"; mkdir -p "$O"
   case $1 in
@@ -143,6 +184,27 @@ run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
                      --tables reg --seed 2 --cpus 4 ;;
     kdd28_hao_reg) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
                      --tables reg --profile kdd28_hao --reg_arms SPO,AA+SPO --seed 4 --cpus 4 ;;
+    kdd28_hao_colrep_placement) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
+                     --tables colrep_placement --profile kdd28_hao --placement_root "$D/placements" --workers 4 \
+                     --eval_suite kdd28_tabarena33 --cpus 4 ;;
+    kdd28_hao_colrep_placement_w16) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
+                     --tables colrep_placement --profile kdd28_hao --placement_root "$D/placements" \
+                     --colrep_grid w16_r0_to_25pct --eval_suite kdd28_tabarena33 --cpus 4 ;;
+    kdd28_hao_colrep_placement_cc18_w16) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" \
+                     --cc18_10fold "$D/cc18aa/data" --tables colrep_placement_cc18 --profile kdd28_hao --placement_root "$D/placements_cc18" \
+                     --colrep_grid w16_r0_to_25pct --eval_suite kdd28_cc18_10fold --cpus 4 ;;
+    kdd28_hao_colrep_placement_reg_w16) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
+                     --tables colrep_placement_reg --profile kdd28_hao --placement_root "$D/placements" \
+                     --colrep_grid w16_r0_to_25pct --eval_suite kdd28_regression --cpus 4 ;;
+    kdd28_hao_colrep_default) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
+                     --cc18_10fold "$D/cc18aa/data" --tables colrep_distacc_stamped,colrep_cc18 --profile kdd28_hao \
+                     --colrep_r0 dsA:0 --eval_suite kdd28_tabarena33 --cpus 4 ;;
+    kdd28_hao_colrep_w16) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
+                     --cc18_10fold "$D/cc18aa/data" --tables colrep_distacc_stamped,colrep_cc18 --profile kdd28_hao \
+                     --colrep_grid w16_r0_to_25pct --colrep_r0 dsA:0 --eval_suite kdd28_tabarena33 --cpus 4 ;;
+    kdd28_hao_colrep_w16_skip_dup) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
+                     --cc18_10fold "$D/cc18aa/data" --tables colrep_distacc_stamped,colrep_cc18 --profile kdd28_hao \
+                     --colrep_grid w16_r0_to_25pct --skip_duplicate_replica_counts "$D/owned_w16.csv" --eval_suite kdd28_tabarena33 --cpus 4 ;;
     kdd28_ydf_cross_network) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --cc18_fold0 "$D/cc18" \
                      --tables cross_network --cpus 4 ;;
     cc18_gbt) python3 benchmarks/src/cc18_gbt_feature_study/run_cc18_gbt.py --jobs 1; rm -rf "$W/home/featstudy" ;;

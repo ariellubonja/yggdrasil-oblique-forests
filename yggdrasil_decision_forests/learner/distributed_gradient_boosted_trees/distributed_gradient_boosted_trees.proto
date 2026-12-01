@@ -114,6 +114,15 @@ message DistributedGradientBoostedTreesTrainingConfig {
     // floor(P/W) + (w < P mod W); with column_replication=1 = single-machine SPO.
     // false: legacy per-worker count, every worker samples P (W*P per node).
     optional bool split_projections_across_workers = 4 [default = true];
+
+    // TSV of per-worker replica rankings by column name, optionally with owners:
+    // worker w holds the first lround(column_replication * C_w) ranked columns.
+    // Format: benchmarks/src/distributed_spo_gbt/colrep_strategies/README.md.
+    optional string column_placement_path = 5;
+
+    // If set, the manager writes the effective placement (owners + full
+    // rankings) there in the same format. Sparse oblique splits only.
+    optional string dump_column_placement_path = 6;
   }
 
   message Internal {

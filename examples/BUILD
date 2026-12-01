@@ -173,5 +173,6 @@ cc_binary(
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/time",
+        "@boringssl//:crypto",
     ],
 )

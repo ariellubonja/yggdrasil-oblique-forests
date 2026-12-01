@@ -36,17 +36,19 @@ namespace distributed_decision_tree {
 absl::StatusOr<LoadBalancer> LoadBalancer::Create(
     const std::vector<int>& features, int num_workers,
     const dataset_cache::proto::CacheMetadata& cache_metadata,
-    const proto::LoadBalancerOptions& options) {
+    const proto::LoadBalancerOptions& options,
+    const std::vector<int>* owner_override) {
   LoadBalancer balancer;
-  RETURN_IF_ERROR(
-      balancer.Initialize(features, num_workers, options, cache_metadata));
+  RETURN_IF_ERROR(balancer.Initialize(features, num_workers, options,
+                                      cache_metadata, owner_override));
   return balancer;
 }
 
 absl::Status LoadBalancer::Initialize(
     const std::vector<int>& features, int num_workers,
     const proto::LoadBalancerOptions& options,
-    const dataset_cache::proto::CacheMetadata& cache_metadata) {
+    const dataset_cache::proto::CacheMetadata& cache_metadata,
+    const std::vector<int>* owner_override) {
   if (features.empty()) {
     return absl::InvalidArgumentError("Empty features");
   }
@@ -77,18 +79,33 @@ absl::Status LoadBalancer::Initialize(
   std::sort(feature_and_scores.begin(), feature_and_scores.end(),
             std::greater<>());
 
-  // Initial feature assignment.
+  // Initial feature assignment. An override keeps the (score, index) order
+  // within each worker, as the round-robin deal does.
   int cur = 0;
   for (const auto feature_and_score : feature_and_scores) {
-    const auto worker_idx = (cur++) % num_workers;
     const auto feature_idx = feature_and_score.second;
+    int worker_idx = (cur++) % num_workers;
+    if (owner_override != nullptr) {
+      worker_idx = feature_idx < owner_override->size()
+                       ? (*owner_override)[feature_idx]
+                       : -1;
+      if (worker_idx < 0 || worker_idx >= num_workers) {
+        return absl::InvalidArgumentError(absl::StrCat(
+            "Owner override: feature ", feature_idx, " has worker ",
+            worker_idx, ", expected [0, ", num_workers, ")"));
+      }
+    }
     workers_[worker_idx].features.push_back(feature_idx);
     features_[feature_idx].worker = worker_idx;
     features_[feature_idx].active = true;
     features_[feature_idx].cost_score = feature_and_score.first;
   }
 
-  const auto max_num_features = workers_.front().features.size();
+  // Round-robin: worker 0 holds the most. An override may not.
+  size_t max_num_features = 0;
+  for (const auto& worker : workers_) {
+    max_num_features = std::max(max_num_features, worker.features.size());
+  }
   max_num_features_per_workers_ =
       static_cast<int>(std::ceil(static_cast<double>(max_num_features) *
                                  (1.0 + options_.max_unbalance_ratio())));

@@ -51,6 +51,7 @@
 #include "yggdrasil_decision_forests/learner/distributed_decision_tree/load_balancer/load_balancer.h"
 #include "yggdrasil_decision_forests/learner/distributed_decision_tree/splitter.h"
 #include "yggdrasil_decision_forests/learner/distributed_decision_tree/training.h"
+#include "yggdrasil_decision_forests/learner/distributed_gradient_boosted_trees/column_placement.h"
 #include "yggdrasil_decision_forests/learner/distributed_gradient_boosted_trees/common.h"
 #include "yggdrasil_decision_forests/learner/distributed_gradient_boosted_trees/worker.pb.h"
 #include "yggdrasil_decision_forests/learner/gradient_boosted_trees/gradient_boosted_trees.h"
@@ -537,11 +538,43 @@ TrainWithCache(
   // Accumulator of validation loss and metrics.
   PartialEvaluationAggregator validation_aggregator(num_eval_workers);
 
+  // Placement file: parsed before ownership, its owner rows replace the deal.
+  const auto& in_worker = spe_config.in_worker_oblique();
+  const bool has_spo = spe_config.gbt().decision_tree().has_sparse_oblique_split();
+  std::optional<internal::ColumnPlacement> placement;
+  if (!has_spo && (!in_worker.column_placement_path().empty() ||
+                   !in_worker.dump_column_placement_path().empty())) {
+    return absl::InvalidArgumentError(
+        "in_worker_oblique.column_placement_path / dump_column_placement_path "
+        "require sparse oblique splits");
+  }
+  if (!in_worker.column_placement_path().empty()) {
+    if (in_worker.ship_foreign_columns()) {
+      return absl::InvalidArgumentError(
+          "in_worker_oblique: column_placement_path and ship_foreign_columns "
+          "cannot be combined");
+    }
+    ASSIGN_OR_RETURN(const auto content,
+                     file::GetContent(in_worker.column_placement_path()));
+    ASSIGN_OR_RETURN(placement, internal::ParseColumnPlacement(
+                                    content, data_spec, input_features,
+                                    num_train_workers));
+    if (placement->owners.empty() && in_worker.column_replication() == 0) {
+      return absl::InvalidArgumentError(
+          "in_worker_oblique.column_placement_path has no owner rows and "
+          "column_replication is 0: the file would have no effect");
+    }
+  }
+
   // Ariel: Columns are round-robined here
-  ASSIGN_OR_RETURN(auto load_balancer,
-                   distributed_decision_tree::LoadBalancer::Create(
-                       input_features, num_train_workers, cache_metadata,
-                       spe_config.load_balancer()));
+  ASSIGN_OR_RETURN(
+      auto load_balancer,
+      distributed_decision_tree::LoadBalancer::Create(
+          input_features, num_train_workers, cache_metadata,
+          spe_config.load_balancer(),
+          placement.has_value() && !placement->owners.empty()
+              ? &placement->owners
+              : nullptr));
 
   // Static column replication for in-worker oblique splits.
   if (spe_config.in_worker_oblique().column_replication() < 0 ||
@@ -561,8 +594,13 @@ TrainWithCache(
     return absl::InvalidArgumentError(
         "in_worker_oblique.ship_foreign_columns requires sparse oblique splits.");
   }
-  if (spe_config.gbt().decision_tree().has_sparse_oblique_split() &&
-      spe_config.in_worker_oblique().column_replication() > 0) {
+  if (has_spo && (placement.has_value() ||
+                  !in_worker.dump_column_placement_path().empty())) {
+    RETURN_IF_ERROR(internal::ApplyColumnPlacement(
+        in_worker, config.random_seed(),
+        placement.has_value() ? &*placement : nullptr, data_spec,
+        input_features, &load_balancer));
+  } else if (has_spo && in_worker.column_replication() > 0) {
     RETURN_IF_ERROR(SetColumnReplicas(
         spe_config.in_worker_oblique().column_replication(),
         config.random_seed(), data_spec, input_features, &load_balancer));
@@ -2056,66 +2094,56 @@ absl::Status SetColumnReplicas(
         "in_worker_oblique.column_replication must be in [0,1], got ",
         replication));
   }
-  const int num_workers = load_balancer->NumWorkers();
-  std::vector<std::vector<int>> replicas(num_workers);
-  std::string log;
-  for (int worker_idx = 0; worker_idx < num_workers; worker_idx++) {
-    // Numerical columns owned by the other workers.
-    std::vector<int> candidates;
-    int num_owned = 0;
-    // Count columns owned vs. non-owned by this worker (replication candidates)
-    for (const int feature : features) {
-      // Skip non-Numeric columns (should never be needed for our ordinal datasets)
-      if (data_spec.columns(feature).type() !=
-          dataset::proto::ColumnType::NUMERICAL) {
-        continue;
-      }
-      ASSIGN_OR_RETURN(const int owner, load_balancer->FeatureOwner(feature));
+  // Per worker: shuffle the candidates (C_w = numerical columns owned by the
+  // other workers) with a per-(seed, worker) stream, keep the first
+  // NumColumnReplicas = lround(replication * |C_w|) of them.
+  ASSIGN_OR_RETURN(const auto rankings,
+                   RandomReplicaRankings(seed, data_spec, features, *load_balancer));
+  return SetReplicasFromRankings(replication, rankings, data_spec, features,
+                                 load_balancer);
+}
 
-      // Gather replication column candidates : cols that don't already belong to this worker
-      // Otherwise, increase num_owned by this worker
-      if (owner != worker_idx) {
-        candidates.push_back(feature);
-      } else {
-        num_owned++;
-      }
-    }
-
-    // n_replicas = rep_factor * num_non_owned_columns 
-    const int num_replicas = static_cast<int>(
-        std::lround(static_cast<double>(replication) * candidates.size()));
-    // Own stream per (seed, worker): the training stream is left untouched.
-    std::seed_seq seed_seq{static_cast<uint32_t>(seed),
-                           static_cast<uint32_t>(seed >> 32),
-                           static_cast<uint32_t>(worker_idx), 0x7e91u};
-    utils::RandomEngine rnd(seed_seq);
-    // Randomly shuffle candidates, to ensure random col selection
-    std::shuffle(candidates.begin(), candidates.end(), rnd);
-    candidates.resize(num_replicas);
-
-    // SubstituteAndAppend == printf
-    absl::SubstituteAndAppend(&log, "\tworker $0: $1 owned + $2 replicated\n",
-                              worker_idx, num_owned, num_replicas);
-    // Ariel: understanding std::move below
-    //  std::vector has metadata (handle) (start, end-of-used, end-of-allocated). This is in stack (scope-lifespan)
-    //  it also has buffer: the actual contiguous ints. This is on heap - doesn't depend on scope. cycled by malloc/free
-    // candidates (stack)            heap
-    // [start | end | cap]  ──────►  [3, 17, 42, 88, ...]
-    // The buffer is owned by the handle: when the handle dies, buffer is destructed
-
-    // std::move only copies the handle to replicas[worker_idx]'s handle, and nulls out candidates
-
-    // This is the C++ equivalent of python's a = [list_of_stuff] and b=a. b is a reference copy to a
-    // can't use auto& sth = candidates (a reference copy) bcs. candidates will only live until scope, then get destructed
-    //    sth will become undefined
-    replicas[worker_idx] = std::move(candidates);
+absl::Status ApplyColumnPlacement(
+    const proto::DistributedGradientBoostedTreesTrainingConfig::InWorkerOblique&
+        in_worker,
+    const int64_t seed, const ColumnPlacement* placement,
+    const dataset::proto::DataSpecification& data_spec,
+    const std::vector<int>& features,
+    distributed_decision_tree::LoadBalancer* load_balancer) {
+  const float replication = in_worker.column_replication();
+  std::vector<std::vector<int>> rankings;
+  if (placement != nullptr) {
+    RETURN_IF_ERROR(CheckPlacementRankings(*placement, replication, data_spec,
+                                           features, *load_balancer));
+    rankings = placement->rankings;
+    LOG(INFO) << "Column placement from " << in_worker.column_placement_path()
+              << (placement->owners.empty() ? " (rankings)" : " (owners + rankings)");
+  } else {
+    ASSIGN_OR_RETURN(rankings, RandomReplicaRankings(seed, data_spec, features,
+                                                     *load_balancer));
   }
-  // here the buffer gets moved.
-  // Ariel: the benefit of going through the code: this is a (tiny) wasted copy
-  RETURN_IF_ERROR(load_balancer->SetReplicas(std::move(replicas)));
-  LOG(INFO) << "Column replication " << replication
-            << " (numerical columns per worker):\n"
-            << log;
+  if (replication > 0) {
+    RETURN_IF_ERROR(SetReplicasFromRankings(replication, rankings, data_spec,
+                                            features, load_balancer));
+  }
+  if (placement != nullptr && placement->owners.empty() &&
+      !load_balancer->HasReplicas()) {
+    // As a tiny --column_replication alone: honoured, but nothing to hold.
+    LOG(WARNING) << "Column placement file changes nothing: column_replication "
+                 << replication << " rounds to 0 replicas on every worker";
+  }
+  if (!in_worker.dump_column_placement_path().empty()) {
+    ASSIGN_OR_RETURN(
+        const auto text,
+        FormatColumnPlacement(
+            rankings, data_spec, *load_balancer,
+            placement != nullptr ? "source: placement file"
+                                 : absl::StrCat("source: random seed=", seed)));
+    RETURN_IF_ERROR(
+        file::SetContent(in_worker.dump_column_placement_path(), text));
+    LOG(INFO) << "Column placement written to "
+              << in_worker.dump_column_placement_path();
+  }
   return absl::OkStatus();
 }
 

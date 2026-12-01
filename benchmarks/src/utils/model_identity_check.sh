@@ -46,7 +46,7 @@ for name, n in (("train", 3000), ("test", 1000)):
             f.write(",".join(f"{v:.6g}" for v in x) + f",{int(s > 0)}\n")
 EOF
 
-ARMS="rf_spo_hist rf_spo_exact gbt_spo_exact gbt_aa dgbt_spo_w1 dgbt_spo_w2 dgbt_aa_w2"
+ARMS="rf_spo_hist rf_spo_exact gbt_spo_exact gbt_aa dgbt_spo_w1 dgbt_spo_w2 dgbt_aa_w2 dgbt_spo_w4_r30"
 train() {  # train <bin_dir> <arm> <model_dir>
   local B=$1 A=$2 M=$3 D=$OUT/data
   local S="$B/train_oblique_forest --input_mode csv --train_csv $D/train.csv --test_csv $D/test.csv --label_col label --seed 7 --num_threads 4 --model_out_dir $M"
@@ -59,6 +59,7 @@ train() {  # train <bin_dir> <arm> <model_dir>
     dgbt_spo_w1)   $G --num_workers 1 --split_axis SPARSE_OBLIQUE ;;
     dgbt_spo_w2)   $G --num_workers 2 --split_axis SPARSE_OBLIQUE ;;
     dgbt_aa_w2)    $G --num_workers 2 --split_axis AXIS_ALIGNED ;;
+    dgbt_spo_w4_r30) $G --num_workers 4 --split_axis SPARSE_OBLIQUE --column_replication 0.3 "${@:4}" ;;
   esac
 }
 FAIL=0
@@ -71,7 +72,19 @@ for a in $ARMS; do
   if PROTOC=$PROTOC PROTOC_INCLUDE=$PINC "$REPO/benchmarks/src/compare_models.sh" "$OUT/base/$a" "$OUT/head/$a" > "$OUT/$a.compare.txt" 2>&1; then echo "  $a: identical"
   else echo "  $a: MODEL DIFFERS"; grep -v -E ' MATCH' "$OUT/$a.compare.txt" | sed 's/^/      /'; FAIL=1; fi
 done
-if [ $FAIL = 0 ]; then echo "MODEL IDENTITY: PASS (7 arms identical: node bytes + decoded protos minus uid/created_date)"; exit 0; fi
+# Head only (older bases lack the flags): random r=0.3 dump fed back as --column_placement_file at r=0.3 and 0.05.
+RT=$OUT/head/placement_roundtrip; mkdir -p "$RT"
+if train "$OUT/bin_head" dgbt_spo_w4_r30 "$RT/random_dump" --dump_column_placement "$RT/placement.tsv" > "$RT/random_dump.log" 2>&1 &&
+   PROTOC=$PROTOC PROTOC_INCLUDE=$PINC "$REPO/benchmarks/src/compare_models.sh" "$OUT/head/dgbt_spo_w4_r30" "$RT/random_dump" > "$RT/dump.compare.txt" 2>&1
+then echo "  placement dump: model unchanged"; else echo "  placement dump: MODEL DIFFERS or FAILED, see $RT"; FAIL=1; fi
+for r in 0.3 0.05; do
+  train "$OUT/bin_head" dgbt_spo_w4_r30 "$RT/file_r$r" --column_placement_file "$RT/placement.tsv" --column_replication $r > "$RT/file_r$r.log" 2>&1 &&
+    { [ $r = 0.3 ] || train "$OUT/bin_head" dgbt_spo_w4_r30 "$RT/random_r$r" --column_replication $r > "$RT/random_r$r.log" 2>&1; }
+  ref=$OUT/head/dgbt_spo_w4_r30; [ $r = 0.3 ] || ref=$RT/random_r$r
+  if PROTOC=$PROTOC PROTOC_INCLUDE=$PINC "$REPO/benchmarks/src/compare_models.sh" "$ref" "$RT/file_r$r" > "$RT/file_r$r.compare.txt" 2>&1
+  then echo "  placement round trip r=$r: identical"; else echo "  placement round trip r=$r: MODEL DIFFERS or FAILED, see $RT"; FAIL=1; fi
+done
+if [ $FAIL = 0 ]; then echo "MODEL IDENTITY: PASS (8 arms identical: node bytes + decoded protos minus uid/created_date; placement round trip identical)"; exit 0; fi
 echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
 echo "!!! MODEL IDENTITY: FAIL - this change alters trained models      !!!"
 echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"

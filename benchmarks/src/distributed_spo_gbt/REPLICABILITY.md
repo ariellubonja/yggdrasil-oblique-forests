@@ -423,7 +423,8 @@ box. This exception to §C covers these accuracy tables only. Timing stays Verte
   single SPO rows. Check: r = 0 rerun on 3 dataset-folds (blood-transfusion f1, diabetes f2, Fitness_Club f0), on m7i and
   again on c8i, gave `nodes-*` and header byte-identical to the distacc W = 4 models and equal AUC.
 - Column replication at W = 4/8/16/32, r = 0.05 steps to 0.5 then 0.1 steps (2026-11-22): profile arm
-  `kdd28_hao.colrep_distacc_spo`, `run_kdd28_ydf_ec2.py --tables colrep_distacc|colrep_cc18|colrep_reg --done_csvs ...`,
+  `kdd28_hao.colrep_distacc_spo` (renamed 2026-11-30 to `colrep_w4_to_w32_r0_to_100pct`, old name kept as an alias),
+  `run_kdd28_ydf_ec2.py --tables colrep_distacc|colrep_cc18|colrep_reg --done_csvs ...`,
   44,250 cells in `benchmarks/results/kdd28/runs/2026-11-21_colrep_w4_to_w32_r5pct_where_spo_beats_aa_hao/` (README there).
 - Cross-network arm (added 2026-11-04, not yet run): `main` since merge 719fb006 of `cross-worker-col-comms` @ d97fe698
   (split budget applies to ship mode), profile arm `kdd28_ydf.cross_network_ship`, `run_kdd28_ydf_ec2.py --tables cross_network`
