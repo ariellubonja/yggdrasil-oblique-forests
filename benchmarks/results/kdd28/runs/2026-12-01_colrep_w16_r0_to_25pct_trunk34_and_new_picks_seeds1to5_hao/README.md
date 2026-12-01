@@ -1,0 +1,41 @@
+# runs/2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao
+
+Measurement, stored once. IN PROGRESS (launched 2026-12-01 15:21Z). Index and rules: `benchmarks/results/kdd28/README.md`.
+
+- **What:** column replication at W = 16, r = 0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25 (user request
+  2026-12-01: the W = 16 grid of `runs/2026-11-30_colrep_w16_r0_to_25pct_where_spo_beats_aa_seeds1to5_hao` on the sets it lacks),
+  random replication, seeds 1-5. Groups:
+  - `trunk`: the 34 trunks of `kdd28_trunk_colrep_selected`. Seed 1 reruns every r (reproduction check), seeds 2-5 reuse the
+    recorded W = 16 cells (r = 0, 0.05, ..., 0.25) of `runs/2026-11-30_colrep_w4_to_w32_r5pct_trunk34_spo_beats_aa_hao` via
+    `--done_csvs`. Duplicate replica counts skipped (170 of 2040 cells per seed).
+  - `ba_cls` (covertype, kick), `ba_reg` (rossmann_store_sales, mercedes_benz_greener_manufacturing): the BeyondArena rule-F picks.
+  - `wt_reg` (loan_default), `wt_toptag` (top_tagging), `wt_prostate` (prostate): the wide-and-tall rule-F picks.
+  - r = 0: `colrep_distacc_stamped --colrep_r0` (classification), `reg_dist` W = 16 SPO (regression, `colrep_reg` runs r > 0 only).
+- **Profile:** `kdd28_hao.colrep_w16_r0_to_25pct` (regression r = 0: `kdd28_hao.distacc_spo` at W = 16). In-process MULTI_THREAD,
+  2 threads per worker. 300 trees, depth 6, no validation, no early stopping.
+- **Eval suites:** `kdd28_trunk_generator_screen` (trunk rows, as the 2026-11-30 trunk run), `kdd28_beyondarena_candidates`,
+  `kdd28_wide_tall_candidates`.
+- **Data:** folds rebuilt on the boxes from the repo's prep scripts, sha256-checked against the manifests
+  (`prep_trunk_generator_screen_folds.py`, `prep_beyondarena_candidate_folds.py`, `prep_wide_tall_candidate_folds.py`).
+  Prostate: OpenML now serves a different, unreadable parquet (sha256 9e8f61..., no parquet footer, pin ae6556...), so its 10
+  fold files were copied from ariel-ydf-wide-tall-2 (the 2026-11-23 build, box briefly run as m7i.large, type restored). All 10
+  fold sha256 equal `kdd28_wide_tall_candidates_manifest.sha256`.
+- **Code:** git clone at origin/main aecdb0ce plus uncommitted `benchmarks/data/prep_wide_real_candidate_folds.py` (sha256 manifest
+  parser: paths with spaces, kitsune). `bazel build -c opt` (icx) on each box: `train_distributed_gbt` sha256 f171a9eec46b (the
+  2026-11-30 W = 16 build), `train_oblique_forest` 2cd6aad5a290.
+- **Machines:** ariel-ydf-1 (c8i.96xlarge, trunk, ba_*, wt_reg) and ariel-ydf-8 (c8i.metal-96xl, wt_toptag, wt_prostate), SMT on.
+  ariel-ydf-wide-tall-2 had no capacity. Shared-box timing, ballpark only.
+  1 h efficiency review (Fable, 16:31Z): prostate was RAM-budget-throttled to 1 cell per driver on ydf-8. Seeds 3-5 moved to
+  ariel-ydf-4 (c8i.metal-96xl, same build shas) at 17:04-17:14Z with their CSVs (2, 3, 2 rows), run there with 80 slots, 210 GB,
+  7.5 GB/copy + 6. The handoff script's pkill matched nothing (quoting bug), so ydf-8 kept those drivers until they were killed
+  by PID at 17:20Z: in-flight cells only, no extra rows written (ydf-8 seed 3-5 CSVs equal the copies). For seeds 3-5 the
+  ydf-4 CSVs are the record.
+- **ydf-1 groups done 18:20Z** (trunk, ba_cls, ba_reg, wt_reg): 6,490 rows, all rc = 0, no duplicate keys, profile, suite and
+  bin_sha f171a9eec46b on every row. Seed-1 trunk: 850 of 850 cells with a recorded W = 16 counterpart identical (AUC, logloss,
+  accuracy, held_cols). `params.py check-eval --suite kdd28_trunk_colrep_selected` OK on all 5 trunk CSVs. BeyondArena and
+  wide-and-tall CSVs flag only the suite datasets this run does not cover (subset by design). CSVs here as
+  `<group>/seed<s>/<table>/results.csv`, logs in ariel_notes (`ydf1/logs_and_cell_logs.tgz`). Models on ydf-1 EBS (stopped).
+  Seeds 2-5 trunk CSVs hold only the new r. Their r = 0, 0.05, ..., 0.25 cells are in the 2026-11-30 trunk run.
+- **Checks so far:** smoke (1k trunk 56 cells, mercedes 12 cells) rc = 0, eval-suite pre-flight OK. 26 of 26 smoke cells with a
+  recorded counterpart equal the 2026-11-30 trunk run in test AUC, logloss, accuracy and held_cols.
+- **Launchers, logs:** `ariel_notes/results/2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao/`.
