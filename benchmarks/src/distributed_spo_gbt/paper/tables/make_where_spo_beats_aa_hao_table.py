@@ -297,7 +297,9 @@ def load_trunks():
         x = x[x.dataset.isin(keep)]
         if (x.rc != 0).any():
             sys.exit(f"ERROR {label}: {(x.rc != 0).sum()} rows with rc != 0")
+        kdd28._EVAL["subset"] = set(keep)  # each part covers its member's datasets, full coverage checked below
         kdd28.check_frame(x, prof, arms, label, arm_of=arm_of)
+        kdd28._EVAL["subset"] = None
         return x
     S = hv.SEEDS
     col = rd([TRUNK_RUN / f"seed{s}/colrep_distacc_stamped/results.csv" for s in S], hv.HAO, ["colrep_distacc_spo"], "trunk colrep", old)
