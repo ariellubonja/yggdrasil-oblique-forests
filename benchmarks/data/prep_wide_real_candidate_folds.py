@@ -207,7 +207,7 @@ def main():
     have = {}
     if os.path.isfile(SHA):
         for line in open(SHA):
-            h, k = line.split()
+            h, k = line.rstrip("\n").split(None, 1)  # paths may contain spaces (kitsune)
             have[k] = h
     rows, ok, bad, new = [], 0, 0, 0
     for e in todo:

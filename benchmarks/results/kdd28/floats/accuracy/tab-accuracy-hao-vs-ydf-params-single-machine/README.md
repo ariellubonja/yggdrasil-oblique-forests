@@ -5,6 +5,14 @@ Results behind the KDD28 floats below (section `sec:accuracy-hao-vs-ydf-params`,
 
 - **Labels:** `tab:accuracy-hao-vs-ydf-params-single-machine`, `tab:accuracy-hao-vs-ydf-params-distributed`. Overleaf fb73e6c (2026-11-20). Metric: test ROC AUC
 - **Status:** current (appendix). Two row blocks since 2026-11-20: SPAA paper eval (33 datasets) and wide dataset eval (8 datasets: epsilon, santander_transaction, hcdr_main, dota2, vehicle_sensIT, guillermo, philippine, christine). The 33 SPAA rows are byte-identical to the one-block bodies. Mean rows: 33 SPAA sets, 8 wide sets, all 41. Mean time per block only. The separate wide table (tab:accuracy-hao-vs-ydf-params-over-100-columns) was dropped from the paper 2026-11-20, results in git history before that date. tab:accuracy-hao-vs-ydf-params, fig:accuracy-hao-vs-ydf-params and fig:column-replication-hao-vs-ydf-params (Hao-only 5-seed table and figures) were dropped 2026-11-20 (Overleaf a157f51), generator calls in git history before that date. Their `colrep_distacc` cells stay in the run dir, read by no float
+- **Paper dataset list (user 2026-12-01, Overleaf 1a7dcad):** tab:all-datasets was dropped. This float and its continuations
+  (CC18/AutoML/trunks, multiclass/regression/BeyondArena, wide and tall) list every dataset used plus a subset of those
+  screened. TabReD rows (ecom-offers, homecredit-default, homesite-insurance, cooking-time, delivery-eta, maps-routing,
+  weather: 40k rows, sberbank-housing 23,674) are the files of the HF mirror `danil-e/harbor-datasets-tabred`, a 40k-row
+  chronological prefix cut by the mirror, not by us. The dropped float's "truncated to fit into memory" was wrong. Full
+  versions: cooking/delivery/maps/weather `*_full` in the wide-and-tall block. Full ecom-offers, homecredit-default and
+  homesite-insurance are not run (no hosted full table, TabReD builds them from Kaggle competition data. User 2026-12-01:
+  no rebuild, too much work)
 - **Synthetic trunk block (2026-11-29, Overleaf 3023b40):** CC18 body, after the AutoML block. 3 trunks of
   `runs/2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao` (user pick, all pass rule F there): Trunk-Linear (16k, 256),
   Trunk-Mixture (16k, 256), Trunk-Linear (100k, 1024), display names = `TRUNKS` in the generator (IDs unchanged). Hao SPO

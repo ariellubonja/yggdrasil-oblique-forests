@@ -78,7 +78,7 @@ downstream is comparable*.
   else `0` (`encode_binary_label`, rule set 2026-09-21; none of the 33 study datasets
   needed it, all are two-class). YouTube-8M (multi-label) applies the same rule at
   download time: `class=1` iff entity 0, the most frequent label, is present.
-- TabReD (ecom-offers, homecredit-default, homesite-insurance): 40k-row HF mirror,
+- TabReD (ecom-offers, homecredit-default, homesite-insurance): 40k-row HF mirror (cut by the mirror, not by us),
   which is a **chronological prefix** ⇒ one chronological 80/20 holdout
   (`--chrono-holdout`), first 80 % of rows in file order = train.
 - Folds: `StratifiedKFold(n_splits=5, shuffle=True, random_state=0)` on the file
