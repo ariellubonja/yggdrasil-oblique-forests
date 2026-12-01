@@ -1,6 +1,6 @@
 # runs/2026-11-30_colrep_w16_r0_to_25pct_where_spo_beats_aa_seeds1to5_hao
 
-Measurement, stored once. No float reads it yet. Index and rules: `benchmarks/results/kdd28/README.md`.
+Measurement, stored once. Read by fig:column-replication-w16-r0-to-50pct{,-regression,-trajectories} (random arm, 2026-12-01). Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **What:** column replication at W = 16 only, r = 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25 (user
   request 2026-11-30), three arms: random replication, `prior_model_gain` (replicas ranked by gain share of a saved r = 0

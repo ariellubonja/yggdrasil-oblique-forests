@@ -5,6 +5,27 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
 - **Labels:** `tab:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa-regression` (2026-11-21), `fig:column-replication-where-spo-outperforms-aa`, `fig:column-replication-where-spo-outperforms-aa-regression` (2026-11-21) (section
   `sec:accuracy-where-spo-outperforms-aa`, "Accuracy on Datasets Where SPO Outperforms AA"). Added 2026-11-06 (Overleaf 8c3e81d). Metric: test ROC AUC
 - **Status:** current (main body). Since 2026-12-01 the r = 0 subsection (table, trunk continuation, mean figures) sits in the Introduction, before "Current YDF Distributed GBT" (user: the paper's motivation).
+- **2026-12-01 (user request, Overleaf 515d70a): CC18 duplicates dropped.** credit-g, jm1 and qsar-biodeg are both SPAA and CC18
+  pass_rec rows (same data, other folds, checked: same rows up to category codes, jm1 5 rows, qsar 1 extra CC18 row). Only the
+  SPAA rows stay, in the table (CC18 block 11 -> 8), the mean figures (20 -> 17 cls), every column-replication figure (24 -> 21
+  cls at W = 4..32, 20 -> 17 at W = 16) and the trajectories (23 panels). Rule in code: `make_where_spo_beats_aa_hao_table.py`,
+  `select_where_spo_beats_aa_hao.py`, `select_colrep_w16_r0_to_25pct_hao.py`. fig:col-correlation-vs-colrep already counted them once
+  (body unchanged). Regression bodies unchanged.
+- **fig:column-replication-w16-r0-to-50pct{,-regression,-trajectories}** (2026-12-01, Overleaf a775dda, `sec:column-replication-w16-r0-to-50pct`,
+  before the W = 4..32 subsection, renamed from `-r0-to-25pct` when extended): random replication at W = 16, r = 0, 0.01..0.04,
+  0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3..0.5, seeds 1-5. 20 classification sets (the 24 minus madeline, jasmine, fabert,
+  robert, never run at the fine grid, user decision) and the 6 regression sets. Inputs: `python3 $E/select_colrep_w16_r0_to_25pct_hao.py
+  --rmax 0.5` writes `derived/hao_{cls,reg}_w16_r0_to_50pct/`: `runs/2026-11-30_colrep_w16_r0_to_25pct_where_spo_beats_aa_seeds1to5_hao/random/`
+  (profile `colrep_w16_r0_to_25pct`) plus the 2026-11-21 W = 16 cells (r = 0.05..0.25 seeds 2-5 as reused by that run, r = 0.3..0.5
+  every seed), duplicate-replica cells filled from their source (recorded ones checked equal). r = 0, single and AA means = the W = 16 rows
+  of `derived/hao_{cls,reg}/`. r <= 0.25 means match the run's `summary.csv` (max 5e-7). Panels: `make_column_replication_fig.py --merged`
+  (one panel, dots under mean + band, labels "single machine SPO" / "AA") with `--profile kdd28_hao --eval_suite none --r0_arm distacc_spo
+  --dist_arm colrep_w16_r0_to_25pct,colrep_w4_to_w32_r0_to_100pct,distacc_spo --single_arms distacc_single_spo,cc18_spo --workers 16
+  --xmax 0.5` and `--csv/--r0_csv/--single_csv/--aa_means` from the derived dir: classification `--metric test_auc --clip 3
+  --top_ylim=-3,1 --suffix _w16_r0_to_50pct` (3 climate-model dots at -4.19 hidden, footnote says so), regression `--metric test_rmse
+  --relative --clip 6 --top_ylim=-1,6 --spo_label_below --suffix _w16_r0_to_50pct_regression`. Trajectories (26 panels, test AUC or
+  RMSE per dataset, +-1 SE over seed means, y ticks = single AA and single SPO, sorted by columns descending, titles "(rows, cols, cat=n)"
+  from the accuracy table's shape CSVs, Overleaf 6fd6376): `make_column_replication_trajectories_fig.py`.
 - **fig:col-correlation-vs-colrep** (2026-11-23, Overleaf 8fa11ae, `sec:col-correlation-vs-colrep`): per-dataset column
   correlation (mean over columns of the max |Spearman| to another column, `col_correlation.py`, all rows, values and source
   files in `derived/col_correlation.csv`) vs. gain r = 0 -> 1 from `derived/hao_{cls,reg}/{colrep,r0}.csv` (Δ test AUC pts,

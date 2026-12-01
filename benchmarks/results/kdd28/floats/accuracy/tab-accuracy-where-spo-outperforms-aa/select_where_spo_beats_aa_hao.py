@@ -66,6 +66,8 @@ def load(files, ds, keep, suite, arm, label):
 def main():
     sel = pd.read_csv(SEL)
     pick = {s: sorted(g.dataset) for s, g in sel[(sel.profile == "kdd28_hao") & sel.pass_rec].groupby("suite")}
+    # CC18 rows that are also SPAA/wide rows: same data on other folds, kept only as SPAA rows (user 2026-12-01)
+    pick["cc18"] = [d for d in pick.get("cc18", []) if d not in set(pick.get("spaa", [])) | set(pick.get("wide", []))]
     c = pd.read_csv(SC_SEL)
     pick["automl_wide"] = sorted(c[c.selected_a & (c.metric == "auc_edge")].dataset)
     out = {"cls": {"colrep": [], "r0": [], "single": []}, "reg": {"colrep": [], "r0": [], "single": []}}
