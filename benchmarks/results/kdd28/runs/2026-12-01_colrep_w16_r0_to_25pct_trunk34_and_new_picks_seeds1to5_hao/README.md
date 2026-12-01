@@ -36,6 +36,12 @@ Measurement, stored once. IN PROGRESS (launched 2026-12-01 15:21Z). Index and ru
   wide-and-tall CSVs flag only the suite datasets this run does not cover (subset by design). CSVs here as
   `<group>/seed<s>/<table>/results.csv`, logs in ariel_notes (`ydf1/logs_and_cell_logs.tgz`). Models on ydf-1 EBS (stopped).
   Seeds 2-5 trunk CSVs hold only the new r. Their r = 0, 0.05, ..., 0.25 cells are in the 2026-11-30 trunk run.
+- **r = 0.3..0.5 (user request 2026-12-01: same r range as the other W = 16 sets):** profile `kdd28_hao.colrep_w16_r0_to_50pct`
+  (commit 59bf4a8e, `kdd28_params.json` copied onto the boxes' aecdb0ce checkout), `run_r50.sh`: same driver and settings, r <= 0.25
+  counted done through `--done_csvs` on this run's CSVs, r = 0 not rerun. CSVs in `<group>_r30_to_50/seed<s>/<table>/`.
+  ydf-1 (19:05-19:24Z): ba_cls, ba_reg, wt_reg, 225 rows, all rc = 0, no duplicate keys, r = 0.3..0.5 only, bin_sha f171a9eec46b,
+  eval suite stamped per group. Logs: `ariel_notes/.../ydf1_r50/`. top_tagging and prostate: chained on ydf-8 / ydf-4 after their
+  r <= 0.25 units (`run_after_ydf{8,4}_r50.sh`).
 - **Checks so far:** smoke (1k trunk 56 cells, mercedes 12 cells) rc = 0, eval-suite pre-flight OK. 26 of 26 smoke cells with a
   recorded counterpart equal the 2026-11-30 trunk run in test AUC, logloss, accuracy and held_cols.
 - **Launchers, logs:** `ariel_notes/results/2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao/`.
