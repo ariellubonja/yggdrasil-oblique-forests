@@ -1,6 +1,6 @@
 # runs/2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao
 
-Measurement, stored once. IN PROGRESS (launched 2026-12-01 15:21Z). Index and rules: `benchmarks/results/kdd28/README.md`.
+Measurement, stored once. Random replication DONE 2026-12-02 10:45Z (launched 2026-12-01 15:21Z). Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **What:** column replication at W = 16, r = 0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25 (user request
   2026-12-01: the W = 16 grid of `runs/2026-11-30_colrep_w16_r0_to_25pct_where_spo_beats_aa_seeds1to5_hao` on the sets it lacks),
@@ -60,6 +60,11 @@ Measurement, stored once. IN PROGRESS (launched 2026-12-01 15:21Z). Index and ru
   no duplicates. Priors 45, all rc = 0. A first launch stopped at once (rc = 2: the random CSVs for held_cols were not on ydf-8),
   copied, relaunched (priors and placement files kept). Placement files: `placement_files_and_owner_dumps.tar.gz`. top_tagging and
   prostate placement: waiting for the user's OK on cost.
+- **prostate done 2026-12-02 10:45Z:** seeds 1-2 on ydf-1, seeds 3-5 on ydf-4. `wt_prostate/` (r <= 0.25, profile
+  `colrep_w16_r0_to_25pct`) + `wt_prostate_r30_to_50/` (`colrep_w16_r0_to_50pct`): 85 rc = 0 cells per seed (17 r x 5 folds), no
+  duplicate keys, bin_sha f171a9eec46b. 2 rc = 1 rows in seed 4 (cells that died within 10 s: f2 r = 0.25, rerun later in the same
+  CSV, and f3 r = 0.05, rerun by the r = 0.3..0.5 driver into `wt_prostate_r30_to_50/seed4`). Generators read rc = 0 rows. Machine
+  stamps: c8i.metal-96xl (ydf-8, ydf-4) and c8i.96xlarge (ydf-1). Logs: `ariel_notes/.../ydf1_prostate/`, `ydf4/`. All boxes stopped.
 - **Checks so far:** smoke (1k trunk 56 cells, mercedes 12 cells) rc = 0, eval-suite pre-flight OK. 26 of 26 smoke cells with a
   recorded counterpart equal the 2026-11-30 trunk run in test AUC, logloss, accuracy and held_cols.
 - **Launchers, logs:** `ariel_notes/results/2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao/`.
