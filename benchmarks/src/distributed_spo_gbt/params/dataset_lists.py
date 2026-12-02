@@ -216,7 +216,8 @@ def _suite_all(suite):
 
 BUILDERS = {"where_spo_beats_aa_cls": lambda: _where_spo_beats_aa("cls"),
             "where_spo_beats_aa_reg": lambda: _where_spo_beats_aa("reg"),
-            "trunk_colrep_selected": lambda: _suite_all("kdd28_trunk_colrep_selected")}
+            "trunk_colrep_selected": lambda: _suite_all("kdd28_trunk_colrep_selected"),
+            "trunk_table_selected": lambda: _suite_all("kdd28_trunk_table_selected")}
 
 
 # ---------------------------------------------------------------- runtime classes
