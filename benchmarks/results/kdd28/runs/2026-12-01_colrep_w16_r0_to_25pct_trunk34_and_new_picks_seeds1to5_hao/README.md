@@ -42,6 +42,24 @@ Measurement, stored once. IN PROGRESS (launched 2026-12-01 15:21Z). Index and ru
   ydf-1 (19:05-19:24Z): ba_cls, ba_reg, wt_reg, 225 rows, all rc = 0, no duplicate keys, r = 0.3..0.5 only, bin_sha f171a9eec46b,
   eval suite stamped per group. Logs: `ariel_notes/.../ydf1_r50/`. top_tagging and prostate: chained on ydf-8 / ydf-4 after their
   r <= 0.25 units (`run_after_ydf{8,4}_r50.sh`).
+- **10 h efficiency review (Opus, 2026-12-01 23:21Z):** prostate seeds 1-2 on ydf-8 ran 1 cell at a time (9 and 10 of 60
+  rows after 8 h, projected end Dec 4 19Z) while ydf-8 sat at 1/3 CPU. Moved to ariel-ydf-1 at 23:24-23:35Z: drivers stopped on
+  ydf-8 (`systemctl stop`, in-flight cells only, no rows written after the copy), its r = 0.3..0.5 waiter for them killed, CSVs
+  copied, folds copied box to box into `/dev/shm/prostate_folds` (ydf-1 disk full, symlinked, 10 fold sha256 equal the manifest),
+  then `run_all_ydf1_prostate.sh`: per seed `run.sh wt_prostate` then `run_r50.sh wt_prostate`, 128 slots, 300 GB, 6.5 GB/copy + 6.
+  A first launch used ydf-1's older `run.sh` (no wt_prostate group) and was stopped after 5 min with no rows. Review estimate: done
+  about Dec 2 13-15Z, about 52 h and $700 saved (estimate, untested). For seeds 1-2 the ydf-1 CSVs are the record.
+- **top_tagging (ydf-8) done 2026-12-02 04:25Z:** `wt_toptag/` (r <= 0.25, 60 rows) and `wt_toptag_r30_to_50/` (25 rows), 85 rows,
+  17 r per seed, all rc = 0, no duplicate keys, bin_sha f171a9eec46b. ydf-8 then sat idle and its CPU alarm stopped it at 05:21Z (mirrored after).
+- **Placement arms (user 2026-12-01: "Run placement for the 7"):** `run_placement.sh` on ydf-8 (2026-12-02 01:53-04:22Z), as the
+  2026-11-30 W = 16 placement run: per group and seed r = 0 priors with owner dumps (`run_prior_r0.py`, `kdd28_hao.distacc_spo` or
+  reg_dist), `make_placement.py` (prior_model_gain via `show_model` built on the box from aecdb0ce), then `colrep_placement` /
+  `colrep_placement_reg` at r = 0.01..0.25 (profiles `colrep_{prior_model_gain,column_correlation}_w16_r0_to_25pct`),
+  `--skip_duplicate_replica_counts` on this run's random CSVs. CSVs in `placement/<group>/seed<s>/{prior_r0,run}/`.
+  covertype + kick 110 cells, rossmann + mercedes 160, loan_default 550 (fewer than 2 x 11 r where replica counts repeat), all rc = 0,
+  no duplicates. Priors 45, all rc = 0. A first launch stopped at once (rc = 2: the random CSVs for held_cols were not on ydf-8),
+  copied, relaunched (priors and placement files kept). Placement files: `placement_files_and_owner_dumps.tar.gz`. top_tagging and
+  prostate placement: waiting for the user's OK on cost.
 - **Checks so far:** smoke (1k trunk 56 cells, mercedes 12 cells) rc = 0, eval-suite pre-flight OK. 26 of 26 smoke cells with a
   recorded counterpart equal the 2026-11-30 trunk run in test AUC, logloss, accuracy and held_cols.
 - **Launchers, logs:** `ariel_notes/results/2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao/`.
