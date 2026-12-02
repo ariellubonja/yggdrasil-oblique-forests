@@ -282,8 +282,6 @@ Claude Code is the hub and this repo is the source of truth.
 - **Caption style (2026-10-29, 2026-11-03):** copy the user's captions; conciseness is key (short fragments, no restated setup). KDD28: one short sentence, then
   `\Description`, `\label`, and a setup footnote `\par\smallskip\raggedright\footnotesize <notes>`.
 - **No machine specs in captions (2026-09-18)** (CPU, threads, trees, instance type); the setup section has them.
-- **Don't commit paper figure/table edits (2026-09-25)** after pushing to Overleaf; the user picks between
-  versions. Commit only when asked.
 - **Dataset list = the SPO vs AA tables (user directive, 2026-12-01):** tab:all-datasets is dropped.
   tab:accuracy-hao-vs-ydf-params-single-machine and its continuations list every dataset used plus a subset of those screened.
   TabReD 40k rows are the HF mirror's chronological prefix (`danil-e/harbor-datasets-tabred`), not our truncation.
