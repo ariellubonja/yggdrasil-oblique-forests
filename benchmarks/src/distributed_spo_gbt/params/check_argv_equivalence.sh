@@ -138,7 +138,7 @@ CASES=${CASES:-"table8_local table8_fixed dgbt_suite dgbt_spo dgbt_aa barrier_sp
   single_cc18 seed_single seed_w1 vertex_fixed colrep_default colrep_table3 replication_sweep barriers_per_worker barriers_split
   barriers_split_budget  cc18_aa_spo cc18_exact300 cc18_gbt train_cells train_cells_nosplit train_cells_table2 train_spo train_aa kdd28_ydf_ec2
   kdd28_ydf_distacc_aaspo kdd28_ydf_distacc_exact300 kdd28_ydf_colrep_distacc kdd28_ydf_cross_network kdd28_hao_cc18 kdd28_ydf_reg kdd28_hao_reg kdd28_hao_colrep_placement
-  kdd28_hao_colrep_default kdd28_hao_colrep_w16 kdd28_hao_colrep_placement_w16 kdd28_hao_colrep_w16_skip_dup
+  kdd28_hao_colrep_default kdd28_hao_colrep_w16 kdd28_hao_colrep_placement_w16 kdd28_hao_colrep_placement_w16_r0_to_50pct kdd28_hao_colrep_w16_skip_dup
   kdd28_hao_colrep_placement_cc18_w16 kdd28_hao_colrep_placement_reg_w16"}
 run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
   local O=$W/out/$1; rm -rf "$O"; mkdir -p "$O"
@@ -190,6 +190,9 @@ run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
     kdd28_hao_colrep_placement_w16) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
                      --tables colrep_placement --profile kdd28_hao --placement_root "$D/placements" \
                      --colrep_grid w16_r0_to_25pct --eval_suite kdd28_tabarena33 --cpus 4 ;;
+    kdd28_hao_colrep_placement_w16_r0_to_50pct) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
+                     --tables colrep_placement --profile kdd28_hao --placement_root "$D/placements" \
+                     --colrep_grid w16_r0_to_50pct --eval_suite kdd28_tabarena33 --cpus 4 ;;
     kdd28_hao_colrep_placement_cc18_w16) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" \
                      --cc18_10fold "$D/cc18aa/data" --tables colrep_placement_cc18 --profile kdd28_hao --placement_root "$D/placements_cc18" \
                      --colrep_grid w16_r0_to_25pct --eval_suite kdd28_cc18_10fold --cpus 4 ;;

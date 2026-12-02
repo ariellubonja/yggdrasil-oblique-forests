@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Inputs of fig:column-replication-w16-trunk (2026-12-01, 43 trunks since 2026-12-02): the trunks of kdd28_trunk_table_selected
+(the where-SPO-beats-AA table's trunk block), W = 16, random replication,
+r = 0, 0.01..0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3..0.5, kdd28_hao seeds 1-5. Cells: the 2026-12-01 fine-grid run
+(colrep_w16_r0_to_25pct) first, the 2026-11-30 W = 4..32 trunk run's W = 16 cells for the rest (r = 0, the 0.05 steps of seeds 2-5,
+r = 0.3..0.5). Skipped duplicate replica counts are filled from the cell they equal. Single SPO and AA = fig-column-replication-trunk's
+derived/single*.csv. The 21 mixture-screen trunks (2026-12-02): r > 0 from MIX_COL (colrep_w16_r0_to_50pct), r = 0 = the 16:SPO cell
+and single SPO / AA from MIX (distacc_stamped). Writes derived/{colrep,single,single_means}.csv. Run from the repo root."""
+import pathlib
+import sys
+
+import pandas as pd
+
+ROOT = pathlib.Path(__file__).resolve().parents[6]
+sys.path.insert(0, str(ROOT / "benchmarks/src/distributed_spo_gbt/params"))
+import evalsuite  # noqa: E402
+import params as kdd28  # noqa: E402
+
+HERE = pathlib.Path(__file__).resolve().parent
+RUNS = ROOT / "benchmarks/results/kdd28/runs"
+NEW = RUNS / "2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao/trunk"
+OLD = RUNS / "2026-11-30_colrep_w4_to_w32_r5pct_trunk34_spo_beats_aa_hao"
+MIX = RUNS / "2026-12-01_trunk_mix_screen_spo_vs_aa_and_w4_to_w32_r0_hao"
+MIX_COL = RUNS / "2026-12-02_trunk43_spo_w1_aa_w4_and_mix21_colrep_w16_r0_to_50pct_hao/mix_screen/kdd28_hao_colrep_w16"
+PREV = HERE.parent / "fig-column-replication-trunk/derived"  # single SPO / AA, checked there (select_trunk_colrep.py)
+GRID = [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5]
+SUITE, S, T = "kdd28_trunk_table_selected", range(1, 6), "colrep_distacc_stamped"
+KEY = ["dataset", "fold", "seed", "replication"]
+spec = evalsuite.load_suite(SUITE)
+DS = set(spec["datasets"])
+OLD_DS = {d for d in DS if spec["members"][d] == "kdd28_trunk_generator_screen"}
+MIX_DS = DS - OLD_DS
+
+
+def checked(df, arm, label, arm_of=None):
+    if (df.rc != 0).any():
+        sys.exit(f"ERROR {label}: rows with rc != 0")
+    df = df[df.dataset.isin(DS)]  # coverage over the union is checked at the end
+    evalsuite.check_rows(df.to_dict("records"), spec, label, strict=True, coverage=False)
+    kdd28.check_frame(df, "kdd28_hao", [arm], label, arm_of=arm_of)
+    return df
+
+
+parts, fills, same = [], [], 0
+for s in S:
+    new = checked(pd.read_csv(NEW / f"seed{s}/{T}/results.csv"), "colrep_w16_r0_to_25pct", f"seed{s} 2026-12-01")
+    old = pd.read_csv(OLD / f"seed{s}/{T}/results.csv").query("workers == 16")
+    old = checked(old[old.replication.isin(GRID)], "colrep_distacc_spo", f"seed{s} 2026-11-30")
+    m = new.merge(old, on=KEY, suffixes=("", "_old"))  # seed 1 reran every r: recorded counterparts must be identical
+    if (m.test_auc != m.test_auc_old).any() or (m.held_cols != m.held_cols_old).any():
+        sys.exit(f"ERROR seed{s}: {len(m)} rerun cells, some differ from the 2026-11-30 run")
+    x = pd.concat([new, old.merge(new[KEY], on=KEY, how="left", indicator=True).query("_merge == 'left_only'").drop(columns="_merge")])
+    sk = pd.read_csv(NEW / f"seed{s}/{T}/skipped_duplicate_replica_counts.csv").assign(seed=s)
+    sk = sk[sk.dataset.isin(DS)]  # the run also covered the 12 dropped shift trunks
+    have = x.set_index(KEY).test_auc
+    for k in sk.itertuples():  # same per-worker replica counts = same model
+        src = x[(x.dataset == k.dataset) & (x.fold == k.fold) & (x.replication == k.same_as_replication)]
+        if len(src) != 1:
+            sys.exit(f"ERROR seed{s}: {len(src)} source cells for skipped {k}")
+        run = (k.dataset, k.fold, s, k.replication)
+        if run in have.index:  # recorded 2026-11-30 cell: must equal the cell it duplicates
+            if have[run] != src.test_auc.iloc[0]:
+                sys.exit(f"ERROR seed{s}: recorded {run} != its duplicate source")
+            same += 1
+            continue
+        fills.append(src.assign(replication=k.replication, same_as_replication=k.same_as_replication))
+    parts.append(x)
+col = pd.concat(parts + fills, ignore_index=True)
+col = col[col.dataset.isin(OLD_DS)]
+mparts = []
+for s in S:  # mixture trunks: r > 0 from MIX_COL, r = 0 = 16:SPO of MIX (seed 1 reran 10 r = 0 cells there: must be equal)
+    mc = checked(pd.read_csv(MIX_COL / f"seed{s}/{T}/results.csv"), "colrep_w16_r0_to_50pct", f"seed{s} mixture colrep")
+    r0 = pd.read_csv(MIX / f"kdd28_hao/seed{s}/distacc_stamped/results.csv").query("arm == '16:SPO'")
+    r0 = checked(r0, "distacc_spo", f"seed{s} mixture r = 0", arm_of=lambda r: "distacc_spo").assign(replication=0.0)
+    m = mc[mc.replication == 0].merge(r0, on=KEY, suffixes=("", "_r0"))
+    if len(m) != (mc.replication == 0).sum() or (m.test_auc != m.test_auc_r0).any():
+        sys.exit(f"ERROR seed{s}: mixture r = 0 reruns differ from the 2026-12-01 16:SPO cells")
+    mc = mc[mc.replication != 0]
+    skp = MIX_COL / f"seed{s}/{T}/skipped_duplicate_replica_counts.csv"
+    x = pd.concat([mc, r0])
+    for k in (pd.read_csv(skp).itertuples() if skp.exists() else []):
+        src = x[(x.dataset == k.dataset) & (x.fold == k.fold) & (x.replication == k.same_as_replication)]
+        if len(src) != 1:
+            sys.exit(f"ERROR seed{s}: {len(src)} source cells for skipped mixture {k}")
+        fills.append(src.assign(replication=k.replication, same_as_replication=k.same_as_replication))
+        mparts.append(fills[-1])
+    mparts.append(x)
+    print(f"seed{s}: {len(m)} mixture r = 0 reruns equal the 2026-12-01 cells")
+col = pd.concat([col] + mparts, ignore_index=True)
+n = col.groupby(["dataset", "fold", "seed"]).replication.nunique()
+if col.duplicated(KEY).any() or (n != len(GRID)).any() or len(n) != len(DS) * 5 * 5 or set(col.dataset) != DS:
+    sys.exit(f"ERROR: duplicate or missing cells ({len(DS)} trunks x 5 folds x 5 seeds x 17 r)")
+col.sort_values(KEY).to_csv(HERE / "derived/colrep.csv", index=False)
+sg = pd.read_csv(PREV / "single.csv")
+sg = sg[sg.dataset.isin(OLD_DS)]
+ms = pd.concat([pd.read_csv(MIX / f"kdd28_hao/seed{s}/distacc_stamped/results.csv") for s in S]).query("arm == 'single:SPO'")
+ms = checked(ms, "distacc_single_spo", "mixture single SPO", arm_of=lambda r: "distacc_single_spo")
+sg = pd.concat([sg, ms], ignore_index=True)
+if set(sg.dataset) != DS or sg.duplicated(["dataset", "fold", "seed"]).any() or len(sg) != len(DS) * 25:
+    sys.exit("ERROR: single SPO rows do not cover the trunks x 5 folds x 5 seeds once")
+sg.to_csv(HERE / "derived/single.csv", index=False)
+ma = pd.concat([pd.read_csv(MIX / f"kdd28_ydf/seed{s}/distacc_stamped/results.csv") for s in S]).query("arm == 'single:AA'")
+ma = ma[ma.dataset.isin(MIX_DS)]
+if (ma.rc != 0).any() or len(ma) != len(MIX_DS) * 25:
+    sys.exit("ERROR: mixture single AA rows")
+kdd28.check_frame(ma, "kdd28_ydf", ["distacc_single_aa"], "mixture single AA", arm_of=lambda r: "distacc_single_aa")
+mm = pd.read_csv(PREV / "single_means.csv")
+mm = pd.concat([mm[mm.dataset.isin(OLD_DS)], pd.DataFrame({"dataset": sorted(MIX_DS), "task": "cls",
+                "single_spo": ms.groupby("dataset").test_auc.mean().reindex(sorted(MIX_DS)).values,
+                "single_aa": ma.groupby("dataset").test_auc.mean().reindex(sorted(MIX_DS)).values})], ignore_index=True)
+mm.to_csv(HERE / "derived/single_means.csv", index=False, float_format="%.10g")
+print(f"{len(col)} cells ({len(fills)} filled duplicates, {same} recorded cells equal their duplicate source), "
+      f"{col.dataset.nunique()} trunks, r = {sorted(col.replication.unique())}")

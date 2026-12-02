@@ -27,6 +27,8 @@ Index and rules: `benchmarks/results/kdd28/README.md`.
 - **Result:** table means over 43 trunks: SPO single .8276, W = 1 .8276, W = 4/8/16/32 .8260/.8241/.8192/.8126, AA single .8034,
   AA distributed .8033
 - **Colrep W = 16 (mixture trunks):** profile `kdd28_hao.colrep_w16_r0_to_50pct`, 8,400 cells + 10 r = 0 cross-machine identity cells
-  (seed 1). Running at the time of this commit
+  (seed 1). Done 2026-12-02 19:21Z: 8,410 rows, all rc = 0. Seeds 1-3 on ariel-ydf-4, seeds 4-5 on ariel-ydf-5 (m8i.96xlarge: its
+  rows say `m8i.metal-96xl-ondemand-smt-turbo` because the shard reused run.sh's machine label. Same CPU and binaries). The 10 seed-1
+  r = 0 cells (m8i) equal the 2026-12-01 16:SPO cells (c8i) in test AUC and logloss, 10 of 10
 - **Launch:** `launch/` (run.sh: one driver per seed x member x arm, `ONLY=colrep`, `SEEDS`). The first fill unit ended with a bash
   syntax error after all its drivers finished (run.sh edited while it ran): no cells affected

@@ -176,6 +176,9 @@ Claude Code is the hub and this repo is the source of truth.
   or both. Give it box stats, per-cell RSS/time, queue sizes and on-demand prices. The running agent acts on findings it agrees
   with (restarts, type switches, more boxes) without waiting, since the user may be away overnight. "ariel" boxes only, stop never
   terminate. Report the change and its cost/time trade-off afterward.
+  **Cost of distributed cells is not train_s x threads (measured 2026-11-30):** CPU per cell barely grows with W (Mac, 100-tree
+  trunk cell: W = 4 41.5 CPU-s, W = 32 82 CPU-s, waiting workers block), so that formula overstates W = 16 and W = 32. Estimate from
+  measured CPU-s or cells/min instead (`ariel_notes/results/2026-11-30_mt_worker_cpu_load_probe_w4_vs_w32_trunk/advisor/`).
 - **Agents may start EC2 instances on their own and must stop them when the job is done (2026-11-02):**
   `aws ec2 stop-instances --instance-ids <id>` (stop, never terminate; "ariel" boxes only) after mirroring the
   results off. Auto-stop is a backstop, not the plan.
