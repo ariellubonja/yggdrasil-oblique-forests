@@ -23,6 +23,12 @@ MANIFEST = os.path.join(D, "kdd28_wide_real_candidates_manifest.json")
 SHA = os.path.join(D, "kdd28_wide_real_candidates_manifest.sha256")
 
 
+def duplicate_columns(num):
+    # = int(num.T.duplicated().sum()) (NaN == NaN, -0.0 == 0.0, int == float) in linear time: T.duplicated ran >7 h on 5M rows
+    keys = [np.where(np.isnan(a), np.nan, a + 0.0).tobytes() for a in (num[c].to_numpy(dtype=np.float64) for c in num.columns)]
+    return len(keys) - len(set(keys))
+
+
 def sha256(p):
     h = hashlib.sha256()
     with open(p, "rb") as f:
@@ -181,7 +187,7 @@ def build(e, out):
             "nan_cells": int(num.isna().sum().sum()),
             "nan_cells_imputed_per_fold": {k: v["n_nan_cells_imputed_train"] + v["n_nan_cells_imputed_test"] for k, v in fj["indices"].items()},
             "constant_columns": int((num.nunique(dropna=False) <= 1).sum()),
-            "duplicate_columns": int(num.T.duplicated().sum()) if num.shape[1] * n < 2e8 else None,
+            "duplicate_columns": duplicate_columns(num) if num.shape[1] * n < 2e8 else None,
             "label": lmeta, "folds": protocol, "n_train": n_train, "note": e.get("note", "")}
     json.dump(meta, open(os.path.join(fdir, "meta.json"), "w"), indent=1)
     print(f"built {name}: rows={n} feats={num.shape[1]} cat={ncat} nan={meta['nan_cells']} {protocol} label={lmeta.get('counts', '')}", flush=True)
