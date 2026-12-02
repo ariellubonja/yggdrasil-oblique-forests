@@ -83,6 +83,14 @@ WT_CLS_INPUTS, WT_REG_INPUTS = (
      **{f"ydf_s{s}_{d}": (YDF, WT / f"cells/{YDF}/seed{s}/{d}/{t}/results.csv", ["distacc_single_aa"]) for s in SEEDS for d in ds}}
     for ds, t in ((WT_CLS, "distacc_stamped"), (WT_REG, "reg")))
 WT_SEL, WT_SHAPES = WT / "derived/candidates_per_dataset.csv", WT / "derived/what_changed.csv"
+# 2026-12-02: HIGGS, SUSY, YouTube-8M rule-F run (user), Hao SPO vs AA, shipped holdout, wide_tall body
+HS = R / "2026-12-01_higgs_susy_youtube8m_spo_vs_aa_hao"
+HS_CLS, HS_SHORT = ["higgs", "susy", "youtube8m"], {"higgs": "HIGGS", "susy": "SUSY", "youtube8m": "YouTube-8M"}
+HS_INPUTS = {**{f"hao_s{s}_{d}": (HAO, HS / f"cells/{HAO}/seed{s}/{d}/distacc_stamped/results.csv", ["distacc_single_spo"])
+                for s in SEEDS for d in HS_CLS},
+             **{f"ydf_s{s}_{d}": (YDF, HS / f"cells/{YDF}/seed{s}/{d}/distacc_stamped/results.csv", ["distacc_single_aa"])
+                for s in SEEDS for d in HS_CLS}}
+HS_SEL, HS_SHAPES = HS / "derived/candidates_per_dataset.csv", HS / "derived/what_changed.csv"
 X = R / "2026-11-20_regression_multiclass_tabarena_tabred"
 MC_INPUTS = {  # TabArena multiclass, majority-vs-rest (kdd28_tabarena_multiclass)
     **{f"ydf_s{s}": (YDF, X / f"{YDF}/seed{s}/distacc/results.csv", SINGLE_ARMS[:2]) for s in SEEDS},
@@ -359,6 +367,8 @@ def main():
                     help="suite of the BeyondArena blocks (row subset: BA_CLS in the CC18 body, BA_REG in the mc_reg body)")
     ap.add_argument("--wide_tall_eval_suite", default="kdd28_wide_tall_candidates", type=suite_arg,
                     help="suite of the wide-and-tall blocks (all 24 sets: WT_CLS + WT_REG, mc_reg body)")
+    ap.add_argument("--tall_eval_suite", default="kdd28_higgs_susy_youtube8m", type=suite_arg,
+                    help="suite of the HIGGS/SUSY/YouTube-8M block (wide_tall body)")
     ap.add_argument("--wide_ydf_seeds", default="1", help="comma list: kdd28_ydf seeds every wide cell must have")
     ap.add_argument("--dataset_shapes", default=mpt.SHAPES_CSV)
     ap.add_argument("--wide_dataset_shapes", default=WIDE_SHAPES, help="dataset,rows,features of the wide block")
@@ -370,7 +380,7 @@ def main():
                     help="select_spo_clearly_beats_aa.py output: check-mark column, empty string = no column")
     a = ap.parse_args()
     check_float_inputs(INPUTS, WIDE_INPUTS, CC18_INPUTS, AUTOML_INPUTS, TRUNK_INPUTS, MC_INPUTS, REG_INPUTS,
-                       BA_CLS_INPUTS, BA_REG_INPUTS, WT_CLS_INPUTS, WT_REG_INPUTS)
+                       BA_CLS_INPUTS, BA_REG_INPUTS, WT_CLS_INPUTS, WT_REG_INPUTS, HS_INPUTS)
     chk = load_checks(a.beats_aa) if a.beats_aa else None
     spec, wspec = evalsuite.load_suite(a.eval_suite), evalsuite.load_suite(a.wide_eval_suite)
     cspec, mspec, rspec = (evalsuite.load_suite(s) for s in (a.cc18_eval_suite, a.mc_eval_suite, a.reg_eval_suite))
@@ -483,6 +493,12 @@ def main():
     wrcols = [(None, None), (stats(wrh, "single:SPO"), stats(wry, "single:AA")), (None, None), (None, None), (stats(wry, "single:AA"), None)]
     if chk is not None:
         chk.update({(p, "wide_tall", d): ({**wtpass, **wrpass}[d] if p == HAO else None) for d in WT_CLS + WT_REG for p in (YDF, HAO)})
+    # HIGGS/SUSY/YouTube-8M block (2026-12-02): Hao SPO and AA only, rule-F check marks, display names from HS_SHORT
+    hspass, _, hsy, hsh, hsfolds = load_beyondarena(a.tall_eval_suite, HS_CLS, HS_INPUTS, "test_auc", HS_SEL, HS_SHAPES, False)
+    mpt.SHORT.update(HS_SHORT)
+    hscols = [(None, None), (stats(hsh, "single:SPO"), stats(hsy, "single:AA")), (None, None), (None, None), (stats(hsy, "single:AA"), None)]
+    if chk is not None:
+        chk.update({(p, "higgs_susy_youtube8m", d): (hspass[d] if p == HAO else None) for d in HS_CLS for p in (YDF, HAO)})
     (out / "table_accuracy_hao_vs_ydf_params_single_machine_mc_reg_body.tex").write_text(body(
         f"% source: YDF = kdd28_ydf, Hao = kdd28_hao, mean over seeds 1-5, eval suites {a.mc_eval_suite} + {a.reg_eval_suite}, "
         f"{rel(MC_INPUTS)} + {rel(REG_INPUTS)}\n"
@@ -503,13 +519,17 @@ def main():
     # wide-and-tall page (2026-12-01): all 24 sets overflow the mc_reg page, own continuation float
     (out / "table_accuracy_hao_vs_ydf_params_single_machine_wide_tall_body.tex").write_text(body(
         f"% source (wide-and-tall blocks): Hao SPO + YDF AA, seeds 1-5, eval suite {a.wide_tall_eval_suite} "
-        f"(all {len(WT_CLS + WT_REG)} sets), {rel(WT_CLS_INPUTS)} + {rel(WT_REG_INPUTS)}\n", groups(single_arms),
+        f"(all {len(WT_CLS + WT_REG)} sets), {rel(WT_CLS_INPUTS)} + {rel(WT_REG_INPUTS)}\n"
+        f"% source (tall block): Hao SPO + YDF AA, seeds 1-5, eval suite {a.tall_eval_suite}, {rel(HS_INPUTS)}\n", groups(single_arms),
         [(wtcols, wtfolds, [(r"Wide and tall (${\ge}100$ columns, ${\ge}100$k rows, test AUC, 5 CV folds, istella, mslr\_web30k, top\_tagging: shipped holdout, multiclass: majority class vs.\ rest)", WT_CLS)],
           f"Mean ({len(WT_CLS)} wide-and-tall datasets)", None, "wide_tall"),
          (wrcols, wrfolds, [(r"Wide and tall regression (test RMSE, 5 CV folds, TabReD *\_full: chronological 80/20 holdout)", WT_REG)],
-          f"Mean RMSE / label std ({len(WT_REG)} wide-and-tall dataset{'s' if len(WT_REG) > 1 else ''})", wrstd, "wide_tall")], None,
+          f"Mean RMSE / label std ({len(WT_REG)} wide-and-tall dataset{'s' if len(WT_REG) > 1 else ''})", wrstd, "wide_tall"),
+         (hscols, hsfolds, [(r"Tall (test AUC, shipped holdout: UCI last 500k rows, YouTube-8M validate partition)", HS_CLS)],
+          f"Mean ({len(HS_CLS)} tall datasets)", None, "higgs_susy_youtube8m")], None,
         f"% wide-and-tall blocks: eval suite {a.wide_tall_eval_suite}, {HAO}.distacc_single_spo + "
-        f"{YDF}.distacc_single_aa (regression: --task regression), seeds 1-5",
+        f"{YDF}.distacc_single_aa (regression: --task regression), seeds 1-5\n"
+        f"% tall block: eval suite {a.tall_eval_suite}, {HAO}.distacc_single_spo + {YDF}.distacc_single_aa, seeds 1-5",
         a.single_arraystretch, chk))
     mpt.SHAPES.clear(), mpt.CATS.clear()
     set_shapes(a.dataset_shapes, a.dataset_categoricals)

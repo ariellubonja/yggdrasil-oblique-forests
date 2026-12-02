@@ -29,6 +29,11 @@ Results behind the KDD28 floats below (section `sec:accuracy-hao-vs-ydf-params`,
   first only the 3 rule-F picks), check marks = rule F there (prostate, top_tagging, loan_default). Hao SPO vs AA only, seeds
   1-5, eval suite `kdd28_wide_tall_candidates` (subset, main tier). Label std from the run's `derived/what_changed.csv`. Mean
   time rows: oversubscribed boxes
+- **Tall block (2026-12-02, Overleaf 085ab17):** third block of the wide-and-tall continuation. HIGGS, SUSY, YouTube-8M of
+  `runs/2026-12-01_higgs_susy_youtube8m_spo_vs_aa_hao` (user), test AUC, one shipped holdout fold, Hao SPO vs AA only, seeds
+  1-5, eval suite `kdd28_higgs_susy_youtube8m`. No check marks: no set passes rule F (every gap under the 0.005 floor). Display
+  names = `HS_SHORT`. The continuation footnote ("at least 100 columns and 100k rows") is user text and does not cover HIGGS
+  (28 columns) or SUSY (18). Mean time row: 10 jobs at 4 threads on a shared c8i.metal-96xl, ballpark only
 - **Cell colors (user decision 2026-12-01, Overleaf 17d9ca8):** every SPO-GBT and AA+SPO-GBT cell (YDF and Hao) is colored
   by its delta to the same table's AA-GBT column (AUC gain in 1e-3, RMSE reduction in %, blue = beats AA), so the colors
   follow the check marks. Distributed table: against AA-GBT dist. W = 4 (its only AA column). Before: Hao cells colored
