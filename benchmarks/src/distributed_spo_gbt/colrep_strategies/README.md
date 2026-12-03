@@ -37,7 +37,8 @@ owner, missing or wrong `num_workers`. Also refused: a file without owner rows a
 
 1. Owners dump from the binary at the same data, W and harness flags (ownership depends only on the dataset cache,
    the features and W, `load_balancer.cc` `Initialize`): any run with `--dump_column_placement`, e.g. the r = 0
-   distacc cell. Python never re-derives owners.
+   distacc cell. Python never re-derives owners. `prior_model_gain_blocked` and `owner_dump_random` replay the dump's
+   rankings as the random arm's, so they refuse a dump whose source line is not `# source: random seed=N`.
 2. `make_placement.py --strategy <name> --owners_dump <dump> --train_csv <training fold> ... --out <file>` writes the
    file and `<file>.manifest.json` (strategy, inputs with sha256, placement sha256).
 3. Driver: `run_kdd28_ydf_ec2.py --tables colrep_placement --profile kdd28_hao --placement_root <root>` reads
@@ -62,7 +63,8 @@ only trees [0, T0), port of `colgain` in `ariel_notes/results/2026-11-23_informa
 
 Rearranged strategies (2026-12-01), built from a `prior_model_gain` file of the same dataset, fold, seed and W
 (`--base_placement`, its manifest checked: strategy, training-fold sha256, owners dump sha256). Scorer
-`base_placement_rank` rebuilds the file's global ranking G, each strategy has its own allocator:
+`base_placement_rank` rebuilds the file's global ranking G (needs W >= 3), each strategy has exactly one allocator
+(`--allocator` naming another strategy's is refused):
 `prior_model_gain_strided` (worker w ranks G[w], G[w+W], ... minus owned first, then the rest of C_w in G order. Past
 about |C_w| / W replicas the tail is G's top columns again, shared by all workers), `prior_model_gain_blocked`
 (worker 0 keeps its gain ranking, the others the dump's random ranking), `owner_dump_random` (control: every worker

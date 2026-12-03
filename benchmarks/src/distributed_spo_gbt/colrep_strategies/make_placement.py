@@ -27,9 +27,12 @@ STRATEGIES = {"prior_model_gain": "prior_model_gain", "column_correlation": "col
               "owner_dump_random": None}
 ALLOCATORS = {"rank_by_score": allocators.rank_by_score, "strided": allocators.strided,
               "blocked_on_worker0": allocators.blocked_on_worker0, "dump_rankings": allocators.dump_rankings}
-# Strategies with their own allocator (the others default to rank_by_score). Base = --base_placement.
-DEFAULT_ALLOCATOR = {"prior_model_gain_strided": "strided", "prior_model_gain_blocked": "blocked_on_worker0",
-                     "owner_dump_random": "dump_rankings"}
+# Each strategy has exactly one allocator, so a file's rankings always are what its strategy label says.
+ALLOCATOR_OF = {"prior_model_gain": "rank_by_score", "column_correlation": "rank_by_score",
+                "prior_model_gain_strided": "strided", "prior_model_gain_blocked": "blocked_on_worker0",
+                "owner_dump_random": "dump_rankings"}
+# Allocators that replay the owners dump's rankings as the random arm's: the dump must be a random-path run's.
+REPLAYS_DUMP = {"blocked_on_worker0", "dump_rankings"}
 
 
 def _sha_dir(path):
@@ -41,7 +44,8 @@ def _sha_dir(path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--strategy", required=True, choices=sorted(STRATEGIES))
-    ap.add_argument("--allocator", default="", choices=[""] + sorted(ALLOCATORS), help="default: the strategy's own")
+    ap.add_argument("--allocator", default="", choices=[""] + sorted(ALLOCATORS),
+                    help="optional, must be the strategy's own allocator (any other is refused)")
     ap.add_argument("--owners_dump", required=True, help="train_distributed_gbt --dump_column_placement output")
     ap.add_argument("--train_csv", required=True, help="the training fold (never the test fold)")
     ap.add_argument("--model", default="", help="prior_model_gain: prior model dir, trained on --train_csv")
@@ -51,7 +55,10 @@ def main(argv=None):
                     "file of the same dataset, fold, seed and W (its manifest beside it)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    a.allocator = a.allocator or DEFAULT_ALLOCATOR.get(a.strategy, "rank_by_score")
+    if a.allocator and a.allocator != ALLOCATOR_OF[a.strategy]:
+        ap.error(f"--allocator {a.allocator} does not belong to --strategy {a.strategy} "
+                 f"(its allocator is {ALLOCATOR_OF[a.strategy]})")
+    a.allocator = ALLOCATOR_OF[a.strategy]
     if (STRATEGIES[a.strategy] == "base_placement_rank") != bool(a.base_placement):
         ap.error("--base_placement is required with, and only with, " +
                  ", ".join(s for s, m in STRATEGIES.items() if m == "base_placement_rank"))
@@ -70,6 +77,8 @@ def main(argv=None):
     sha = pl.write(a.out, placement, comment)
     inputs = {"owners_dump": {"path": os.path.abspath(a.owners_dump), "sha256": pl.sha256(a.owners_dump)},
               "train_csv": {"path": os.path.abspath(a.train_csv), "sha256": pl.sha256(a.train_csv)}}
+    if a.allocator in REPLAYS_DUMP:
+        inputs["owners_dump"]["source"] = allocators.random_source(dump)
     if a.strategy == "prior_model_gain":
         inputs["model"] = {"path": os.path.abspath(a.model), "sha256": _sha_dir(a.model)}
         inputs["show_model"] = {"path": os.path.abspath(a.show_model), "sha256": pl.sha256(a.show_model)}

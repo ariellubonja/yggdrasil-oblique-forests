@@ -1,7 +1,17 @@
 """Allocators: scores -> per-worker replica rankings over each worker's candidates C_w (from the binary's dump)."""
 import math
+import re
 
 import placement as pl
+
+
+def random_source(dump):
+    """"random seed=N" from the dump's source line. ValueError unless the dump is a random-path run's: only then
+    are its rankings the random arm's draws."""
+    src = [c for c in dump.comments if c.startswith("source:")]
+    if len(src) != 1 or not re.fullmatch(r"source: random seed=-?[0-9]+", src[0]):
+        raise ValueError(f"owners dump is not from a random-path run (source line: {src[0] if src else 'none'})")
+    return src[0][len("source: "):]
 
 
 def rank_by_score(scores, dump):
@@ -37,6 +47,7 @@ def strided(scores, dump):
 def blocked_on_worker0(scores, dump):
     """Worker 0 ranks by score (the base strategy's ranking), workers 1..W-1 keep the dump's (random path) ranking:
     the top columns are held together on one worker."""
+    random_source(dump)
     out = pl.Placement(dump.num_workers, owners=dump.owners)
     out.rankings = {w: list(dump.rankings.get(w, [])) for w in range(dump.num_workers)}
     out.rankings[0] = rank_by_score(scores, dump).rankings[0]
@@ -45,6 +56,7 @@ def blocked_on_worker0(scores, dump):
 
 def dump_rankings(scores, dump):
     """Every worker keeps the dump's ranking (control: a random-path dump replayed through a file)."""
+    random_source(dump)
     out = pl.Placement(dump.num_workers, owners=dump.owners)
     out.rankings = {w: list(dump.rankings.get(w, [])) for w in range(dump.num_workers)}
     return out

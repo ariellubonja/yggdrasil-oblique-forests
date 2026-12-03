@@ -10,6 +10,7 @@
 4. Each loader / config validation error exits non-zero with its message.
 5. make_placement.py with both scorers on the r = 0 dump: the binary accepts the file and trains. Same for the
    strided / blocked files built from it, and owner_dump_random (the dump replayed) == random at r = 0.3.
+   make_placement.py refuses another strategy's allocator and a dump that is not a random-path run's.
 Exit 0 when every check passes, 1 otherwise. Models compare with benchmarks/src/compare_models.sh.
 """
 import argparse
@@ -146,6 +147,22 @@ def main():
                f"column_placement={pl.sha256(out) if ok else '?'}" in log, m_s)
         if strat == "owner_dump_random":
             record("owner_dump_random r=0.3 == random r=0.3", rc == 0 and same(m_plain30, m_s), m_s)
+    # Refusals: another strategy's allocator, and a dump that is not a random-path run's
+    out = path("refused_allocator_w4.tsv")
+    rc = subprocess.call([sys.executable, mk, "--strategy", "prior_model_gain_strided", "--allocator", "rank_by_score",
+                          "--owners_dump", dump0, "--train_csv", a.train_csv, "--out", out, "--base_placement",
+                          path("prior_model_gain_w4.tsv")], stderr=subprocess.DEVNULL)
+    record("make_placement refuses another strategy's allocator", rc != 0 and not os.path.exists(out))
+    file_dump = path("dump_of_a_file_run_w4.tsv")
+    with open(file_dump, "w") as f:
+        f.write(re.sub(r"# source: random seed=-?\d+", "# source: placement file", open(dump0).read(), count=1))
+    for strat in ("owner_dump_random", "prior_model_gain_blocked"):
+        out = path(f"refused_dump_{strat}_w4.tsv")
+        extra = [] if strat == "owner_dump_random" else ["--base_placement", path("prior_model_gain_w4.tsv")]
+        rc = subprocess.call([sys.executable, mk, "--strategy", strat, "--owners_dump", file_dump, "--train_csv",
+                              a.train_csv, "--out", out] + extra, stderr=subprocess.DEVNULL)
+        record(f"make_placement {strat} refuses a dump that is not a random-path run's",
+               rc != 0 and not os.path.exists(out))
     # ---- 4. validation errors: (case, file text or None, extra flags, expected message, force_numerical)
     text = open(dump).read()
     rows = text.splitlines()
