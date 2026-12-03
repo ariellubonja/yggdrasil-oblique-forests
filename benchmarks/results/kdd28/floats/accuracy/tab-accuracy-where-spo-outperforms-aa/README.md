@@ -63,7 +63,8 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
   at r = 0 / 0.25 (was -1.22 / -0.11). Regression: 3 sets, loan_default's divergent cells dominate the mean lines. Pair coverage drops
   phoneme (19 sets, 299 cells, R2 0.57 / 0.73, was 0.51 / 0.77), and its fine-grid input is limited to its own sets (the generator
   had stopped on the 2026-12-02 kick rows). The driver (`run_kdd28_ydf_ec2.py`) drops every column-replication cell with F < W and prints a NOTE.
-  Captions are not changed (paper rule): the footnotes still name the dropped sets.
+  Captions (user request, Overleaf e5fe27d): dataset counts only, dropped-set mentions removed. Regression panel since Overleaf 2fed94f:
+  `--top_ylim=-1,9` (was -1,6) so the legend clears the AA label (+4.81 now), `--clip 6` unchanged.
 - **fig:column-replication-w16-pair-coverage** (2026-12-01, Overleaf 7f8fa85, `sec:column-replication-w16-r0-to-50pct`, right after
   the trajectories): W = 16 classification cells at r <= 0.5 against r (left) and against pair coverage (right), y = (score - single AA)
   / (single SPO - single AA), black = one isotonic curve, titles give its R2 (0.51, 0.77, computed). 20 sets (`derived/hao_cls/`
