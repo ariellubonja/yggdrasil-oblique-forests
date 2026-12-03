@@ -109,6 +109,14 @@ absl::StatusOr<internal::Configuration> BuildConfig(
     config.if_config->mutable_decision_tree()->set_min_examples(1);
   }
 
+  if (config.if_config->decision_tree()
+          .sparse_oblique_split()
+          .axis_aligned_features_size() > 0) {
+    return absl::InvalidArgumentError(
+        "Isolation forests do not support sparse_oblique_split."
+        "axis_aligned_features");
+  }
+
   RETURN_IF_ERROR(learner.CheckConfiguration(data_spec, config.training_config,
                                              config.config_link,
                                              learner.deployment()));

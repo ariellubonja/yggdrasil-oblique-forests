@@ -810,6 +810,64 @@ TEST_F(GradientBoostedTreesOnAdult, ObliqueMonotonicConstraints) {
       file::JoinPath(test::TmpDirectory(), "analysis"), {}));
 }
 
+// Listed features never enter a projection and still get axis-aligned splits.
+TEST_F(GradientBoostedTreesOnAdult, ObliqueAxisAlignedFeatures) {
+  SetSortingStrategy(Internal::AUTO, Internal::IN_NODE, &train_config_);
+  auto* gbt_config = train_config_.MutableExtension(
+      gradient_boosted_trees::proto::gradient_boosted_trees_config);
+  gbt_config->set_num_trees(30);
+  auto* spo = gbt_config->mutable_decision_tree()->mutable_sparse_oblique_split();
+  spo->add_axis_aligned_features("age");
+  spo->add_axis_aligned_features("education_num");
+  TrainAndEvaluateModel();
+  YDF_TEST_METRIC(metric::Accuracy(evaluation_), 0.86, 0.02, 0.86);
+
+  const auto& spec = model_->data_spec();
+  const int age = dataset::GetColumnIdxFromName("age", spec);
+  const int edu = dataset::GetColumnIdxFromName("education_num", spec);
+  int num_axis_aligned = 0, num_oblique = 0;
+  auto* gbt_model = dynamic_cast<GradientBoostedTreesModel*>(model_.get());
+  for (const auto& tree : gbt_model->decision_trees()) {
+    tree->IterateOnNodes([&](const decision_tree::NodeWithChildren& node, int) {
+      if (node.IsLeaf()) return;
+      const auto& cond = node.node().condition();
+      if (cond.condition().has_oblique_condition()) {
+        num_oblique++;
+        for (const int a : cond.condition().oblique_condition().attributes()) {
+          EXPECT_NE(a, age);
+          EXPECT_NE(a, edu);
+        }
+      } else if (cond.attribute() == age || cond.attribute() == edu) {
+        EXPECT_TRUE(cond.condition().has_higher_condition());
+        num_axis_aligned++;
+      }
+    });
+  }
+  EXPECT_GT(num_oblique, 0);
+  EXPECT_GT(num_axis_aligned, 0);
+}
+
+TEST_F(GradientBoostedTreesOnAdult, ObliqueAxisAlignedFeaturesErrors) {
+  PrepareDataset();
+  const auto train_with = [&](const std::vector<std::string>& features) {
+    auto config = train_config_;
+    auto* spo = config
+                    .MutableExtension(
+                        gradient_boosted_trees::proto::gradient_boosted_trees_config)
+                    ->mutable_decision_tree()
+                    ->mutable_sparse_oblique_split();
+    for (const auto& f : features) spo->add_axis_aligned_features(f);
+    std::unique_ptr<AbstractLearner> learner;
+    CHECK_OK(model::GetLearner(config, &learner, deployment_config_));
+    return learner->TrainWithStatus(train_dataset_).status();
+  };
+  EXPECT_FALSE(train_with({"no_such_column"}).ok());
+  EXPECT_FALSE(train_with({"capital.gain"}).ok());  // Not a regex.
+  EXPECT_FALSE(train_with({"age("}).ok());
+  EXPECT_FALSE(train_with({"workclass"}).ok());  // CATEGORICAL.
+  EXPECT_FALSE(train_with({"age", "age"}).ok());
+}
+
 // Train and test a model on the adult dataset.
 TEST_F(GradientBoostedTreesOnAdult, CustomLossBase) {
   auto* gbt_config = train_config_.MutableExtension(

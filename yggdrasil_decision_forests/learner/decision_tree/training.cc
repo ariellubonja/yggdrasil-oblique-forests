@@ -498,6 +498,16 @@ bool NumericalAxisAlignedSplitsEnabled(
           dt_config.sparse_oblique_split().include_axis_aligned_splits());
 }
 
+// Also true for a feature in sparse_oblique_split.axis_aligned_features.
+bool NumericalAxisAlignedSplitsEnabled(
+    const proto::DecisionTreeTrainingConfig& dt_config,
+    const model::proto::TrainingConfigLinking& config_link,
+    const int32_t attribute_idx) {
+  return NumericalAxisAlignedSplitsEnabled(dt_config) ||
+         (attribute_idx < config_link.per_columns_size() &&
+          config_link.per_columns(attribute_idx).sparse_oblique_axis_aligned());
+}
+
 }  // namespace
 
 // Specialization in the case of classification.
@@ -529,7 +539,7 @@ absl::StatusOr<SplitSearchResult> FindBestConditionClassification(
 
   switch (train_dataset.column(attribute_idx)->type()) {
     case dataset::proto::ColumnType::NUMERICAL: {
-      if (!NumericalAxisAlignedSplitsEnabled(dt_config)) {
+      if (!NumericalAxisAlignedSplitsEnabled(dt_config, config_link, attribute_idx)) {
         return SplitSearchResult::kNoBetterSplitFound;
       }
 
@@ -564,7 +574,7 @@ absl::StatusOr<SplitSearchResult> FindBestConditionClassification(
     } break;
 
     case dataset::proto::ColumnType::DISCRETIZED_NUMERICAL: {
-      if (!NumericalAxisAlignedSplitsEnabled(dt_config)) {
+      if (!NumericalAxisAlignedSplitsEnabled(dt_config, config_link, attribute_idx)) {
         return SplitSearchResult::kNoBetterSplitFound;
       }
 
@@ -722,7 +732,7 @@ absl::StatusOr<SplitSearchResult> FindBestConditionRegressionHessianGain(
 
   switch (train_dataset.column(attribute_idx)->type()) {
     case dataset::proto::ColumnType::NUMERICAL: {
-      if (!NumericalAxisAlignedSplitsEnabled(dt_config)) {
+      if (!NumericalAxisAlignedSplitsEnabled(dt_config, config_link, attribute_idx)) {
         return SplitSearchResult::kNoBetterSplitFound;
       }
 
@@ -764,7 +774,7 @@ absl::StatusOr<SplitSearchResult> FindBestConditionRegressionHessianGain(
     } break;
 
     case dataset::proto::ColumnType::DISCRETIZED_NUMERICAL: {
-      if (!NumericalAxisAlignedSplitsEnabled(dt_config)) {
+      if (!NumericalAxisAlignedSplitsEnabled(dt_config, config_link, attribute_idx)) {
         return SplitSearchResult::kNoBetterSplitFound;
       }
 
@@ -954,7 +964,7 @@ absl::StatusOr<SplitSearchResult> FindBestConditionRegression(
 
   switch (train_dataset.column(attribute_idx)->type()) {
     case dataset::proto::ColumnType::NUMERICAL: {
-      if (!NumericalAxisAlignedSplitsEnabled(dt_config)) {
+      if (!NumericalAxisAlignedSplitsEnabled(dt_config, config_link, attribute_idx)) {
         return SplitSearchResult::kNoBetterSplitFound;
       }
 
@@ -1006,7 +1016,7 @@ absl::StatusOr<SplitSearchResult> FindBestConditionRegression(
     } break;
 
     case dataset::proto::ColumnType::DISCRETIZED_NUMERICAL: {
-      if (!NumericalAxisAlignedSplitsEnabled(dt_config)) {
+      if (!NumericalAxisAlignedSplitsEnabled(dt_config, config_link, attribute_idx)) {
         return SplitSearchResult::kNoBetterSplitFound;
       }
 
@@ -1645,7 +1655,8 @@ bool AxisAlignedJobsAreNoop(
     const dataset::VerticalDataset& train_dataset,
     const proto::DecisionTreeTrainingConfig& dt_config,
     const absl::Span<const int32_t> candidate_attributes) {
-  if (NumericalAxisAlignedSplitsEnabled(dt_config)) {
+  if (NumericalAxisAlignedSplitsEnabled(dt_config) ||
+      dt_config.sparse_oblique_split().axis_aligned_features_size() > 0) {
     return false;
   }
   for (const int32_t attribute_idx : candidate_attributes) {
@@ -4844,6 +4855,53 @@ void SetInternalDefaultHyperParameters(
     const model::proto::TrainingConfigLinking& link_config,
     const dataset::proto::DataSpecification& data_spec,
     proto::DecisionTreeTrainingConfig* dt_config) {}
+
+absl::Status LinkSparseObliqueAxisAlignedFeatures(
+    const proto::DecisionTreeTrainingConfig& dt_config,
+    const dataset::proto::DataSpecification& data_spec,
+    model::proto::TrainingConfigLinking* link_config) {
+  const auto& names = dt_config.sparse_oblique_split().axis_aligned_features();
+  if (names.empty()) {
+    return absl::OkStatus();
+  }
+  if (link_config->per_columns_size() != data_spec.columns_size()) {
+    return absl::InternalError("per_columns is not linked.");
+  }
+  std::vector<char> excluded(data_spec.columns_size(), 0);
+  for (const auto& name : names) {
+    // Exact names, not regexes.
+    const auto found = dataset::GetOptionalColumnIdxFromName(name, data_spec);
+    if (!found.has_value()) {
+      return absl::InvalidArgumentError(absl::StrCat(
+          "sparse_oblique_split.axis_aligned_features: unknown column \"",
+          name, "\"."));
+    }
+    const int col_idx = *found;
+    if (std::find(link_config->numerical_features().begin(),
+                  link_config->numerical_features().end(),
+                  col_idx) == link_config->numerical_features().end()) {
+      return absl::InvalidArgumentError(absl::StrCat(
+          "sparse_oblique_split.axis_aligned_features: \"", name,
+          "\" is not a NUMERICAL input feature."));
+    }
+    if (excluded[col_idx]) {
+      return absl::InvalidArgumentError(absl::StrCat(
+          "sparse_oblique_split.axis_aligned_features: \"", name,
+          "\" is listed twice."));
+    }
+    excluded[col_idx] = 1;
+    link_config->mutable_per_columns(col_idx)->set_sparse_oblique_axis_aligned(
+        true);
+  }
+  google::protobuf::RepeatedField<int32_t> kept;
+  for (const int32_t col_idx : link_config->numerical_features()) {
+    if (!excluded[col_idx]) {
+      kept.Add(col_idx);
+    }
+  }
+  *link_config->mutable_numerical_features() = std::move(kept);
+  return absl::OkStatus();
+}
 
 void SetDefaultHyperParameters(proto::DecisionTreeTrainingConfig* config) {
   // Emulation of histogram splits.

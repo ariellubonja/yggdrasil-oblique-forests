@@ -175,7 +175,8 @@ CASES=${CASES:-"table8_local table8_fixed dgbt_suite dgbt_spo dgbt_aa barrier_sp
   barriers_split_budget  cc18_aa_spo cc18_exact300 cc18_gbt train_cells train_cells_nosplit train_cells_table2 train_spo train_aa kdd28_ydf_ec2
   kdd28_ydf_distacc_aaspo kdd28_ydf_distacc_exact300 kdd28_ydf_colrep_distacc kdd28_ydf_cross_network kdd28_hao_cc18 kdd28_ydf_reg kdd28_hao_reg kdd28_hao_colrep_placement
   kdd28_hao_colrep_default kdd28_hao_colrep_w16 kdd28_hao_colrep_placement_w16 kdd28_hao_colrep_placement_w16_r0_to_50pct kdd28_hao_colrep_w16_skip_dup
-  kdd28_hao_colrep_placement_cc18_w16 kdd28_hao_colrep_placement_reg_w16 kdd28_hao_cathandling_all_suites"}
+  kdd28_hao_colrep_placement_cc18_w16 kdd28_hao_colrep_placement_reg_w16 kdd28_hao_cathandling_all_suites
+  kdd28_hao_cathandling_ordinal_aa_cat"}
 run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
   local O=$W/out/$1; rm -rf "$O"; mkdir -p "$O"
   case $1 in
@@ -248,6 +249,10 @@ run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
                      --tables cathandling,cathandling_multiclass,cathandling_reg,cathandling_cc18,cathandling_wide,cathandling_wide_tall,cathandling_wide_tall_reg,cathandling_beyondarena,cathandling_beyondarena_reg,cathandling_wide_real \
                      --tab_folds "$C/kdd28_tabarena33" --cat_columns "$D/cat/cat_columns.json" --derived_root "$D/cat/derived" --profile kdd28_hao --cpus 4 \
                      --cat_folds "cathandling_multiclass=$C/kdd28_tabarena_multiclass,cathandling_reg=$C/kdd28_regression,cathandling_cc18=$C/kdd28_cc18_10fold,cathandling_wide=$C/kdd28_wide_datasets,cathandling_wide_tall=$C/kdd28_wide_tall_candidates,cathandling_wide_tall_reg=$C/kdd28_wide_tall_candidates,cathandling_beyondarena=$C/kdd28_beyondarena_candidates/build/{dataset},cathandling_beyondarena_reg=$C/kdd28_beyondarena_candidates/build/{dataset},cathandling_wide_real=$C/kdd28_wide_real_candidates" ;;
+    kdd28_hao_cathandling_ordinal_aa_cat) C=$D/cat/folds; python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" \
+                     --tables cathandling,cathandling_reg,cathandling_cc18 --cat_arms spo_ordinal,spo_ordinal_aa_cat \
+                     --tab_folds "$C/kdd28_tabarena33" --cat_columns "$D/cat/cat_columns.json" --derived_root "$D/cat/derived" --profile kdd28_hao --cpus 4 \
+                     --cat_folds "cathandling_reg=$C/kdd28_regression,cathandling_cc18=$C/kdd28_cc18_10fold" ;;
     kdd28_ydf_cross_network) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --cc18_fold0 "$D/cc18" \
                      --tables cross_network --cpus 4 ;;
     cc18_gbt) python3 benchmarks/src/cc18_gbt_feature_study/run_cc18_gbt.py --jobs 1; rm -rf "$W/home/featstudy" ;;
