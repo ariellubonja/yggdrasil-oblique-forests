@@ -170,10 +170,12 @@ Claude Code is the hub and this repo is the source of truth.
   an index. If a pip wheel is used or found, open the report with "⚠️ PIP YDF USED: upstream wheel, not this fork" and say
   it in the run README. Found 2026-11-29: tab:ordinal-vs-native's run (`runs/2026-11-29_categorical_handling_...`) used
   the PyPI wheel (`~/ydf016_venv` on the box).
-- **Efficiency reviews of large runs (user directive, 2026-12-01):** at 1 h, 10 h and 1 day after launching a large EC2 experiment,
-  spawn an Opus agent at high effort (standing exception to "agents only on request") to look for inefficiencies (idle CPU,
-  RAM-budget throttling, scheduling, duplicate cells) and whether a different instance type, or a mix, would be faster, cheaper
-  or both. Give it box stats, per-cell RSS/time, queue sizes and on-demand prices. The running agent acts on findings it agrees
+- **Efficiency reviews of large runs (user directive, 2026-12-01, marks extended 2026-12-03):** before launching a large EC2
+  experiment, then at 20 min, 1 h, 3 h, 10 h and 1 day after launch, spawn an Opus agent at high effort (standing exception to
+  "agents only on request") to look for inefficiencies (idle CPU, RAM-budget throttling, scheduling, duplicate cells) and whether
+  a different instance type, or a mix, would be faster, cheaper or both. Pre-launch: give it the cell list, measured per-cell
+  time/RSS from earlier runs, the planned boxes and budgets. After launch: box stats, per-cell RSS/time, queue sizes. Always
+  on-demand prices. Skip marks after the run ends. The running agent acts on findings it agrees
   with (restarts, type switches, more boxes) without waiting, since the user may be away overnight. "ariel" boxes only, stop never
   terminate. Report the change and its cost/time trade-off afterward.
   **Cost of distributed cells is not train_s x threads (measured 2026-11-30):** CPU per cell barely grows with W (Mac, 100-tree
