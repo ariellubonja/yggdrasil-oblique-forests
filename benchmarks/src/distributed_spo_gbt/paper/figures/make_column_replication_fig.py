@@ -88,7 +88,7 @@ def main():
     ap.add_argument("--single_filter", default="", help="col=value: keep only these single rows")
     ap.add_argument("--single_arms", default="single_spo,single_spo_audit", help="profile arms of the single rows")
     ap.add_argument("--r0_csv", default="", help="rows reused as r = 0, filtered by --r0_filter")
-    ap.add_argument("--r0_filter", default=None, help="default arm=<--workers>:SPO"); ap.add_argument("--r0_arm", default="distacc_spo")
+    ap.add_argument("--r0_filter", default=None, help="default arm=<--workers>:SPO"); ap.add_argument("--r0_arm", default="distacc_spo", help="comma-separated: each row is checked against the arm its profile stamp names")
     ap.add_argument("--merged", action="store_true", help="one panel: per-dataset dots under the mean line + band (no boxes)")
     ap.add_argument("--spo_label_below", action="store_true", help="--merged: single-SPO label under the 0 line")
     ap.add_argument("--top_ylim", default="", help="lo,hi: fixed y range of the mean panel (same scale across figures)")
@@ -99,7 +99,11 @@ def main():
     ap.add_argument("--workers", type=int, default=4, help="keep the distributed rows of this W (CSVs without a workers column: all)")
     kdd28.add_profile_arg(ap, __file__)
     kdd28.add_dataset_list_arg(ap, ", checked on every input")
+    ap.add_argument("--extra_dataset_list", default="", help="pin for the --extra_csv rows when they cover fewer sets (mean lines "
+                    "over those sets only, default --dataset_list)")
     a = ap.parse_args()
+    r0_arms = a.r0_arm.split(",")
+    r0_arm_of = lambda r: r["profile"].split(".", 1)[-1] if r["profile"].split(".", 1)[-1] in r0_arms else r0_arms[0]  # noqa: E731
     M, rel = a.metric, f"figures/evaluation/column_replication{a.suffix}"
     out = Path(a.out or OUT.parent / f"column_replication{a.suffix}")
     out.mkdir(parents=True, exist_ok=True)
@@ -125,7 +129,7 @@ def main():
     kdd28.check_dataset_list(d, a.dataset_list, Path(a.csv).name + " (distributed)")
     if a.r0_csv:  # r = 0 cells reused from distacc, as in make_column_replication_table.py
         r0 = filt(pd.read_csv(a.r0_csv).query("rc == 0"), a.r0_filter)
-        kdd28.check_frame(r0, a.profile, [a.r0_arm], Path(a.r0_csv).name + " (r = 0)", arm_of=lambda r: a.r0_arm)
+        kdd28.check_frame(r0, a.profile, r0_arms, Path(a.r0_csv).name + " (r = 0)", arm_of=r0_arm_of)
         kdd28.check_dataset_list(r0, a.dataset_list, Path(a.r0_csv).name + " (r = 0)")
         d = pd.concat([d[d.replication != 0], r0.assign(replication=0.0)])
     seeds_balanced(d, ["dataset", "fold", "replication"], "distributed rows")
@@ -183,17 +187,23 @@ def main():
     if a.extra_csv:  # after the random arm's rng draws, so its .dat files stay the same
         assert a.merged and a.r0_csv, "--extra_csv needs --merged and --r0_csv"
         ex = pd.read_csv(a.extra_csv, low_memory=False).query("rc == 0")
-        kdd28.check_frame(ex, a.profile, a.extra_arms.split(",") + [a.r0_arm], Path(a.extra_csv).name + " (extra arms)")
+        kdd28.check_frame(ex, a.profile, a.extra_arms.split(",") + r0_arms, Path(a.extra_csv).name + " (extra arms)")
         for st in sorted(set(ex.strategy)):
-            kdd28.check_dataset_list(ex[ex.strategy == st], a.dataset_list, f"{Path(a.extra_csv).name} ({st})")
-        assert set(ex.strategy) == set(EXTRA) and set(ex.dataset) == set(m.index), "--extra_csv strategies or datasets"
+            kdd28.check_dataset_list(ex[ex.strategy == st], a.extra_dataset_list or a.dataset_list, f"{Path(a.extra_csv).name} ({st})")
+        xd = set(ex.dataset)
+        assert set(ex.strategy) == set(EXTRA) and (xd <= set(m.index) if a.extra_dataset_list else xd == set(m.index)), \
+            "--extra_csv strategies or datasets"
+        if xd != set(m.index):
+            print(f"extra arms on {len(xd)} of {len(m.index)} sets: random mean delta there at r = 0 {delta.loc[sorted(xd), 0.0].mean():+.4f}, "
+                  f"r = 0.25 {delta.loc[sorted(xd), 0.25].mean():+.4f} (all sets {delta[0.0].mean():+.4f}, {delta[0.25].mean():+.4f})")
         extra = "\\addlegendentry{random}\n"
         for st, (lab, sty) in EXTRA.items():
-            e = pd.concat([d[d.replication == 0], ex[(ex.strategy == st) & (ex.replication != 0)]])
+            e = pd.concat([d[(d.replication == 0) & d.dataset.isin(xd)], ex[(ex.strategy == st) & (ex.replication != 0)]])
             seeds_balanced(e, ["dataset", "fold", "replication"], f"{st} rows")
             em = e.groupby(["dataset", "replication"])[M].mean().unstack()
-            ed = (em.div(sg, axis=0) - 1) * 100 if a.relative else em.sub(sg, axis=0) * 100
-            assert ed.notna().all().all() and np.allclose(ed[0.0], delta[0.0], rtol=0, atol=1e-12)
+            sx = sg.reindex(em.index)
+            ed = (em.div(sx, axis=0) - 1) * 100 if a.relative else em.sub(sx, axis=0) * 100
+            assert ed.notna().all().all() and np.allclose(ed[0.0], delta.loc[em.index, 0.0], rtol=0, atol=1e-12)
             pd.DataFrame({"r": ed.columns.values, "mean": ed.mean().values}).to_csv(out / f"mean_{st}.dat", sep=" ", index=False, float_format="%.4f")
             extra += "\\addplot[%s] table[x=r, y=mean] {%s/mean_%s.dat};\n\\addlegendentry{%s}\n" % (sty, rel, st, lab)
             print(f"{st}: mean delta at r = {ed.columns[-1]:g}: {ed.iloc[:, -1].mean():+.4f}")
@@ -203,7 +213,7 @@ def main():
     unit = "(\\%)" if a.relative else "(pts)"
     step = CL * 0.4 if CL != CLIP else 2
     ytick = f"{-2 * step:g},{-step:g},...,{2 * step:g}"
-    arms = single_arms + (dist_arms + [a.r0_arm] if a.r0_csv else []) + (a.extra_arms.split(",") if a.extra_csv else [])
+    arms = single_arms + (dist_arms + r0_arms if a.r0_csv else []) + (a.extra_arms.split(",") if a.extra_csv else [])
     (out.parent / f"fig_column_replication{a.suffix}_body.tex").write_text(
         kdd28.add_setup((MERGED if a.merged else BODY) % {"extra": extra, "legopt": legopt, "aatop": aatop, "aabot": aabot, "topy": ", ymin=%s, ymax=%s" % tuple(a.top_ylim.split(",")) if a.top_ylim else "", "clip": CL, "rel": rel, "ylab": f"{ylab} {unit}", "unit": unit, "ytick": ytick,
                          "spoanchor": "north" if a.spo_label_below else "south", "x0": x0, "x1": x1, "xstep": xstep, "xprec": xprec, "xmax": f"{a.xmax:.1f}" if a.xmax == 1.0 else f"{a.xmax:g}"}, kdd28.setup_line(a.profile, arms)))

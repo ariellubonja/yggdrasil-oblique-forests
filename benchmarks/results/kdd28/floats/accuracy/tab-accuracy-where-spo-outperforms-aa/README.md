@@ -37,6 +37,22 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
   colrep_prior_model_gain_w16_r0_to_25pct,colrep_column_correlation_w16_r0_to_25pct` and `--legend_pos south` (classification) or
   `--legend_pos "north east"` (regression): mean lines only, no dots or band. Trajectories: `--extra` (per-dataset mean step lines, panel
   y ranges widened to hold them, legend in the spare slot). Legend: "random", "column correlation", "prior-model gain".
+- **2026-12-02 (user request "add the random replication results", Overleaf b63bbed): 25 + 9 sets.** The three W = 16 floats
+  above now pin `where_spo_beats_aa_cls@4` (adds madeline, jasmine, fabert, robert, covertype, kick, top_tagging, prostate) and
+  `where_spo_beats_aa_reg@2` (adds rossmann_store_sales, mercedes_benz_greener_manufacturing, loan_default). The select script reads
+  `runs/2026-12-01_colrep_w16_r0_to_25pct_random_and_placement_madeline_jasmine_fabert_robert_seeds1to5_hao` (+ the 2026-11-22 W = 16
+  cells: 0.05 steps of seeds 2-5, r = 0.3..0.5) and `runs/2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao`
+  (`<group>` and `<group>_r30_to_50`). New picks: r = 0 = their colrep r = 0 cell (cls, stamped `colrep_w16_r0_to_25pct`, arm set
+  to 16:SPO) or reg_dist 16:SPO, single SPO / AA from the BeyondArena and wide-and-tall screens. Every placement prior r = 0 run
+  equals the chart's r = 0 cell, so the colrep r = 0 cells reproduce distacc_spo W = 16. Placement lines: 23 cls sets (pin
+  `where_spo_beats_aa_cls_placement@1`, no top_tagging / prostate, not run) and all 9 reg sets. Random mean over those 23 sets:
+  -1.26 / -0.11 pts at r = 0 / 0.25 (all 25: -1.22 / -0.11). Generator changes: `--r0_arm` takes several arms (each row checked
+  against its stamp), `--extra_dataset_list` (mean and trajectories), trajectories read shapes from the screens' `what_changed.csv`.
+  Commands as above plus `--r0_arm distacc_spo,colrep_w16_r0_to_25pct`, `--dist_arm` + `colrep_w16_r0_to_50pct`, the new pins,
+  classification `--extra_dataset_list where_spo_beats_aa_cls_placement@1`, trajectories `--extra_dataset_list
+  cls=where_spo_beats_aa_cls_placement@1`. **loan_default divergence:** 11 of its 950 cells at r > 0 (4 random, 7 placement) end
+  with test RMSE 7.8-136 (single 4.0). The training loss itself rises (e.g. 3.70 at tree 129 -> 20.07 at tree 257), never at r = 0.
+  Kept in, footnoted. Cause not known (open). Pair coverage figure not regenerated (still 20 sets).
 - **fig:column-replication-w16-pair-coverage** (2026-12-01, Overleaf 7f8fa85, `sec:column-replication-w16-r0-to-50pct`, right after
   the trajectories): W = 16 classification cells at r <= 0.5 against r (left) and against pair coverage (right), y = (score - single AA)
   / (single SPO - single AA), black = one isotonic curve, titles give its R2 (0.51, 0.77, computed). 20 sets (`derived/hao_cls/`
