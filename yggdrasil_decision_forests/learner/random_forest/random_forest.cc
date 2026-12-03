@@ -526,6 +526,8 @@ RandomForestLearner::TrainWithStatusImpl(
   decision_tree::SetInternalDefaultHyperParameters(
       config_with_default, config_link, train_dataset.data_spec(),
       rf_config.mutable_decision_tree());
+  RETURN_IF_ERROR(decision_tree::LinkSparseObliqueAxisAlignedFeatures(
+      rf_config.decision_tree(), train_dataset.data_spec(), &config_link));
 
   auto mdl = std::make_unique<RandomForestModel>();
   mdl->set_data_spec(train_dataset.data_spec());
