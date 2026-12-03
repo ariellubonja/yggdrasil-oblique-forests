@@ -4,7 +4,8 @@ colrep = runs/2026-11-30_colrep_w16_r0_to_25pct_... random arm + the 2026-11-21 
 r = 0.05..0.25), skipped duplicate cells filled from the cell they equal. r0/single/single_means = the W = 16 rows of
 derived/hao_{cls,reg}/ (select_where_spo_beats_aa_hao.py). Since 2026-12-02 also the 4 wide real sets (WR + N3 W = 16 cells) and
 the BeyondArena / wide-and-tall picks (NEW2: r = 0 = their colrep r = 0 or reg_dist 16:SPO cells, single SPO / AA = the screens).
-placement = prior_model_gain and column_correlation arms (r = 0.01..0.25), every set but NO_PLACEMENT. Run from the repo root."""
+placement = prior_model_gain and column_correlation arms (r = 0.01..0.25), every set but NO_PLACEMENT. Since 2026-12-03 sets
+with F < 16 columns are dropped (user: idle workers at W = 16), F = the cells' held_cols, listed in w16_columns.csv. Run from the repo root."""
 import argparse
 import pathlib
 import sys
@@ -49,6 +50,7 @@ PG = {"spaa": ("colrep_placement", "distacc_stamped"), "phil": ("colrep_placemen
 PSUITE = {g: v[1] for g, v in list(G.items()) + list(NP.items())}
 PTASK = {g: v[2] for g, v in list(G.items()) + list(NP.items())}
 PBASE = {g: WR / "placement" if g == "wr" else NEW2 / "placement" / g if g in NP else PLACE / g for g in PG}
+MIN_COLS = 16  # = W: a set with F < W leaves workers without columns (user directive 2026-12-03)
 PARMS = {"prior_model_gain": "colrep_prior_model_gain_w16_r0_to_25pct",
          "column_correlation": "colrep_column_correlation_w16_r0_to_25pct"}
 
@@ -104,6 +106,16 @@ def placement(task, ds, r0):
     if x.duplicated(pk).any() or (n != len(GRID)).any() or set(x.dataset) != ds:
         sys.exit(f"ERROR {task}: placement cells duplicated, incomplete or on other datasets")
     return x.sort_values(["strategy"] + KEY), len(fill)
+
+
+def columns(x):
+    """(dataset, F) with F = owned columns summed over workers of each W = 16 cell's held_cols, equal in every cell."""
+    h = x[x.held_cols.notna() & (x.workers == 16)]
+    F = h.assign(F=h.held_cols.map(lambda v: sum(int(p.split("+")[0]) for p in v.split(";"))))
+    n = F.groupby("dataset").F.nunique()
+    if set(n.index) != set(x.dataset) or (n != 1).any():
+        sys.exit(f"ERROR column counts: missing or unequal held_cols F for {sorted(set(x.dataset) - set(n[n == 1].index))}")
+    return F.groupby("dataset").F.first().reset_index().sort_values("F")
 
 
 def new_picks(rmax):
@@ -187,9 +199,13 @@ def main():
         x = pd.concat(xs + np_col[task])
         # CC18 rows that are also SPAA/wide rows: same data on other folds, kept only as SPAA rows (user 2026-12-01)
         x = x[~x.dataset.isin({d + " (CC18)" for d in x.dataset if not d.endswith(" (CC18)")})]
+        cols = columns(x)
+        cols.assign(task=task, kept=cols.F >= MIN_COLS).to_csv(HERE / "derived" / f"w16_columns_{task}.csv", index=False)
+        x = x[x.dataset.isin(set(cols.dataset[cols.F >= MIN_COLS]))]
+        print(f"{task}: dropped F < {MIN_COLS}: " + ", ".join(f"{d} ({f})" for d, f in cols[cols.F < MIN_COLS].values))
         ds = set(x.dataset)
         r0 = pd.read_csv(d / "r0.csv").query("arm == '16:SPO'")
-        r0 = pd.concat([r0[r0.dataset.isin(ds)]] + np_r0[task])
+        r0 = pd.concat([r0[r0.dataset.isin(ds)]] + [z[z.dataset.isin(ds)] for z in np_r0[task]])
         src = pd.concat([x, r0.assign(replication=0.0)])
         sk = pd.concat(skips[task])
         skips[task] = [sk[sk.dataset.isin(ds)]]
@@ -218,9 +234,9 @@ def main():
         x.sort_values(KEY).to_csv(o / "colrep.csv", index=False)
         r0.to_csv(o / "r0.csv", index=False)
         sg = pd.read_csv(d / "single.csv")
-        pd.concat([sg[sg.dataset.isin(ds)]] + np_sg[task]).to_csv(o / "single.csv", index=False)
+        pd.concat([sg[sg.dataset.isin(ds)]] + [z[z.dataset.isin(ds)] for z in np_sg[task]]).to_csv(o / "single.csv", index=False)
         sm = pd.read_csv(d / "single_means.csv")
-        sm = pd.concat([sm[sm.dataset.isin(ds)]] + np_mm[task])
+        sm = pd.concat([sm[sm.dataset.isin(ds)]] + [z[z.dataset.isin(ds)] for z in np_mm[task]])
         assert set(sm.dataset) == ds and set(r0.dataset) == ds, f"{task}: r0 or single means miss datasets"
         assert not sm.dataset.duplicated().any() and not r0.duplicated(["dataset", "fold", "seed"]).any(), f"{task}: dup"
         sm.to_csv(o / "single_means.csv", index=False, float_format="%.8f")

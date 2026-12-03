@@ -205,6 +205,25 @@ SCREENS = [("2026-11-22_wide_real_dataset_candidates_spo_vs_aa_screen_hao", "kdd
            ("2026-11-23_wide_tall_candidates_spo_vs_aa_hao", "kdd28_wide_tall_candidates")]
 
 
+W16_COLS = "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived/w16_columns_{}.csv"
+
+
+def _min_cols(base_pin, task, min_cols=16):
+    """base_pin minus datasets with F < min_cols (user 2026-12-03: no idle workers at W = 16). F = the W = 16 cells'
+    held_cols, as select_colrep_w16_r0_to_25pct_hao.py writes it (w16_columns_<task>.csv)."""
+    import pandas as pd
+    c = pd.read_csv(os.path.join(ROOT, W16_COLS.format(task)))
+    F = dict(zip(c.dataset, c.F))
+    out = {}
+    for s, names in resolve(base_pin).items():
+        key = {d: d + CC18_SUFFIX if s == "kdd28_cc18_10fold" else d for d in names}
+        miss = [d for d in names if key[d] not in F]
+        if miss:
+            _stop(f"{base_pin}: no column count for {s}/{miss} in {W16_COLS.format(task)}")
+        out[s] = [d for d in names if F[key[d]] >= min_cols]
+    return {s: v for s, v in out.items() if v}
+
+
 def _suite_all(suite):
     """Every dataset of a suite, keyed by the suite its rows are stamped with (a union suite: its members)."""
     spec = evalsuite.load_suite(suite)
@@ -216,6 +235,9 @@ def _suite_all(suite):
 
 BUILDERS = {"where_spo_beats_aa_cls": lambda: _where_spo_beats_aa("cls"),
             "where_spo_beats_aa_reg": lambda: _where_spo_beats_aa("reg"),
+            "where_spo_beats_aa_cls_w16": lambda: _min_cols("where_spo_beats_aa_cls@4", "cls"),
+            "where_spo_beats_aa_reg_w16": lambda: _min_cols("where_spo_beats_aa_reg@2", "reg"),
+            "where_spo_beats_aa_cls_placement_w16": lambda: _min_cols("where_spo_beats_aa_cls_placement@1", "cls"),
             "trunk_colrep_selected": lambda: _suite_all("kdd28_trunk_colrep_selected"),
             "trunk_table_selected": lambda: _suite_all("kdd28_trunk_table_selected")}
 

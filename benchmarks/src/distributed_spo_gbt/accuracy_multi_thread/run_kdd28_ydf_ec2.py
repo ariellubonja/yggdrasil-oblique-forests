@@ -229,6 +229,7 @@ def build_cells(a):
     B = a.bin_dir
     single_bin, dist_bin = os.path.join(B, "train_oblique_forest"), os.path.join(B, "train_distributed_gbt")
     tables, cells = a.tables.split(","), []
+    few_cols = set()  # (table, dataset, F, W) of column-replication cells dropped for F < W
 
     def single(table, key, prof, train, test, label, seed, split, model, ts, extra, cost, ydf=True):
         argv = [single_bin, "--input_mode", "csv", "--train_csv", train, "--test_csv", test, "--label_col", label,
@@ -238,6 +239,10 @@ def build_cells(a):
 
     def dist(table, key, prof, train, test, w, seed, aa, r, model, work, extra, cost, ship=False, label="label", task=None,
              placement=None):
+        nf = shape(train)[0]
+        if r is not None and 0 < nf < w:  # column replication with F < W leaves workers without columns: dropped (2026-12-03)
+            few_cols.add((table, key[0], nf, w))
+            return
         p = kdd28.load_profile(prof)
         spo = [] if aa else ["--sparse_oblique_num_projections_exponent", kdd28._fmt(p["spo_exponent"]),
                              "--sparse_oblique_max_num_projections", kdd28._fmt(p["spo_max_projections"]),
@@ -561,6 +566,9 @@ def build_cells(a):
                     single("cc18", (d, k, arm), f"{PR}.{arm}", tr, te, lbl, a.seed, split,
                            os.path.join(a.out, "cc18", "models", f"{d}__f{k}__{arm}"), a.single_threads, {},
                            cost(tr, arm == "cc18_aa"), ydf=not (explicit and arm != "cc18_aa"))
+    for t, d, nf, w in sorted(few_cols):
+        print(f"NOTE {t}: {d} dropped at W = {w}: F = {nf} < W columns (no column-replication cell runs with idle workers)",
+              file=sys.stderr)
     return cells
 
 

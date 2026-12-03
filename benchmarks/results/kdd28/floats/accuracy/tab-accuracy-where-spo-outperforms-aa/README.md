@@ -53,6 +53,17 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
   cls=where_spo_beats_aa_cls_placement@1`. **loan_default divergence:** 11 of its 950 cells at r > 0 (4 random, 7 placement) end
   with test RMSE 7.8-136 (single 4.0). The training loss itself rises (e.g. 3.70 at tree 129 -> 20.07 at tree 257), never at r = 0.
   Kept in, footnoted. Cause not known (open). Pair coverage figure not regenerated (still 20 sets).
+- **2026-12-03 (user request "drop datasets that have <16 features" from the W = 16 work, Overleaf ee42630): F >= 16 only.** The select
+  script drops sets with F < 16 (F = owned columns summed over workers of each W = 16 cell's `held_cols`, written to
+  `derived/w16_columns_{cls,reg}.csv`): phoneme (5) and covertype (14), and Fiat (7), concrete (8), Food (9), physiochemical (9),
+  wine (12), rossmann (15). Kept rows are value-identical to the previous derived files. The three W = 16 floats pin
+  `where_spo_beats_aa_cls_w16@1` (23), `where_spo_beats_aa_reg_w16@1` (3: superconductivity, mercedes, loan_default) and
+  `where_spo_beats_aa_cls_placement_w16@1` (21), built by `dataset_lists.py build` from @4 / @2 / placement@1. Commands as above
+  with these pins (the old pins on the old derived files rebuild the previous bodies byte-identically). Random mean: -1.10 / -0.07 pts
+  at r = 0 / 0.25 (was -1.22 / -0.11). Regression: 3 sets, loan_default's divergent cells dominate the mean lines. Pair coverage drops
+  phoneme (19 sets, 299 cells, R2 0.57 / 0.73, was 0.51 / 0.77), and its fine-grid input is limited to its own sets (the generator
+  had stopped on the 2026-12-02 kick rows). The driver (`run_kdd28_ydf_ec2.py`) drops every column-replication cell with F < W and prints a NOTE.
+  Captions are not changed (paper rule): the footnotes still name the dropped sets.
 - **fig:column-replication-w16-pair-coverage** (2026-12-01, Overleaf 7f8fa85, `sec:column-replication-w16-r0-to-50pct`, right after
   the trajectories): W = 16 classification cells at r <= 0.5 against r (left) and against pair coverage (right), y = (score - single AA)
   / (single SPO - single AA), black = one isotonic curve, titles give its R2 (0.51, 0.77, computed). 20 sets (`derived/hao_cls/`

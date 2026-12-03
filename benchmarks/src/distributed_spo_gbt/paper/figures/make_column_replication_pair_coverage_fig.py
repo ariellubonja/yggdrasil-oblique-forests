@@ -24,6 +24,9 @@ EVAL = ROOT / "paper/distributed_spo_gbt_kdd28/figures/evaluation"
 CELLS = ROOT / ("ariel_notes/results/2026-12-01_colrep_per_dataset_accuracy_vs_pair_coverage_w4_to_w32_where_spo_beats_aa_hao/"
                 "cells.csv")  # analysis that produced the approved chart (gitignored): self-check only
 NOISY = ["homecredit-default"]  # 1 fold, per-point SE 0.2-1.0 of its SPO-AA gap: left out
+COARSE_ONLY = ["madeline", "jasmine", "fabert", "robert"]  # 0.05 steps only, as approved (their fine cells came 2026-12-02)
+W = 16
+MIN_COLS = W  # F < W leaves workers without columns: left out (user 2026-12-03, phoneme F = 5)
 COLREP_ARMS = ["colrep_w16_r0_to_25pct", "colrep_w4_to_w32_r0_to_100pct", "distacc_spo"]
 SINGLE_ARMS = ["distacc_single_spo", "cc18_spo"]
 # width classes: (file stem, test on F, colour), blues of the approved chart
@@ -122,8 +125,9 @@ def seeds_balanced(df, label):
 def build(W=16, rmax=0.5):
     """One row per (dataset, r) at this W: level, F, pair coverage. Cells as analyze_pair_coverage.py build()."""
     c = checked(pd.read_csv(DER / "hao_cls/colrep.csv", low_memory=False).query("rc == 0"), COLREP_ARMS, "colrep W=4..32")
-    fine = checked(pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/colrep.csv", low_memory=False).query("rc == 0"), COLREP_ARMS,
-                   "colrep W=16 fine grid")
+    fine = pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/colrep.csv", low_memory=False).query("rc == 0")
+    fine = fine[fine.dataset.isin(set(c.dataset) - set(COARSE_ONLY))]  # hao_cls sets, as in the approved chart
+    fine = checked(fine, COLREP_ARMS, "colrep W=16 fine grid")
     c = pd.concat([c, fine[~fine.replication.isin(c.replication.unique())]], ignore_index=True)  # fine r the 0.05 grid lacks
     r0 = checked(pd.read_csv(DER / "hao_cls/r0.csv", low_memory=False).query("rc == 0"), ["distacc_spo"], "r0",
                  arm_of=lambda r: "distacc_spo")
@@ -160,7 +164,7 @@ def self_check(t, path):
         print(f"WARN self-check skipped: {path} not found", file=sys.stderr)
         return
     ref = pd.read_csv(path).query("task == 'cls' and W == 16 and r <= 0.5")
-    ref = ref[~ref.dataset.isin(NOISY)]
+    ref = ref[~ref.dataset.isin(NOISY) & ref.dataset.isin(set(t.dataset))]  # the approved chart predates MIN_COLS
     j = t.merge(ref, on=["dataset", "r"], how="outer", suffixes=("", "_ref"), indicator=True)
     if (j._merge != "both").any():
         sys.exit(f"ERROR self-check: cells differ from {path.name}:\n{j[j._merge != 'both'][['dataset', 'r', '_merge']]}")
@@ -196,8 +200,9 @@ def main():
     ap.add_argument("--height", default="5.6cm")
     ap.add_argument("--check_cells", default=str(CELLS), help="cells.csv of the approved chart ('' skips the self-check)")
     a = ap.parse_args()
-    t = build()
-    t = t[~t.dataset.isin(NOISY)]
+    t = build(W)
+    print("left out, F < %d: " % MIN_COLS + ", ".join(f"{d} ({f})" for d, f in t[t.F < MIN_COLS][["dataset", "F"]].drop_duplicates().values))
+    t = t[~t.dataset.isin(NOISY) & (t.F >= MIN_COLS)]
     if a.datasets == "chart":
         if a.check_cells:
             self_check(t, Path(a.check_cells))
