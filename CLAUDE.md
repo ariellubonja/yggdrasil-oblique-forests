@@ -171,7 +171,7 @@ Claude Code is the hub and this repo is the source of truth.
   it in the run README. Found 2026-11-29: tab:ordinal-vs-native's run (`runs/2026-11-29_categorical_handling_...`) used
   the PyPI wheel (`~/ydf016_venv` on the box).
 - **Efficiency reviews of large runs (user directive, 2026-12-01):** at 1 h, 10 h and 1 day after launching a large EC2 experiment,
-  spawn a Fable agent at high effort (standing exception to "agents only on request") to look for inefficiencies (idle CPU,
+  spawn an Opus agent at high effort (standing exception to "agents only on request") to look for inefficiencies (idle CPU,
   RAM-budget throttling, scheduling, duplicate cells) and whether a different instance type, or a mix, would be faster, cheaper
   or both. Give it box stats, per-cell RSS/time, queue sizes and on-demand prices. The running agent acts on findings it agrees
   with (restarts, type switches, more boxes) without waiting, since the user may be away overnight. "ariel" boxes only, stop never
