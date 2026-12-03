@@ -95,7 +95,7 @@ def main():
     ap.add_argument("--aa_means", default="", help="single_machine_means.csv (make_where_spo_beats_aa_hao_table.py): red dotted single-machine AA line")
     ap.add_argument("--extra_csv", default="", help="--merged: rows of more arms (column strategy), each drawn as a mean line; r = 0 = the r = 0 cells")
     ap.add_argument("--extra_arms", default="", help="profile arms of the --extra_csv rows (comma-separated)")
-    ap.add_argument("--legend_pos", default="north east", choices=["north east", "south east", "south"], help="legend place (with --extra_csv), south = right of centre")
+    ap.add_argument("--legend_pos", default="north east", choices=["north east", "south east", "south", "east"], help="legend place (with --extra_csv), south = right of centre, east = right, 36 %% up")
     ap.add_argument("--workers", type=int, default=4, help="keep the distributed rows of this W (CSVs without a workers column: all)")
     kdd28.add_profile_arg(ap, __file__)
     kdd28.add_dataset_list_arg(ap, ", checked on every input")
@@ -197,7 +197,7 @@ def main():
             pd.DataFrame({"r": ed.columns.values, "mean": ed.mean().values}).to_csv(out / f"mean_{st}.dat", sep=" ", index=False, float_format="%.4f")
             extra += "\\addplot[%s] table[x=r, y=mean] {%s/mean_%s.dat};\n\\addlegendentry{%s}\n" % (sty, rel, st, lab)
             print(f"{st}: mean delta at r = {ed.columns[-1]:g}: {ed.iloc[:, -1].mean():+.4f}")
-        corner = {"north east": "0.98,0.97", "south east": "0.98,0.03", "south": "0.6,0.03"}[a.legend_pos]
+        corner = {"north east": "0.98,0.97", "south east": "0.98,0.03", "south": "0.6,0.03", "east": "0.98,0.36"}[a.legend_pos]
         legopt = LEGOPT % (corner, a.legend_pos)
     ylab = {"test_auc": "AUC", "test_acc": "acc.\\", "test_rmse": "RMSE"}[M]
     unit = "(\\%)" if a.relative else "(pts)"

@@ -4,8 +4,8 @@ Results behind the KDD28 float below. Rebuild the body with the generator comman
 
 - **Labels:** `fig:column-replication-w16-trunk` (user request 2026-12-01: "separate figures for trunk"), in
   `sec:column-replication-w16-r0-to-50pct` after fig:column-replication-w16-pair-coverage (Overleaf c437ce7). Appendix tier
-- **Status:** generated 2026-12-01, in main.tex since 2026-12-01 (Overleaf c437ce7). 43 trunks since 2026-12-02 (Overleaf b63bbed)
-- **Profile:** `kdd28_hao.colrep_w16_r0_to_25pct`, `kdd28_hao.colrep_distacc_spo`, `kdd28_hao.colrep_w16_r0_to_50pct` and `kdd28_hao.distacc_spo` (distributed), `kdd28_hao.distacc_single_spo`
+- **Status:** generated 2026-12-01, in main.tex since 2026-12-01 (Overleaf c437ce7). 43 trunks since 2026-12-02 (Overleaf b63bbed). Placement arms since 2026-12-03 (Overleaf 9c4a98b, user OK for the footnote line)
+- **Profile:** `kdd28_hao.colrep_w16_r0_to_25pct`, `kdd28_hao.colrep_distacc_spo`, `kdd28_hao.colrep_w16_r0_to_50pct` and `kdd28_hao.distacc_spo` (distributed, random), `kdd28_hao.colrep_{prior_model_gain,column_correlation}_w16_r0_to_50pct` (placement), `kdd28_hao.distacc_single_spo`
   (single SPO line), `kdd28_ydf.distacc_single_aa` (single AA line)
 - **Eval suite:** `kdd28_trunk_table_selected` (since 2026-12-02, was `kdd28_trunk_colrep_selected`), checked strictly in the select
   script (rows stamped `kdd28_trunk_generator_screen` or `kdd28_trunk_mix_screen`).
@@ -20,7 +20,9 @@ Results behind the KDD28 float below. Rebuild the body with the generator comman
   (`kdd28_hao.colrep_distacc_spo`, alias of `colrep_w4_to_w32_r0_to_100pct`) for r = 0, the 0.05 steps of seeds 2-5 and r = 0.3..0.5.
   Single SPO / AA lines: `fig-column-replication-trunk/derived/single{,_means}.csv` (checked by its `select_trunk_colrep.py`).
   The 21 mixture trunks (2026-12-02): r > 0 from `runs/2026-12-02_trunk43_spo_w1_aa_w4_and_mix21_colrep_w16_r0_to_50pct_hao/mix_screen/kdd28_hao_colrep_w16/`
-  (`kdd28_hao.colrep_w16_r0_to_50pct`), r = 0 and single SPO / AA from `runs/2026-12-01_trunk_mix_screen_spo_vs_aa_and_w4_to_w32_r0_hao/`
+  (`kdd28_hao.colrep_w16_r0_to_50pct`), r = 0 and single SPO / AA from `runs/2026-12-01_trunk_mix_screen_spo_vs_aa_and_w4_to_w32_r0_hao/`.
+  Placement arms (2026-12-03): `runs/2026-12-02_colrep_w16_placement_prior_model_gain_and_column_correlation_r0_to_50pct_trunk43_seeds1to5_hao/`
+  (r = 0.01..0.5, 34,400 cells, m8i.metal-96xl / m8i.96xlarge), r = 0 = the random arm's r = 0 cell
 - **Grid:** W = 16, random replication, r = 0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4,
   0.45, 0.5. Seeds 1-5, 5 folds, 43 trunks of `kdd28_trunk_table_selected` (dataset list `trunk_table_selected@1`: 22 of the 34 earlier trunks
   plus 21 mixture trunks). 18,275 cells
@@ -28,17 +30,26 @@ Results behind the KDD28 float below. Rebuild the body with the generator comman
   stopping, 2 threads per worker)
 - **Checks (select script):** strict eval suite and profile per source. Seed-1 reruns equal the 2026-11-30 cells (test AUC and
   held_cols). 550 skipped duplicate-replica cells (of the 22) are recorded cells that equal their source. No fills needed. Mixture
-  seed-1 r = 0 reruns equal the 2026-12-01 16:SPO cells (10 of 10). Complete grid
+  seed-1 r = 0 reruns equal the 2026-12-01 16:SPO cells (10 of 10). Complete grid. Placement: strict suite and profile per row,
+  the 1,075 prior_r0 cells equal the random arm's r = 0 cells, 43 x 5 x 5 x 2 x 16 cells once
 - **Generator:** from the repo root
   ```
   E=benchmarks/results/kdd28/floats/appendix/fig-column-replication-w16-trunk/derived
   python3 $E/../select_trunk_colrep_w16.py
   python3 benchmarks/src/distributed_spo_gbt/paper/figures/make_column_replication_fig.py --merged --csv $E/colrep.csv \
-    --single_csv $E/single.csv --aa_means $E/single_means.csv --metric test_auc --clip 3 --top_ylim=-3,1 \
+    --single_csv $E/single.csv --aa_means $E/single_means.csv --metric test_auc --clip 3 --top_ylim=-3,2 \
     --suffix _w16_r0_to_50pct_trunk --profile kdd28_hao --eval_suite none --dist_arm colrep_w16_r0_to_25pct,colrep_distacc_spo,colrep_w16_r0_to_50pct,distacc_spo \
-    --single_arms distacc_single_spo --workers 16 --xmax 0.5 --dataset_list trunk_table_selected@1
+    --single_arms distacc_single_spo --workers 16 --xmax 0.5 --dataset_list trunk_table_selected@1 \
+    --r0_csv $E/r0.csv --r0_filter "" --r0_arm colrep_distacc_spo,distacc_spo --extra_csv $E/placement.csv.gz \
+    --extra_arms colrep_prior_model_gain_w16_r0_to_50pct,colrep_column_correlation_w16_r0_to_50pct --legend_pos east
   ```
+  `--top_ylim=-3,2` since 2026-12-03 (was -3,1), so the placement lines fit. `r0.csv` = the r = 0 rows of `colrep.csv` (`--extra_csv` needs `--r0_csv`). The comma-separated `--r0_arm` needs the generator's multi-arm r = 0 check, uncommitted at 2026-12-03 (another
+  session's edit in the working tree). The commit that adds it makes this command run from git
   Body `fig_column_replication_w16_r0_to_50pct_trunk_body.tex` + `column_replication_w16_r0_to_50pct_trunk/`
 - **Result (43 trunks, 2026-12-02):** mean Δ test AUC vs single SPO: -0.84 pts at r = 0, -0.34 at 0.05, -0.22 at 0.1, -0.09 at
   0.25, -0.06 at 0.3, within ±0.02 from r = 0.35. Single AA -2.42 pts. (34 trunks, 2026-12-01: -0.37 at r = 0, AA -1.74.) One dot below -3 hidden (trunk_mix_n16000_f256_k16_auc75_rho0, -3.12 at r = 0)
+- **Placement result (2026-12-03):** mean Δ test AUC vs single SPO, prior-model gain / column correlation: +0.60 / +0.46 at r = 0.01,
+  +1.56 / +1.33 at 0.05, peak +1.72 / +1.59 at r = 0.125, +0.93 / +0.76 at 0.5 (random ≈ 0 there). Mixture trunks +2.66 / +2.95 at
+  r = 0.1, generator trunks +0.25 / -0.58. Above single SPO on 36 / 29 of 43 trunks at r = 0.1. Why placement beats single SPO: hypothesis,
+  untested (co-located signal columns give more useful local projections). Test: per-node projection counts on signal columns vs random
 - **Inputs:** `inputs.txt`

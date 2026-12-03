@@ -5,7 +5,9 @@ r = 0, 0.01..0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3..0.5, kdd28_hao
 (colrep_w16_r0_to_25pct) first, the 2026-11-30 W = 4..32 trunk run's W = 16 cells for the rest (r = 0, the 0.05 steps of seeds 2-5,
 r = 0.3..0.5). Skipped duplicate replica counts are filled from the cell they equal. Single SPO and AA = fig-column-replication-trunk's
 derived/single*.csv. The 21 mixture-screen trunks (2026-12-02): r > 0 from MIX_COL (colrep_w16_r0_to_50pct), r = 0 = the 16:SPO cell
-and single SPO / AA from MIX (distacc_stamped). Writes derived/{colrep,single,single_means}.csv. Run from the repo root."""
+and single SPO / AA from MIX (distacc_stamped). Placement arms (2026-12-03): PLACE's prior_model_gain and column_correlation cells,
+r = 0.01..0.5, r = 0 = the random arm's r = 0 cell (its prior_r0 reruns must equal it). Writes
+derived/{colrep,r0,single,single_means}.csv and derived/placement.csv.gz. Run from the repo root."""
 import pathlib
 import sys
 
@@ -22,6 +24,7 @@ NEW = RUNS / "2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_
 OLD = RUNS / "2026-11-30_colrep_w4_to_w32_r5pct_trunk34_spo_beats_aa_hao"
 MIX = RUNS / "2026-12-01_trunk_mix_screen_spo_vs_aa_and_w4_to_w32_r0_hao"
 MIX_COL = RUNS / "2026-12-02_trunk43_spo_w1_aa_w4_and_mix21_colrep_w16_r0_to_50pct_hao/mix_screen/kdd28_hao_colrep_w16"
+PLACE = RUNS / "2026-12-02_colrep_w16_placement_prior_model_gain_and_column_correlation_r0_to_50pct_trunk43_seeds1to5_hao"
 PREV = HERE.parent / "fig-column-replication-trunk/derived"  # single SPO / AA, checked there (select_trunk_colrep.py)
 GRID = [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5]
 SUITE, S, T = "kdd28_trunk_table_selected", range(1, 6), "colrep_distacc_stamped"
@@ -37,7 +40,8 @@ def checked(df, arm, label, arm_of=None):
         sys.exit(f"ERROR {label}: rows with rc != 0")
     df = df[df.dataset.isin(DS)]  # coverage over the union is checked at the end
     evalsuite.check_rows(df.to_dict("records"), spec, label, strict=True, coverage=False)
-    kdd28.check_frame(df, "kdd28_hao", [arm], label, arm_of=arm_of)
+    arms = [arm] if arm else sorted({p.split(".", 1)[1] for p in df.profile})
+    kdd28.check_frame(df, "kdd28_hao", arms, label, arm_of=arm_of)
     return df
 
 
@@ -91,6 +95,25 @@ n = col.groupby(["dataset", "fold", "seed"]).replication.nunique()
 if col.duplicated(KEY).any() or (n != len(GRID)).any() or len(n) != len(DS) * 5 * 5 or set(col.dataset) != DS:
     sys.exit(f"ERROR: duplicate or missing cells ({len(DS)} trunks x 5 folds x 5 seeds x 17 r)")
 col.sort_values(KEY).to_csv(HERE / "derived/colrep.csv", index=False)
+col[col.replication == 0].sort_values(KEY).to_csv(HERE / "derived/r0.csv", index=False)  # --r0_csv of the generator (needed by --extra_csv)
+pl, pr = [], 0
+r0c = col[col.replication == 0].set_index(["dataset", "fold", "seed"]).test_auc
+for g in ("trunk", "mix"):
+    for s in S:
+        x = pd.read_csv(PLACE / f"{g}/seed{s}/colrep_placement/results.csv")
+        pl.append(checked(x, None, f"{g} seed{s} placement", arm_of=lambda r: r["profile"].split(".", 1)[1]))
+        p0 = checked(pd.read_csv(PLACE / f"{g}/seed{s}/prior_r0/results.csv"), "distacc_spo", f"{g} seed{s} prior r = 0",
+                     arm_of=lambda r: "distacc_spo").set_index(["dataset", "fold", "seed"]).test_auc
+        if (p0 != r0c.reindex(p0.index)).any():
+            sys.exit(f"ERROR {g} seed{s}: prior r = 0 cells differ from the random arm's r = 0 cells")
+        pr += len(p0)
+pl = pd.concat(pl, ignore_index=True)
+PK = ["dataset", "fold", "seed", "strategy", "replication"]
+if pl.duplicated(PK).any() or len(pl) != len(DS) * 25 * 2 * (len(GRID) - 1) or set(pl.dataset) != DS or \
+        set(pl.replication) != set(GRID[1:]) or set(pl.strategy) != {"prior_model_gain", "column_correlation"}:
+    sys.exit("ERROR: placement cells do not cover trunks x 5 folds x 5 seeds x 2 strategies x 16 r once")
+pl.sort_values(PK).to_csv(HERE / "derived/placement.csv.gz", index=False)
+print(f"{len(pl)} placement cells, {pr} prior r = 0 cells equal the random arm's r = 0 cells")
 sg = pd.read_csv(PREV / "single.csv")
 sg = sg[sg.dataset.isin(OLD_DS)]
 ms = pd.concat([pd.read_csv(MIX / f"kdd28_hao/seed{s}/distacc_stamped/results.csv") for s in S]).query("arm == 'single:SPO'")
