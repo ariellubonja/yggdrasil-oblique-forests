@@ -1,7 +1,8 @@
 """KDD28 per-dataset column-replication trajectories: one small panel per dataset, x = r, y = test AUC (classification) or
 test RMSE (regression), mean over folds and seeds, step line + band = +-1 SE over seed means. y ticks = single AA, single SPO.
 Inputs: derived/hao_{cls,reg}_w16_r0_to_50pct/ of tab-accuracy-where-spo-outperforms-aa (select_colrep_w16_r0_to_25pct_hao.py
---rmax 0.5). Writes .dat files and a pgfplots body. The figure environment and caption live in main.tex.
+--rmax 0.5), or with --trunk fig-column-replication-w16-trunk/derived/ (classification only, placement to r = 0.5, shape from
+the trunk name). Writes .dat files and a pgfplots body. The figure environment and caption live in main.tex.
 """
 import argparse
 import sys
@@ -53,6 +54,12 @@ EXTRA_ARMS = ["colrep_prior_model_gain_w16_r0_to_25pct", "colrep_column_correlat
 PINS = {}  # task -> dataset_lists.json pin (--dataset_list)
 XPINS = {}  # task -> pin of the placement rows when they cover fewer sets (--extra_dataset_list)
 R0_ARMS = ["distacc_spo", "colrep_w16_r0_to_25pct"]  # r = 0: distacc 16:SPO cells or colrep r = 0 cells (new picks, 2026-12-02)
+COLREP_ARMS = ["colrep_w16_r0_to_25pct", "colrep_w16_r0_to_50pct", "colrep_w4_to_w32_r0_to_100pct", "distacc_spo"]
+TRUNK_DER = ROOT / "benchmarks/results/kdd28/floats/appendix/fig-column-replication-w16-trunk/derived"
+TRUNK = {"colrep": COLREP_ARMS + ["colrep_distacc_spo"], "r0": ["colrep_distacc_spo", "distacc_spo"],
+         "extra": ["colrep_prior_model_gain_w16_r0_to_50pct", "colrep_column_correlation_w16_r0_to_50pct"]}
+TRUNK_NAME = r"trunk_(mix|shift)_n(\d+)_f(\d+)_k(\d+)_auc(\d+)_rho(\d+)"
+CFG = {"trunk": False}
 XLINE = r"""\addplot[%(sty)s, const plot, mark=*, mark size=0.5pt, mark repeat=1000, mark phase=%(n)d] table[x=r, y=g] {%(rel)s/%(f)s_%(st)s.dat};
 """
 LEGEND = r"""\nextgroupplot[hide axis, xmin=0, xmax=1, ymin=0, ymax=1, legend style={font=\tiny, draw=none, at={(0,0.5)}, anchor=west}, legend cell align=left]
@@ -64,11 +71,15 @@ TAIL = r"""\end{groupplot}
 """
 
 
+def der(task, rmax):
+    return TRUNK_DER if CFG["trunk"] else DER / f"hao_{task}_w16_r0_to_{round(rmax * 100)}pct"
+
+
 def load_extra(task, rmax, g):
     """Mean over folds and seeds per (strategy, dataset, r) of placement.csv, r = 0 = the random arm's r = 0 mean."""
     m = "test_auc" if task == "cls" else "test_rmse"
-    p = pd.read_csv(DER / f"hao_{task}_w16_r0_to_{round(rmax * 100)}pct" / "placement.csv", low_memory=False)
-    kdd28.check_frame(p, "kdd28_hao", EXTRA_ARMS + R0_ARMS, f"{task} placement")
+    p = pd.read_csv(der(task, rmax) / ("placement.csv.gz" if CFG["trunk"] else "placement.csv"), low_memory=False)
+    kdd28.check_frame(p, "kdd28_hao", TRUNK["extra"] if CFG["trunk"] else EXTRA_ARMS + R0_ARMS, f"{task} placement")
     for st in sorted(set(p.strategy)):
         kdd28.check_dataset_list(p[p.strategy == st], XPINS.get(task, PINS.get(task, "")), f"{task} placement ({st})")
     if set(p.strategy) != set(EXTRA) or not (set(p.dataset) <= set(g.index) if task in XPINS else set(p.dataset) == set(g.index)):
@@ -82,13 +93,19 @@ def load_extra(task, rmax, g):
 
 def load(task, rmax):
     m = "test_auc" if task == "cls" else "test_rmse"
-    d = DER / f"hao_{task}_w16_r0_to_{round(rmax * 100)}pct"
+    d = der(task, rmax)
     c = pd.read_csv(d / "colrep.csv", low_memory=False)
-    kdd28.check_frame(c, "kdd28_hao", ["colrep_w16_r0_to_25pct", "colrep_w16_r0_to_50pct", "colrep_w4_to_w32_r0_to_100pct",
-                                       "distacc_spo"], f"{task} colrep")
-    r0 = pd.read_csv(d / "r0.csv")
-    arm_of = lambda r: r["profile"].split(".", 1)[-1] if r["profile"].split(".", 1)[-1] in R0_ARMS else R0_ARMS[0]  # noqa: E731
-    kdd28.check_frame(r0, "kdd28_hao", R0_ARMS, f"{task} r0", arm_of=arm_of)
+    kdd28.check_frame(c, "kdd28_hao", TRUNK["colrep"] if CFG["trunk"] else COLREP_ARMS, f"{task} colrep")
+    r0 = pd.read_csv(d / "r0.csv", low_memory=False)
+    r0a = TRUNK["r0"] if CFG["trunk"] else R0_ARMS
+    arm_of = lambda r: r["profile"].split(".", 1)[-1] if r["profile"].split(".", 1)[-1] in r0a else r0a[0]  # noqa: E731
+    kdd28.check_frame(r0, "kdd28_hao", r0a, f"{task} r0", arm_of=arm_of)
+    if CFG["trunk"]:  # the trunk r0.csv holds colrep.csv's own r = 0 rows (select_trunk_colrep_w16.py)
+        z = c[c.replication == 0]
+        k = ["dataset", "fold", "seed", "test_auc"]
+        if len(z) != len(r0) or not z[k].sort_values(k[:3]).reset_index(drop=True).equals(r0[k].sort_values(k[:3]).reset_index(drop=True)):
+            sys.exit(f"ERROR {task}: r0.csv is not colrep.csv's r = 0 rows")
+        c = c[c.replication > 0]
     kdd28.check_dataset_list(c, PINS.get(task, ""), f"{task} colrep")
     kdd28.check_dataset_list(r0, PINS.get(task, ""), f"{task} r0")
     x = pd.concat([c, r0.assign(replication=0.0)], ignore_index=True)
@@ -101,7 +118,22 @@ def load(task, rmax):
     se = ps.groupby(["dataset", "replication"])[m].agg(lambda v: v.std(ddof=1) / np.sqrt(len(v))).unstack()
     own = lambda s: sum(int(w.split("+")[0]) for w in s.split(";")) if isinstance(s, str) else np.nan  # noqa: E731
     F = x.assign(F=x.held_cols.map(own)).groupby("dataset").F.max().astype(int)
+    if CFG["trunk"]:  # columns descending, then mixture first, k, rows, Bayes AUC
+        import re
+        key = {ds: (-F[ds], *(lambda m: (m[0] != "mix", int(m[3]), int(m[1]), int(m[4])))(re.fullmatch(TRUNK_NAME, ds).groups()))
+               for ds in F.index}
+        return g, se, sm, F[sorted(F.index, key=key.get)]
     return g, se, sm, F.sort_values(ascending=False, kind="stable")
+
+
+def trunk_title(ds, F):
+    """'mix, k=16, AUC .75\\(16k, 256, cat=0)': generator, informative columns, Bayes AUC, then the table's shape."""
+    import re
+    sim, n, f, k, auc, rho = re.fullmatch(TRUNK_NAME, ds).groups()
+    if int(f) != F or rho != "0":
+        sys.exit(f"ERROR {ds}: name says {f} columns / rho {rho}, the run holds {F}")
+    n = int(n)
+    return f"{sim}, k={k}, AUC .{auc}\\\\({f'{round(n / 1000)}k' if n >= 10000 else n}, {f}, cat=0)"
 
 
 def shape(task, ds, F):
@@ -138,18 +170,20 @@ def main():
     ap.add_argument("--profile", default="kdd28_hao")
     ap.add_argument("--extra", action="store_true", help="add the prior_model_gain and column_correlation arms (placement.csv)")
     ap.add_argument("--width", default="1.8cm", help="axis width per panel (scale only axis): 7 panels + seps fit \\textwidth")
+    ap.add_argument("--trunk", action="store_true", help="the 43 trunks of fig:column-replication-w16-trunk (classification only)")
     ap.add_argument("--dataset_list", default="", help="cls=<name>@<v>,reg=<name>@<v>: dataset_lists.json pins the "
                     "rows must cover exactly (exit 2 on a gap)")
     ap.add_argument("--extra_dataset_list", default="", help="cls=<name>@<v>,...: pins of the placement rows when they cover "
                     "fewer sets (panels without them show the random arm only)")
     a = ap.parse_args()
+    CFG["trunk"] = a.trunk
     PINS.update(kv.split("=", 1) for kv in a.dataset_list.split(",") if kv)
     XPINS.update(kv.split("=", 1) for kv in a.extra_dataset_list.split(",") if kv)
     out = EVAL / f"column_replication{a.suffix}"
     out.mkdir(parents=True, exist_ok=True)
     rel = f"figures/evaluation/column_replication{a.suffix}"
     panels, n = [], 0
-    for task in ("cls", "reg"):
+    for task in ("cls",) if a.trunk else ("cls", "reg"):
         g, se, sm, F = load(task, a.rmax)
         ex = load_extra(task, a.rmax, g) if a.extra else {}
         for ds in F.index:
@@ -169,7 +203,8 @@ def main():
             hi_ = max([aa, spo, (gv + sv).max()] + [v.max() for v in ev.values()])
             pad = 0.08 * (hi_ - lo_)
             fmt = (lambda v: f"{v:.3f}") if task == "cls" else (lambda v: f"{v:.3g}")  # noqa: E731
-            panels.append(PANEL % {"title": f"{name}\\\\{shape(task, ds, F[ds])}", "c": COLOR[task], "rel": rel, "f": f, "xmax": a.rmax,
+            title = trunk_title(ds, F[ds]) if a.trunk else f"{name}\\\\{shape(task, ds, F[ds])}"
+            panels.append(PANEL % {"title": title, "c": COLOR[task], "rel": rel, "f": f, "xmax": a.rmax,
                                    "y0": lo_ - pad, "y1": hi_ + pad, "aa": aa, "spo": spo, "aal": fmt(aa), "spol": fmt(spo)})
             for st, v in ev.items():
                 assert v.notna().all() and v[0.0] == gv[0]
@@ -177,12 +212,13 @@ def main():
                 panels[-1] += XLINE % {"sty": EXTRA[st][1], "n": len(v), "rel": rel, "f": f, "st": st}
     if a.extra:
         assert len(panels) % a.cols != 0, "no spare slot for the legend"
-        leg = LEGEND % {"c1": COLOR["cls"], "c2": COLOR["reg"]} + "".join(
+        leg = LEGEND % {"c1": COLOR["cls"], "c2": COLOR["cls" if a.trunk else "reg"]} + "".join(
             "\\addlegendimage{%s}\n\\addlegendentry{%s}\n" % (sty, lab) for lab, sty in EXTRA.values())
     rows = -(-len(panels) // a.cols)
     w = a.width
     body = HEAD % {"cols": a.cols, "rows": rows, "w": w, "xmax": a.rmax} + "".join(panels) + (leg if a.extra else "") + TAIL
-    line = kdd28.setup_line(a.profile, ["colrep_w16_r0_to_25pct", "colrep_w16_r0_to_50pct", "colrep_w4_to_w32_r0_to_100pct", "distacc_spo"] + (EXTRA_ARMS if a.extra else []))
+    arms = (TRUNK["colrep"] if a.trunk else COLREP_ARMS) + ((TRUNK["extra"] if a.trunk else EXTRA_ARMS) if a.extra else [])
+    line = kdd28.setup_line(a.profile, arms)
     (EVAL / f"fig_column_replication{a.suffix}_body.tex").write_text(kdd28.add_setup(body, line))
     print(f"{len(panels)} panels in {rows} x {a.cols}")
 

@@ -50,6 +50,19 @@ Results behind the KDD28 float below. Rebuild the body with the generator comman
   0.25, -0.06 at 0.3, within ±0.02 from r = 0.35. Single AA -2.42 pts. (34 trunks, 2026-12-01: -0.37 at r = 0, AA -1.74.) One dot below -3 hidden (trunk_mix_n16000_f256_k16_auc75_rho0, -3.12 at r = 0)
 - **Placement result (2026-12-03):** mean Δ test AUC vs single SPO, prior-model gain / column correlation: +0.60 / +0.46 at r = 0.01,
   +1.56 / +1.33 at 0.05, peak +1.72 / +1.59 at r = 0.125, +0.93 / +0.76 at 0.5 (random ≈ 0 there). Mixture trunks +2.66 / +2.95 at
-  r = 0.1, generator trunks +0.25 / -0.58. Above single SPO on 36 / 29 of 43 trunks at r = 0.1. Why placement beats single SPO: hypothesis,
-  untested (co-located signal columns give more useful local projections). Test: per-node projection counts on signal columns vs random
+  r = 0.1, generator trunks +0.25 / -0.58. Above single SPO on 36 / 29 of 43 trunks at r = 0.1. Why placement beats single SPO and
+  fades with r (tested 2026-12-03): feature selection. Every worker replicates the same top-scored columns and draws projections
+  only from its pool, so the budget concentrates on them. More r adds lower-ranked columns, r = 1 is single-machine sampling.
+  Single SPO on the top 64 of 512 columns reaches 0.869 vs 0.792 on all (Mac, 1 trunk, fold 0). Evidence:
+  `ariel_notes/results/2026-12-03_why_placement_beats_single_spo_single_machine_on_shared_columns_mac_diagnostic/README.md`
+- **fig:column-replication-w16-trunk-trajectories** (2026-12-03, user request "per-dataset figure ... like the natural datasets",
+  Overleaf 7a7c2c7, right after fig:column-replication-w16-trunk): one panel per trunk, same derived CSVs, as
+  fig:column-replication-w16-r0-to-50pct-trajectories. Generator (`--trunk` mode added 2026-12-03, the natural figure regenerates
+  byte-identical):
+  ```
+  python3 benchmarks/src/distributed_spo_gbt/paper/figures/make_column_replication_trajectories_fig.py --trunk --extra \
+    --suffix _w16_r0_to_50pct_trunk_trajectories --dataset_list cls=trunk_table_selected@1
+  ```
+  Body `fig_column_replication_w16_r0_to_50pct_trunk_trajectories_body.tex` + `column_replication_w16_r0_to_50pct_trunk_trajectories/`.
+  Checks: profile per row, dataset list, r0.csv = colrep.csv's r = 0 rows, equal seed sets, panel title shape vs held columns
 - **Inputs:** `inputs.txt`
