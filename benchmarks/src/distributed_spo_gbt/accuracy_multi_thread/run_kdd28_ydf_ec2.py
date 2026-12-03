@@ -35,6 +35,19 @@ import placement as colrep_placement  # noqa: E402  (column placement files: sha
 CAT_TRANSFORM = {"dropped": "drop_categoricals", "meanlabel": "mean_label", "meanlabel_oof": "mean_label_oof"}
 CAT_ARMS = [f"{x}_{h}" for x in ("aa", "spo") for h in ("dropped", "ordinal", "meanlabel", "meanlabel_oof")] + [
     "aa_native", "spo_native_cat"]
+# cathandling tables (tab:ordinal-vs-native): table -> (eval suite, task). Datasets and folds come from the suite,
+# columns from params/cat_columns.json (benchmarks/data/build_cat_columns.py). One table per (suite, task).
+CAT_TABLES = {"cathandling": ("kdd28_tabarena33", "classification"),
+              "cathandling_multiclass": ("kdd28_tabarena_multiclass", "classification"),
+              "cathandling_reg": ("kdd28_regression", "regression"),
+              "cathandling_cc18": ("kdd28_cc18_10fold", "classification"),
+              "cathandling_wide": ("kdd28_wide_datasets", "classification"),
+              "cathandling_wide_tall": ("kdd28_wide_tall_candidates", "classification"),
+              "cathandling_wide_tall_reg": ("kdd28_wide_tall_candidates", "regression"),
+              "cathandling_beyondarena": ("kdd28_beyondarena_candidates", "classification"),
+              "cathandling_beyondarena_reg": ("kdd28_beyondarena_candidates", "regression"),
+              "cathandling_wide_real": ("kdd28_wide_real_candidates", "classification")}
+CAT_REGISTRY = os.path.join(HERE, "..", "params", "cat_columns.json")
 PR = "kdd28_ydf"  # --profile (2026-11-06: kdd28_hao = Hao's SPO settings, seeds 1-5 via --seed)
 SPLIT_AA = "--feature_split_type=Axis Aligned"
 ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps appended)
@@ -55,6 +68,9 @@ ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps 
                         "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,machine",
     # tab:ordinal-vs-native categorical handling, single machine, fold files as in the suite (2026-11-29)
     "cathandling": "dataset,fold,arm,split_axis,threads,rc,test_acc,test_auc,test_logloss,train_s,wall_s,git,bin_sha,machine",
+    # the other suites' cathandling tables (2026-12-03): same columns, test_rmse for the regression ones
+    **{t: "dataset,fold,arm,split_axis,threads,rc," + ("test_rmse" if task == "regression" else "test_acc,test_auc,test_logloss")
+       + ",train_s,wall_s,git,bin_sha,machine" for t, (_, task) in CAT_TABLES.items() if t != "cathandling"},
     "cc18": "dataset,fold,arm,threads,rc,test_acc,test_auc,test_logloss,num_trees,train_s,wall_s,git,bin_sha",
     "reg": "dataset,fold,arm,workers,split_axis,threads,rc,test_rmse,num_trees,train_s,wall_s,git,bin_sha,machine",
     # distributed W = 1..32 on the CC18 10-fold and regression suites (2026-11-21, tab:accuracy-where-spo-outperforms-aa)
@@ -80,7 +96,7 @@ ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps 
 KEYS = {"distacc": ("dataset", "fold", "arm"), "distacc_stamped": ("dataset", "fold", "arm"), "distacc_aaspo": ("dataset", "fold", "arm"),
         "distacc_exact300": ("dataset", "fold", "arm"), "colrep_distacc": ("dataset", "fold", "workers", "replication"), "colrep_distacc_stamped": ("dataset", "fold", "workers", "replication"),
         "colrep_w32_large": ("dataset", "fold", "arm", "replication"), "colrep": ("dataset", "seed", "replication"),
-        "colrep_single": ("dataset", "seed"), "cc18": ("dataset", "fold", "arm"), "cathandling": ("dataset", "fold", "arm"), "reg": ("dataset", "fold", "arm"),
+        "colrep_single": ("dataset", "seed"), "cc18": ("dataset", "fold", "arm"), **{t: ("dataset", "fold", "arm") for t in CAT_TABLES}, "reg": ("dataset", "fold", "arm"),
         "cc18_dist": ("dataset", "fold", "arm"), "reg_dist": ("dataset", "fold", "arm"),
         "colrep_cc18": ("dataset", "fold", "workers", "replication"),
         "colrep_reg": ("dataset", "fold", "workers", "replication"),
@@ -129,6 +145,7 @@ class Cell:
         self.threads, self.weight, self.cost, self.extra, self.dist, self.work = threads, weight, cost, extra, dist, work
         self.tag = "__".join(str(k) for k in key)
         self.derived = None  # {"transform", "train", "test", "manifest"}: argv trains on transforms.py output
+        self.codes = None  # cathandling*: (codes_check.json, "<dataset>/fold<k>", train, test, columns) of its source fold
 
 
 def replica_counts(owned, r):
@@ -181,6 +198,31 @@ def skip_duplicate_replica_counts(cells, owned_csvs, out):
 def stop(msg):
     print(msg, file=sys.stderr)
     sys.exit(2)
+
+
+def load_cat_columns(path):
+    """{suite: {dataset: {"columns", "task"}}} of params/cat_columns.json, or of a flat {dataset: [columns]} file
+    (the 2026-11-29 run's cat_columns.json), which is the SPAA paper eval (kdd28_tabarena33) classification."""
+    j = json.load(open(path))
+    if "suites" in j:
+        return j["suites"]
+    return {"kdd28_tabarena33": {d: {"columns": c, "task": "classification"} for d, c in j.items()}}
+
+
+def cat_folds(a, ap=None):
+    """{table: fold root} from --cat_folds (table=root,...; a root may hold {dataset}). cathandling defaults to --tab_folds.
+    Every entry must name a cathandling table of --tables (never ignored)."""
+    roots, tables = {}, a.tables.split(",")
+    for x in [x for x in a.cat_folds.split(",") if x]:
+        t, sep, root = x.partition("=")
+        if not sep or not root or t not in CAT_TABLES or t not in tables or t in roots:
+            msg = f"--cat_folds entry {x!r}: need table=root, a cathandling table of --tables, once each"
+            ap.error(msg) if ap else stop(f"STOP {msg}")
+        roots[t] = root
+    if a.tab_folds and roots.setdefault("cathandling", a.tab_folds) != a.tab_folds and "cathandling" in tables:
+        msg = "--tab_folds and --cat_folds cathandling=... name different roots: give one"
+        ap.error(msg) if ap else stop(f"STOP {msg}")
+    return roots
 
 
 def build_cells(a):
@@ -280,25 +322,64 @@ def build_cells(a):
                        split + ["--oblique_also_axis_aligned"],
                        os.path.join(a.out, "distacc_aaspo", "models", f"{d}__f{k}__single_AA+SPO"), a.single_threads,
                        {"workers": "single", "split_axis": "AA+SPO"}, cost(tr, False), ydf=not explicit)
-    if "cathandling" in tables:  # tab:ordinal-vs-native (appendix tier): how to handle categorical features
-        cats = json.load(open(a.cat_columns))
-        spo = spo_split(f"{PR}.distacc_single_spo")
-        for d, k, tr, te in tab_folds():
-            if d not in cats:
+    cat_tables = [t for t in tables if t in CAT_TABLES]
+    if cat_tables:  # tab:ordinal-vs-native (appendix tier): how to handle categorical features, one table per suite
+        reg_cats, roots, spo = load_cat_columns(a.cat_columns), cat_folds(a), spo_split(f"{PR}.distacc_single_spo")
+        covered = set(CAT_TABLES.values())
+        if loose := sorted({(s_, v["task"]) for s_, ds in reg_cats.items() for v in ds.values()} - covered):
+            stop(f"STOP {a.cat_columns}: (suite, task) with no cathandling table in CAT_TABLES: {loose}")
+    for T in cat_tables:
+        suite, task = CAT_TABLES[T]
+        spec, root = evalsuite.load_suite(suite), roots[T]
+        cats = {d: v["columns"] for d, v in reg_cats.get(suite, {}).items() if v["task"] == task}
+        if not cats:
+            stop(f"STOP {T}: {a.cat_columns} lists no {task} dataset of suite {suite}")
+        if bad := sorted(set(cats) - set(spec["datasets"])):
+            stop(f"STOP {T}: {a.cat_columns} lists datasets outside suite {suite}: {bad}")
+        # derived folds of the SPAA paper eval keep their 2026-11-29 layout, the other suites get <derived_root>/<suite>
+        droot = a.derived_root if T == "cathandling" else os.path.join(a.derived_root, suite)
+        listed = None  # datasets --only / --exclude / --dataset_list drop are not read (main() drops their cells)
+        if a.dataset_list:
+            import dataset_lists
+            listed = dataset_lists.members_for_suite(dataset_lists.resolve(a.dataset_list), a.eval_suite or suite)
+        folds = []
+        for d in cats:
+            if (a.only and not any(o in d for o in a.only.split(","))) or \
+               (a.exclude and any(o in d for o in a.exclude.split(","))) or (listed is not None and d not in listed):
                 continue
-            for arm in a.cat_arms.split(","):
-                aa, how = arm.startswith("aa_"), arm.split("_", 1)[1]
-                extra, t, ctr, cte = [], CAT_TRANSFORM.get(how), tr, te
-                if how in ("native", "native_cat"):  # YDF CATEGORICAL columns, fold files as in the suite
-                    extra = ["--categorical_columns", ",".join(cats[d])] + ([] if aa else ["--oblique_categorical_axis_aligned"])
-                elif t:  # trains on transforms.py output, the suite's folds stay the checked source
-                    ctr, cte = (os.path.join(a.derived_root, t, d, os.path.basename(f)) for f in (tr, te))
-                single("cathandling", (d, k, arm), f"{PR}.distacc_single_{'aa' if aa else 'spo'}", ctr, cte, "label", a.seed,
-                       ([SPLIT_AA] if aa else spo) + extra, os.path.join(a.out, "cathandling", "models", f"{d}__f{k}__{arm}"),
-                       a.single_threads, {"split_axis": "AA" if aa else "SPO"}, cost(tr, aa), ydf=aa)
-                if t:
-                    cells[-1].derived = {"transform": t, "train": tr, "test": te,
-                                         "manifest": os.path.join(a.derived_root, t, transforms.MANIFEST)}
+            base = root.format(dataset=d)
+            fs = [(k, *(os.path.join(base, spec["files"][s].format(dataset=d, fold=k)) for s in ("train", "test")))
+                  for k in spec["datasets"][d]]
+            folds.append((d, fs))
+        folds.sort(key=lambda x: -cost(x[1][0][1], False))  # heaviest dataset first
+        for d, fs in folds:
+            meta = os.path.join(root.format(dataset=d), d, "meta.json")
+            if not spec.get("label_col") and not os.path.exists(meta):
+                stop(f"STOP {T} {d}: suite {suite} has no label_col and {meta} is missing")
+            lbl = spec.get("label_col") or json.load(open(meta))["label_col"]
+            try:  # the native arms name columns: they must be in the header (unreadable files: the pre-flight stops)
+                with open(fs[0][1]) as f:
+                    hdr = f.readline().strip().split(",")
+            except OSError:
+                hdr = []
+            if hdr != [""] and hdr and (miss := [c for c in cats[d] if c not in hdr]):
+                stop(f"STOP {T} {d}: {len(miss)} categorical columns not in {fs[0][1]}: {miss[:5]}")
+            for k, tr, te in fs:
+                for arm in a.cat_arms.split(","):
+                    aa, how = arm.startswith("aa_"), arm.split("_", 1)[1]
+                    extra, t, ctr, cte = [], CAT_TRANSFORM.get(how), tr, te
+                    if how in ("native", "native_cat"):  # YDF CATEGORICAL columns, fold files as in the suite
+                        extra = ["--categorical_columns", ",".join(cats[d])] + ([] if aa else ["--oblique_categorical_axis_aligned"])
+                    elif t:  # trains on transforms.py output, the suite's folds stay the checked source
+                        ctr, cte = (os.path.join(droot, t, spec["files"][s].format(dataset=d, fold=k)) for s in ("train", "test"))
+                    single(T, (d, k, arm), f"{PR}.distacc_single_{'aa' if aa else 'spo'}", ctr, cte, lbl, a.seed,
+                           ([SPLIT_AA] if aa else spo) + extra + (["--task", "regression"] if task == "regression" else []),
+                           os.path.join(a.out, T, "models", f"{d}__f{k}__{arm}"), a.single_threads,
+                           {"split_axis": "AA" if aa else "SPO"}, cost(tr, aa) * (3 if task == "regression" else 1), ydf=aa)
+                    if t:
+                        cells[-1].derived = {"transform": t, "train": tr, "test": te,
+                                             "manifest": os.path.join(droot, t, transforms.MANIFEST)}
+                    cells[-1].codes = (os.path.join(droot, transforms.CODES), f"{d}/fold{k}", tr, te, cats[d])
     if "distacc_exact300" in tables:  # arm (c) of tab:cc18-aa-spo (run_cc18_aa_spo_gbt.sh:24 flags), same folds
         split = spo_split(f"{PR}.distacc_single_spo_harness_exact300")
         for d, k, tr, te in tab_folds():
@@ -520,7 +601,10 @@ def main():
     ap.add_argument("--profile", default="kdd28_ydf", choices=["kdd28_ydf", "kdd28_hao"], help="kdd28_ydf or kdd28_hao (arms <profile>.distacc_* etc.)")
     ap.add_argument("--seed", type=int, default=1, help="distacc, distacc_aaspo, distacc_exact300, colrep_distacc, cc18 seed")
     ap.add_argument("--single_axes", default="SPO,AA", help="distacc: single-machine split axes to run (SPO, AA, or empty)")
-    ap.add_argument("--cat_columns", default="", help="cathandling: JSON {dataset: [categorical feature columns]}")
+    ap.add_argument("--cat_columns", default=CAT_REGISTRY, help="cathandling*: params/cat_columns.json, or a flat JSON "
+                    "{dataset: [categorical feature columns]} of the SPAA paper eval")
+    ap.add_argument("--cat_folds", default="", help="cathandling*: table=fold root,... (a root may hold {dataset}); "
+                    "cathandling defaults to --tab_folds")
     ap.add_argument("--cat_arms", default=",".join(CAT_ARMS), help="cathandling arms")
     ap.add_argument("--colrep_grid", default="", help="colrep tables: arm colrep_<grid> (random) and colrep_<strategy>_<grid> "
                     "(placement) of the profile, e.g. w16_r0_to_25pct. Default: colrep_distacc_spo / colrep_<strategy>")
@@ -529,13 +613,14 @@ def main():
     ap.add_argument("--placement_root", default="", help="colrep_placement: <root>/<strategy>/<ds>__f<k>__w<W>.tsv (make_placement.py)")
     ap.add_argument("--placement_strategies", default="prior_model_gain,column_correlation",
                     help="colrep_placement: strategies, profile <profile>.colrep_<strategy> each")
-    ap.add_argument("--derived_root", default="", help="cathandling: transforms.py apply --out dir (dropped / mean-label arms)")
+    ap.add_argument("--derived_root", default="", help="cathandling*: transforms.py apply --out dir (dropped / mean-label "
+                    "arms). cathandling reads <root>/<transform>, the other tables <root>/<suite>/<transform>")
     a = ap.parse_args()
     global PR
     PR = a.profile
     need = {"distacc": "tab_folds", "distacc_stamped": "tab_folds", "distacc_aaspo": "tab_folds", "distacc_exact300": "tab_folds",
             "colrep_distacc": "tab_folds", "colrep_distacc_stamped": "tab_folds", "reg": "tab_folds", "reg_dist": "tab_folds", "cc18_dist": "cc18_10fold",
-            "colrep_reg": "tab_folds", "colrep_cc18": "cc18_10fold", "cathandling": "cat_columns",
+            "colrep_reg": "tab_folds", "colrep_cc18": "cc18_10fold", **{t: "cat_columns" for t in CAT_TABLES},
             "colrep_w32_large": "large_csvs", "colrep": "cc18_fold0", "cross_network": "cc18_fold0", "cc18": "cc18_10fold",
             "colrep_placement": "placement_root", "colrep_placement_cc18": "placement_root", "colrep_placement_reg": "placement_root"}
     for t in a.tables.split(","):
@@ -546,13 +631,20 @@ def main():
     for t, src in (("colrep_placement", "tab_folds"), ("colrep_placement_cc18", "cc18_10fold"), ("colrep_placement_reg", "tab_folds")):
         if t in a.tables.split(",") and (a.profile != "kdd28_hao" or not getattr(a, src)):
             ap.error(f"--tables {t} needs --profile kdd28_hao and --{src}")
-    if "cathandling" in a.tables.split(","):
-        if a.profile != "kdd28_hao" or not a.tab_folds:
-            ap.error("--tables cathandling needs --profile kdd28_hao and --tab_folds")
+    cat_t = [t for t in a.tables.split(",") if t in CAT_TABLES]
+    stray = [f for f, v in (("--cat_folds", a.cat_folds), ("--derived_root", a.derived_root),
+                            ("--cat_columns", a.cat_columns != CAT_REGISTRY), ("--cat_arms", a.cat_arms != ",".join(CAT_ARMS))) if v]
+    if stray and not cat_t:
+        ap.error(f"{', '.join(stray)}: only for cathandling* tables, none in --tables")
+    if cat_t:
+        if a.profile != "kdd28_hao":
+            ap.error(f"--tables {','.join(cat_t)} needs --profile kdd28_hao")
+        if miss := [t for t in cat_t if t not in cat_folds(a, ap)]:
+            ap.error(f"--tables {','.join(miss)}: no fold root (--cat_folds table=root, cathandling also --tab_folds)")
         if set(a.cat_arms.split(",")) - set(CAT_ARMS):
             ap.error(f"--cat_arms: unknown arm in {a.cat_arms!r} (known: {', '.join(CAT_ARMS)})")
-        if not a.derived_root and any(arm.split("_", 1)[1] in CAT_TRANSFORM for arm in a.cat_arms.split(",")):
-            ap.error("--cat_arms with dropped / meanlabel arms needs --derived_root (transforms.py apply)")
+        if not a.derived_root:
+            ap.error("--tables cathandling* needs --derived_root (transforms.py check-codes, and apply for dropped / meanlabel)")
     if set(a.reg_arms.split(",")) - {"SPO", "AA", "AA+SPO"}:
         ap.error(f"--reg_arms takes SPO, AA, AA+SPO, got {a.reg_arms!r}")
     if set(a.dist_axes.split(",")) - {"SPO", "AA", ""} or set(a.single_axes.split(",")) - {"SPO", "AA", ""}:
@@ -576,6 +668,17 @@ def main():
         db = evalsuite.load_db()
         cells = dataset_lists.filter_cells(cells, a.dataset_list, lambda t: a.eval_suite or db["_driver_tables"].get(t),
                                            size=a.size or None, db=db)
+    if gate := [c for c in cells if c.codes]:  # categorical columns must be integer codes (transforms.py check-codes)
+        os.makedirs(a.out, exist_ok=True)
+        sha = evalsuite.ShaCache(os.path.join(a.out, "eval_sha_cache.json")).get_many([f for c in gate for f in c.codes[2:4]])
+        bad = {}
+        for c in gate:
+            path, key, tr, te, cols = c.codes
+            if (c.table, key) not in bad and (why := transforms.codes_ok(path, key, sha.get(tr), sha.get(te), cols)):
+                bad[(c.table, key)] = why
+        if bad:
+            stop(f"STOP {len(bad)} folds fail the categorical-code check, e.g.\n  "
+                 + "\n  ".join(f"{t}: {w}" for (t, _), w in list(bad.items())[:10]))
     bin_sha = {}  # per binary: distributed cells stamp train_distributed_gbt's sha (2026-11-21)
     for dist_cell, b in ((False, "train_oblique_forest"), (True, "train_distributed_gbt")):
         try:

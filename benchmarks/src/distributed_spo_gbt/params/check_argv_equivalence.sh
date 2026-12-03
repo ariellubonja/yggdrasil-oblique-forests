@@ -113,6 +113,42 @@ for d, f in (("dsA", 20), ("dsB", 300)):
         w.writerow([d, k, 16, 0, ";".join(f"{f // 16 + (i < f % 16)}+0" for i in range(16))])
 PY
 
+# cathandling* fixture: one real suite dataset per table, fold files with the listed columns, derived folds via transforms.py
+python3 - "$D/cat" "$HERE" <<'PY'
+import json, os, subprocess, sys
+out, here = sys.argv[1], sys.argv[2]
+db, reg = json.load(open(os.path.join(here, "eval_suites.json")))["suites"], json.load(open(os.path.join(here, "cat_columns.json")))["suites"]
+pick = {"kdd28_tabarena33": ["credit-g"], "kdd28_tabarena_multiclass": ["anneal"], "kdd28_regression": ["diamonds", "cooking-time"],
+        "kdd28_cc18_10fold": ["tic-tac-toe"], "kdd28_wide_datasets": ["christine"], "kdd28_wide_tall_candidates": ["bnp_paribas", "loan_default"],
+        "kdd28_beyondarena_candidates": ["kick", "rossmann_store_sales"], "kdd28_wide_real_candidates": ["jasmine"]}
+fix = {"suites": {s: {d: reg[s][d] for d in ds} for s, ds in pick.items()}}
+os.makedirs(out, exist_ok=True)
+json.dump(fix, open(os.path.join(out, "cat_columns.json"), "w"))
+for s, ds in pick.items():
+    for d in ds:
+        root = os.path.join(out, "folds", s, "build", d) if s == "kdd28_beyondarena_candidates" else os.path.join(out, "folds", s)
+        lbl = db[s].get("label_col") or "Class"
+        if not db[s].get("label_col"):
+            os.makedirs(os.path.join(root, d), exist_ok=True)
+            json.dump({"label_col": lbl}, open(os.path.join(root, d, "meta.json"), "w"))
+        cols, reg_task = reg[s][d]["columns"], reg[s][d]["task"] == "regression"
+        for k in db[s]["datasets"][d]:
+            for part in ("train", "test"):
+                f = os.path.join(root, db[s]["files"][part].format(dataset=d, fold=k))
+                os.makedirs(os.path.dirname(f), exist_ok=True)
+                with open(f, "w") as fh:
+                    fh.write(",".join(cols + ["num0", lbl]) + "\n")
+                    for i in range(6):
+                        y = f"{i * 1.5}" if reg_task else (("a", "b")[i % 2] if lbl == "Class" else str(i % 2))
+                        fh.write(",".join([str(i % 3)] * len(cols) + [f"0.{i}", y]) + "\n")
+    r = os.path.join(out, "folds", s, "build", "{dataset}") if s == "kdd28_beyondarena_candidates" else os.path.join(out, "folds", s)
+    dst = os.path.join(out, "derived") if s == "kdd28_tabarena33" else os.path.join(out, "derived", s)
+    for t in ("check-codes", "drop_categoricals", "mean_label", "mean_label_oof"):
+        subprocess.run([sys.executable, os.path.join(here, "transforms.py")] + (["check-codes"] if t == "check-codes" else ["apply", t])
+                       + ["--folds", r, "--out", dst, "--suite", s, "--cat_columns", os.path.join(out, "cat_columns.json"),
+                          "--jobs", "1"], check=True, stdout=subprocess.DEVNULL)
+PY
+
 # ---- sandbox tree: BASE or working copy at the same path, a git repo whose objects are the real repo's -------
 T=$W/tree
 make_tree() { # old|new
@@ -139,7 +175,7 @@ CASES=${CASES:-"table8_local table8_fixed dgbt_suite dgbt_spo dgbt_aa barrier_sp
   barriers_split_budget  cc18_aa_spo cc18_exact300 cc18_gbt train_cells train_cells_nosplit train_cells_table2 train_spo train_aa kdd28_ydf_ec2
   kdd28_ydf_distacc_aaspo kdd28_ydf_distacc_exact300 kdd28_ydf_colrep_distacc kdd28_ydf_cross_network kdd28_hao_cc18 kdd28_ydf_reg kdd28_hao_reg kdd28_hao_colrep_placement
   kdd28_hao_colrep_default kdd28_hao_colrep_w16 kdd28_hao_colrep_placement_w16 kdd28_hao_colrep_placement_w16_r0_to_50pct kdd28_hao_colrep_w16_skip_dup
-  kdd28_hao_colrep_placement_cc18_w16 kdd28_hao_colrep_placement_reg_w16"}
+  kdd28_hao_colrep_placement_cc18_w16 kdd28_hao_colrep_placement_reg_w16 kdd28_hao_cathandling_all_suites"}
 run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
   local O=$W/out/$1; rm -rf "$O"; mkdir -p "$O"
   case $1 in
@@ -208,6 +244,10 @@ run_case() { # case -> runs it inside $T with argv captured in $ARGV_LOG
     kdd28_hao_colrep_w16_skip_dup) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --tab_folds "$D/folds" \
                      --cc18_10fold "$D/cc18aa/data" --tables colrep_distacc_stamped,colrep_cc18 --profile kdd28_hao \
                      --colrep_grid w16_r0_to_25pct --skip_duplicate_replica_counts "$D/owned_w16.csv" --eval_suite kdd28_tabarena33 --cpus 4 ;;
+    kdd28_hao_cathandling_all_suites) C=$D/cat/folds; python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" \
+                     --tables cathandling,cathandling_multiclass,cathandling_reg,cathandling_cc18,cathandling_wide,cathandling_wide_tall,cathandling_wide_tall_reg,cathandling_beyondarena,cathandling_beyondarena_reg,cathandling_wide_real \
+                     --tab_folds "$C/kdd28_tabarena33" --cat_columns "$D/cat/cat_columns.json" --derived_root "$D/cat/derived" --profile kdd28_hao --cpus 4 \
+                     --cat_folds "cathandling_multiclass=$C/kdd28_tabarena_multiclass,cathandling_reg=$C/kdd28_regression,cathandling_cc18=$C/kdd28_cc18_10fold,cathandling_wide=$C/kdd28_wide_datasets,cathandling_wide_tall=$C/kdd28_wide_tall_candidates,cathandling_wide_tall_reg=$C/kdd28_wide_tall_candidates,cathandling_beyondarena=$C/kdd28_beyondarena_candidates/build/{dataset},cathandling_beyondarena_reg=$C/kdd28_beyondarena_candidates/build/{dataset},cathandling_wide_real=$C/kdd28_wide_real_candidates" ;;
     kdd28_ydf_cross_network) python3 $DS/accuracy_multi_thread/run_kdd28_ydf_ec2.py --out "$O" --bin_dir "$STUB" --cc18_fold0 "$D/cc18" \
                      --tables cross_network --cpus 4 ;;
     cc18_gbt) python3 benchmarks/src/cc18_gbt_feature_study/run_cc18_gbt.py --jobs 1; rm -rf "$W/home/featstudy" ;;
