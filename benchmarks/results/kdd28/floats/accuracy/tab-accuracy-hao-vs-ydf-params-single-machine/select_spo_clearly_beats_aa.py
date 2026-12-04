@@ -6,7 +6,7 @@ from scipy import stats
 
 H = os.path.join(os.path.dirname(os.path.abspath(__file__)), "derived")
 R = "benchmarks/results/kdd28/runs"
-SELECTED = "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived/spo_advantage_datasets.txt"
+SELECTED = "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived/spo_advantage_datasets.txt"
 SEEDS = (1, 2, 3, 4, 5)
 AUC_FLOOR = 0.005   # absolute test-AUC edge (the paper's current cutoff)
 REG_FLOOR = 0.01    # relative RMSE reduction (AA - SPO) / AA, calibrated below against AUC_FLOOR

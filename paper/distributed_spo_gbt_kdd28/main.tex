@@ -189,7 +189,7 @@
     \item [\done] How do \textcolor{cyan}{ordinal categorical features} play in sparse oblique? Do they penalize accuracy vs. Axis-Aligned \texttt{CATEGORICAL}? Yes, a significant amount (Table~\ref{tab:ordinal-vs-native}). Ensure scale of ordinal vs. numeric matches. Scale doesn't seem to affect accuracy~\ref{tab:spo-ordinal-feature-scaling}. Left unscaled% What does Catboost do?
     \item After training, look at what SPO splits used. Which features were used together? Repeat idea of Fig 3. but w/ SPO. Goal: "$20\%$ of splits are good, so that's all the overhead we need".
     \item [\done] Why does AA and Dist-AA $W=1$ accuracy differ slightly? Bcs. AA shuffles columns by seed but Dist-AA doesn't. Ties are resolved to the column with the lowest index, so that causes the difference
-    \item [\done] Compare Hao's parameters to YDF \& to Richard AA+SPO on single-machine. Sec.~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}
+    \item [\done] Compare our parameters to YDF \& to Richard AA+SPO on single-machine. Sec.~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}
     \item \textcolor{gray}{Why does \texttt{homecredit} perform so much worse even on $W=1?$, even with constant columns dropped}
     \item \textcolor{gray}{Understand YDF native handling of \texttt{CATEGORICAL} - Sec.~\ref{sec:ydf-categorical-handling}.}
     \item \textcolor{gray}{\texttt{hwy::VQSort} at \texttt{splitter\_scanner.h:1807} has a small non-determinism: tied values come out in a random order, which changes tie resolution in late GBTs. This causes same-seed SPO (and presumably AA too) results to change slightly.}% changes label-sum rounding and flips near-tied splits in late trees.
@@ -212,8 +212,8 @@
     \item [\done] Trunk
     \item [\done] \textcolor{cyan}{Expand into more datasets. Since we're training GBTs, we could expand into Regression tasks.} Expanded into CC18, Regression and Multiclass. \textbf{Went from 11 $\to$ 24 datasets on classification and added 6 regression}. \textcolor{cyan}{Added tighter standard for "ourperforms"}. See Section~\ref{sec:accuracy-where-spo-outperforms-aa},~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}. \textbf{Still concerned column count too low.} Even bigger, more datasets \textbf{[In-progress]}
     \item [\done] \textcolor{cyan}{Expand into $W=8,16,32$.} See Sec.~\ref{sec:accuracy-where-spo-outperforms-aa}.
-    \item [\done] \textcolor{cyan}{Full evaluation of Hao's parameters as the right choice} over YDF defaults (accuracy \& performance) - Sec.~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}
-    \item \textcolor{gray}{Try Hao's parameters with $F^2$ projections but keep 1.5 columns per projection}
+    \item [\done] \textcolor{cyan}{Full evaluation of our parameters as the right choice} over YDF defaults (accuracy \& performance) - Sec.~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}
+    \item \textcolor{gray}{Try our parameters with $F^2$ projections but keep 1.5 columns per projection}
 \end{todolist}
 
 \textbf{\textit{Performance Improvement}}
@@ -270,72 +270,9 @@ Tradeoff of Extra memory vs. Accuracy: policy × amount (e.g. 120 \% storage) vs
 
 Distributed Tree training offers two main advantages: training on very large data ($>$100m examples+) that does not fit in a single machine's memory (i.e. more memory), and faster training due to more compute resources (e.g. distributed hyperparameter tuning).
 
-To our knowledge, no distributed sparse oblique learner exists. Implementing this is non-trivial because at each node, SPO picks a uniform random subset of features, so any feature is equally likely to be picked. This is a problem in the distributed setting, as the dataset is typically distributed by column (e.g. YDF~\cite{ydf}), where each worker has a subset of columns. therefore  searches sparse oblique splits when no worker holds every feature, which is what this paper does. This severely limits Sparse Oblique methods to datasets that are limited to a single machine. AutoML frequently selects SPO-GBT as the best method.
-
 YDF has support for distributed training GBTs~\cite{ydf,guillamebert2018exact}: the distribution is among the features, i.e. different workers handle different features. This allows us to train on very large (deep \& wide) datasets, because each worker just needs (roughly) enough memory to hold the label column and the feature column. 
 
-
-Distributed training has 0 support for Sparse oblique splits; mainly because it's nontrivial to implement: Workers would need to store the pseudo-features, or store enough features to construct the pseudo-features efficiently, without moving features around too much. 
-Column-partitioned learners~\cite{abuzaid2016yggdrasil,guillamebert2018exact,ydf} assign each feature to one worker, which also builds the split's bitmap. An oblique split reads features held by several workers, so no single owner exists. YDF has all the primitives and the GBT implementation ready.
-
-
-\twocolumn[{\floatblock
-\subsection{Accuracy results at $r=0$}
-
-\noindent\begin{minipage}{\textwidth}
-\captionsetup{type=table}
-\centering
-\scriptsize
-\setlength{\tabcolsep}{2pt}
-\caption{Test AUC or RMSE of single-machine vs. $W$-distributed GBT at replication factor $r=0$ on the datasets where single-machine SPO-GBT clearly beats AA-GBT. See Section~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params} for how these datasets were selected.}
-\label{tab:accuracy-where-spo-outperforms-aa}
-\IfFileExists{tables/table_dist_accuracy_where_spo_outperforms_aa_body.tex}{\input{tables/table_dist_accuracy_where_spo_outperforms_aa_body}}{\TODO{rerun pending: profile kdd28\_ydf}}
-\par\smallskip\raggedright\footnotesize The datasets where single-machine SPO-GBT clearly beats AA-GBT \textbf{under Hao's settings}. SPO: $P{=}\min(F,1000)$, density 1.5, early stopping off, 300 trees. split across workers, mean over seeds 1--5. AA: YDF defaults. Regression: test RMSE, mean row = mean RMSE / label std.  5 CV folds were used in all datasets except CC18 (10) and Epsilon (1 fold) and homecredit-default (chronological holdout). The reason for CC18 and Epsilon is they come pre-split into train-val. $\pm$ is the standard deviation over 5 seeds of the score averaged over CV folds (single-holdout datasets: of the holdout score). Cells without $\pm$ have one seed or the same score in every seed. The CC18 copies of credit-g, jm1 and qsar-biodeg are left out (same data as their SPAA rows, other folds).
-\end{minipage}
-\par\vskip0.5em
-\noindent\hfill\begin{minipage}[t]{0.24\textwidth}\vspace{0pt}
-\captionsetup{type=figure}
-\centering
-% body sizes its axis to 0.5\textwidth; match it to the column
-\resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
-\IfFileExists{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_body.tex}{\input{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_body}}{\TODO{rerun pending: profile kdd28\_ydf}}\end{minipage}}
-\caption{Mean test AUC over the 17 classification datasets of Table~\ref{tab:accuracy-where-spo-outperforms-aa} (those with filled $W=i$ cells).}
-\Description{Line chart of mean AUC versus number of workers for SPO-GBT and AA-GBT on the datasets where single-machine SPO-GBT beats AA-GBT.}
-\label{fig:accuracy-where-spo-outperforms-aa}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.24\textwidth}\vspace{0pt}
-\captionsetup{type=figure}
-\centering
-\resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
-\IfFileExists{figures/evaluation/fig_dist_rmse_mean_where_spo_outperforms_aa_body.tex}{\input{figures/evaluation/fig_dist_rmse_mean_where_spo_outperforms_aa_body}}{\TODO{rerun pending}}\end{minipage}}
-\caption{Mean test RMSE / label std over the 6 regression datasets of Table~\ref{tab:accuracy-where-spo-outperforms-aa} (lower is better).}
-\Description{Line chart of mean test RMSE divided by the label standard deviation versus number of workers for SPO-GBT and AA-GBT on the regression datasets where single-machine SPO-GBT clearly beats AA-GBT. Lower is better.}
-\label{fig:accuracy-where-spo-outperforms-aa-regression}
-\end{minipage}\hfill\mbox{}
-}]
-
-\twocolumn[{\floatblock
-\noindent\begin{minipage}{\textwidth}
-\captionsetup{type=table}
-\addtocounter{table}{-1}% same number as the main table (\ContinuedFloat refuses: figures sit in between)
-\centering
-\scriptsize
-\setlength{\tabcolsep}{2pt}
-\caption{Test AUC of single-machine vs. $W$-distributed GBT at $r=0$ (continued): synthetic trunks.}
-\input{tables/table_dist_accuracy_where_spo_outperforms_aa_trunk_body}
-\par\smallskip\raggedright\footnotesize Linear-type trunks require only 1 perfect oblique split to best separate the classes. So along the perfect projection, classes would look like ----- / +++++. Mixture-type trunks on the other hand require two oblique splits to separate the classes, like: ----- / +++++ / -----. Note that in either case the classes have some overlap so a perfect split is not possible.
-\end{minipage}
-\par\vskip0.5em
-\noindent\hfill\begin{minipage}[t]{0.24\textwidth}\vspace{0pt}
-\captionsetup{type=figure}
-\centering
-\resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
-\input{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_trunk_body}\end{minipage}}
-\caption{Mean test AUC over the 43 synthetic trunks of Table~\ref{tab:accuracy-where-spo-outperforms-aa} (continued).}
-\Description{Line chart of mean AUC versus number of workers for distributed SPO-GBT on the synthetic trunks, with single-machine SPO-GBT and AA-GBT as flat reference lines.}
-\label{fig:accuracy-where-spo-outperforms-aa-trunk}
-\end{minipage}\hfill\mbox{}
-}]
+To our knowledge, no distributed sparse oblique learner exists. Implementing this is non-trivial because at each node, SPO picks a uniform random subset of features, so any feature is equally likely to be picked. This is a problem in the distributed setting, as the dataset is typically distributed by column (e.g. ~\cite{abuzaid2016yggdrasil,guillamebert2018exact,ydf}), where each worker has a subset of columns. This reduces the search space of SPO from the $C^F_k$ column global combinations (where $k$ is the number of columns chosen per projection), to $W\cdot C^{\frac{F}{W}}_k$. This severely handicaps SPO, in datasets where SPO has an advantage over AA, it loses this advantage as $W$ increases (Table~\ref{tab:naive-dist-spo-accuracy-diminishes}).
 
 \subsection{Current YDF Distributed GBT}
 
@@ -459,6 +396,81 @@ Axis-aligned learners find splits either exactly or with histograms. Exact split
     \item \textit{FedTree: A Federated Learning System for Trees} (Li, Wen, He; MLSys 2023). One GBDT system with both horizontal and vertical federated partitioning; both keep single-feature splits.
 \end{itemize}
 
+\section{Method}
+
+\subsubsection{Evaluation Setup}
+
+Note that while SPO is beneficial over AA in many datasets, the benefit is not universal. In some datasets, AA performs similar to and rarely even outperforms SPO. To illustrate the performance deterioration presented in the Introduction, we restrict our evaluation to datasets were SPO clearly beats AA (tested on their existing single-machine version). After all, a SPO implementation with 1 column per worker is equivalent to AA (\textcolor{Plum}{purple cells} in Table~\ref{tab:naive-dist-spo-accuracy-diminishes}). See Section~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params} for how these datasets were selected.
+
+We use the YDF default parameters, with 3 differences: 1) we turn off early stopping, 2) we perform $P=\min(F,1000)$ projections instead of $P=\min(F^2,6000)$, and 3) we use $1.5$ columns per projections on average, not $2$. Counterintuitively, these parameters seem to improve SPO, despite the much fewer projections tried (though the difference is not large), and crucially, they are 4-5$\times$ faster, helping us with this expensive evaluation. The data reasoning for our choice is available in~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}. The AA runs used YDF's default parameters, except early-stopping also being turned off.
+
+In order to reduce costs, for our accuracy evaluations, we use YDF's $\texttt{MULTI\_THREAD}$ setting, which runs the Distributed algorithm in a single machine, by distributing it to workers. We use AWS \texttt{c8i.96xlarge} instances for this study. Though tree training is comparable on \texttt{MULTI\_THREAD} vs. Vertex AI, the Vertex AI cluster has a large startup cost to load a dataset and spawn the workers, which makes it prohibitively expensive, and very wasteful on smaller datasets.  A true Vertex AI cluster is used for the Runtime section (Sec.~\ref{sec:runtime}).
+
+\subsection{Accuracy Deterioration of a naive Distributed SPO implementation as $W$ increases}
+
+As a baseline, we implement Distributed SPO naively, with the same worker-disjoint column sets as Distributed AA, i.e. where each worker holds $\frac{F}{W}$ columns, therefore restricting the SPO search space. AA search space, due to being column-independent, remains unaffected. We evaluate this effect on the natural datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}, which shows how SPO performance is negatively related to $W$. We additionally showcase this effect on synthetic Trunk~\cite{trunk} datasets, which are described in the appendix~\ref{}.
+
+\twocolumn[{\floatblock
+
+\noindent\begin{minipage}{\textwidth}
+\captionsetup{type=table}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\caption{Test accuracy of single-machine vs. $W$-distributed SPO- and AA-GBT on datasets where SPO-GBT clearly beats AA-GBT.}
+\label{tab:naive-dist-spo-accuracy-diminishes}
+\IfFileExists{tables/table_dist_accuracy_where_spo_outperforms_aa_body.tex}{\input{tables/table_dist_accuracy_where_spo_outperforms_aa_body}}{\TODO{rerun pending: profile kdd28\_ydf}}
+\par\smallskip\raggedright\footnotesize 5 CV folds were used in all datasets except CC18 (10 pre-existing folds), Epsilon (1 pre-existing fold) and homecredit-default (chronological holdout). $\pm$ is the standard deviation over 5 seeds of the score averaged over CV folds. Cells without $\pm$ have one seed or the same score in every seed. Duplicate datasets are left out (e.g. credit-g, jm1 and qsar-biodeg). Empty cells were not run.
+% used our/Hao settings
+\end{minipage}
+\par\vskip0.5em
+\noindent\hfill\begin{minipage}[t]{0.31\textwidth}\vspace{0pt}
+\captionsetup{type=figure}
+\centering
+% body sizes its axis to 0.5\textwidth; match it to the column
+\resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
+\IfFileExists{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_body.tex}{\input{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_body}}{\TODO{rerun pending: profile kdd28\_ydf}}\end{minipage}}
+\caption{Mean test AUC over the 21 classification datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}.}
+\Description{Line chart of mean AUC versus number of workers for SPO-GBT and AA-GBT on the datasets where single-machine SPO-GBT beats AA-GBT.}
+\label{fig:accuracy-where-spo-outperforms-aa}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}\vspace{0pt}
+\captionsetup{type=figure}
+\centering
+\resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
+\IfFileExists{figures/evaluation/fig_dist_rmse_mean_where_spo_outperforms_aa_body.tex}{\input{figures/evaluation/fig_dist_rmse_mean_where_spo_outperforms_aa_body}}{\TODO{rerun pending}}\end{minipage}}
+\caption{Mean test RMSE / label std. over the 6 regression datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes} (lower is better).}
+\Description{Line chart of mean test RMSE divided by the label standard deviation versus number of workers for SPO-GBT and AA-GBT on the regression datasets where single-machine SPO-GBT clearly beats AA-GBT. Lower is better.}
+\label{fig:accuracy-where-spo-outperforms-aa-regression}
+\end{minipage}\hfill
+\mbox{}
+\par\vskip1em
+}]
+
+\twocolumn[{\floatblock
+\noindent\begin{minipage}{\textwidth}
+\captionsetup{type=table}
+\addtocounter{table}{-1}% same number as the main table (\ContinuedFloat refuses: figures sit in between)
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\caption{Test AUC of single-machine vs. $W$-distributed GBT at $r=0$ (continued): synthetic trunks.}
+\input{tables/table_dist_accuracy_where_spo_outperforms_aa_trunk_body}
+\par\smallskip\raggedright\footnotesize Linear-type Trunk datasets require only 1 oblique split to best separate the classes, so along the perfect projection, classes would look like -+--- / +++-+. Mixture-type trunks on the other hand require two oblique splits to separate the classes, like: -+--- / +++-+ / ----+. AUC of 1 cannot be achieved because the classes have some overlap.
+\end{minipage}
+\par\vskip0.5em
+\noindent\hfill\begin{minipage}[t]{0.31\textwidth}\vspace{0pt}
+\captionsetup{type=figure}
+\centering
+\resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
+\input{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_trunk_body}\end{minipage}}
+\caption{Mean test AUC over the 43 synthetic trunks of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}.}
+\Description{Line chart of mean AUC versus number of workers for distributed SPO-GBT on the synthetic trunks, with single-machine SPO-GBT and AA-GBT as flat reference lines.}
+\label{fig:accuracy-where-spo-outperforms-aa-trunk}
+\end{minipage}\hfill\mbox{}
+\par\vskip1em
+}]
+
 \section{Method: Column Distribution Strategies on Distributed SPO-GBT}
 
 Partitioning function should be done when loading data - where VerticalDataset is created. 
@@ -509,7 +521,7 @@ Define $F_{\text{node}} \coloneqq \mathbf{F}$ as the number of columns stored at
 
 \textbf{The straight rows of dots} looks strange, but they happen because the column replication factor $r$ gets rounded to a number of columns to replicate. E.g. a lot of low $r$ values don't replicate any columns, so the model is identical
 
-SPO uses \textbf{Hao's parameters}, AA doesn't change whether Hao or YDF defaults (Hao parameters don't apply).
+SPO uses \textbf{our parameters}, AA doesn't change whether our or YDF defaults (our parameters don't apply).
 
 \subsection{Accuracy Benefit of Column Replication at $W=16$}
 \label{sec:column-replication-w16-r0-to-50pct}
@@ -526,7 +538,7 @@ In this section we try 3 column replication strategies and measure their perform
 \caption{Classification: $\Delta$ test AUC vs.\ column replication $r \le 0.5$ at \texttt{MULTI\_THREAD} $W=16$.}
 \Description{Column-replication panel at W=16 for r from 0 to 0.5, classification.}
 \label{fig:column-replication-w16-r0-to-50pct}
-\par\smallskip\raggedright\footnotesize Datasets where SPO outperforms AA (see Table ~\ref{tab:accuracy-where-spo-outperforms-aa}). Dots: per-dataset $\Delta$ vs. single-machine SPO. Blue band: mean with 95\% dataset bootstrap interval. Purple: column-correlation placement. Black: prior-model-gain placement, taken from a full $r = 0$ model of the same training fold. Two adjacent $r$ values can give a worker the same number of replica columns, hence some identical performance (line of dots).
+\par\smallskip\raggedright\footnotesize Datasets where SPO outperforms AA (see Table ~\ref{tab:naive-dist-spo-accuracy-diminishes}). Dots: per-dataset $\Delta$ vs. single-machine SPO. Blue band: mean with 95\% dataset bootstrap interval. Purple: column-correlation placement. Black: prior-model-gain placement, taken from a full $r = 0$ model of the same training fold. Two adjacent $r$ values can give a worker the same number of replica columns, hence some identical performance (line of dots).
 \end{minipage}\hfill
 \begin{minipage}[t]{0.49\textwidth}
 \captionsetup{type=figure}
@@ -567,7 +579,7 @@ In this section we try 3 column replication strategies and measure their perform
 \caption{Trunks: $\Delta$ test AUC vs.\ column replication at $W=16$.}
 \Description{Column-replication panel at W=16 for r from 0 to 0.5 on the 43 synthetic trunks.}
 \label{fig:column-replication-w16-trunk}
-\par\smallskip\raggedright\footnotesize The 43 trunks of Table~\ref{tab:accuracy-where-spo-outperforms-aa}. Purple dashed: column-correlation, black dash-dotted: prior-model-gain placement.
+\par\smallskip\raggedright\footnotesize The 43 trunks of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}. Purple dashed: column-correlation, black dash-dotted: prior-model-gain placement.
 \end{figure}
 
 \twocolumn[{\floatblock
@@ -671,6 +683,7 @@ Replication gain is the change from $r=0$ to $r=1$ at the same $W$, using the ce
 
 \twocolumn[{\floatblock
 \section{Runtime}
+\label{sec:runtime}
 
 Skew in tree nodes doesn't create skew in workers. Skew in columns does. 
 
@@ -760,10 +773,10 @@ See Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}. Some datasets hav
 
 \begin{todolist}
     \item [\done] AA-GBT runs were only run for $W=1$, and copied to the other workers. This is after repeatedly proving they are identical. This speeds up experiments by $\sim 1.8\times$.
-    \item [\done] Hao's parameters were used instead of YDF defaults. See section below: they seem to outperform YDF, and run 4-5$\times$ faster!
-    \item [\done] Hao's parameters do not affect AA
+    \item [\done] Our parameters were used instead of YDF defaults. See section below: they seem to outperform YDF, and run 4-5$\times$ faster!
+    \item [\done] Our parameters do not affect AA
     \item [\done] \textbf{Accuracy results are replicable across different AWS machines!} So long as they're running Linux. macOS is not replicable by default, due to different compilers and Linux using \texttt{libstdc++} instead of \texttt{libc++}. So results don't have to be constrained to YDF-1. However, there's still a 3-5\% runtime difference
-    \item Skip repeated projections. Study how often these happen with either Hao or YDF parameters.
+    \item Skip repeated projections. Study how often these happen with either our or YDF parameters.
 \end{todolist}
 
 \subsection{Evaluation}
@@ -793,7 +806,7 @@ We also test \textbf{whether ordinal features make good linear combinations} (ou
 \Description{Table of per-dataset test AUC with AA-GBT (dropped, ordinal, mean label, native) and SPO-GBT (dropped, ordinal, mean label, SPO with AA-native categorical splits) side by side, with a mean row.}
 \label{tab:ordinal-vs-native}
 \IfFileExists{tables/table_ordinal_vs_native_body.tex}{\input{tables/table_ordinal_vs_native_body}}{\TODO{rerun pending}}
-\par\smallskip\raggedright\footnotesize Mean label: each category replaced by its training mean label. \textbf{OOF mean label}: split training into 5 label-stratified folds, and each fold is assigned mean label of the other 4. For rare categories, plain mean equals label, so model over-relies on this column, which fails to generalize to test. Confirmed by seeing Train AUC higher for simple mean, despite much lower Test AUC (not shown). Inference uses full-training mean. SPO + AA-native CAT: SPO for numeric, AA for categorical (YDF's default). Hao params. $^\dagger$Dataset was all-categorical, so dropping leaves no prediction. Out-of-fold: split training into 5 label-stratified folds 
+\par\smallskip\raggedright\footnotesize Mean label: each category replaced by its training mean label. \textbf{OOF mean label}: split training into 5 label-stratified folds, and each fold is assigned mean label of the other 4. For rare categories, plain mean equals label, so model over-relies on this column, which fails to generalize to test. Confirmed by seeing Train AUC higher for simple mean, despite much lower Test AUC (not shown). Inference uses full-training mean. SPO + AA-native CAT: SPO for numeric, AA for categorical (YDF's default). Our params. $^\dagger$Dataset was all-categorical, so dropping leaves no prediction. Out-of-fold: split training into 5 label-stratified folds 
 \end{minipage}
 \end{table*}
 
@@ -802,10 +815,10 @@ We also test \textbf{whether ordinal features make good linear combinations} (ou
 \begin{minipage}[t][.92\textheight][t]{\textwidth}
 \centering\footnotesize
 \caption{\texttt{CATEGORICAL} feature handling (continued): OpenML CC18, wide dataset eval, and wide-tall, BeyondArena and wide-real candidates.}
-\Description{Continuation of the per-dataset test AUC table for further datasets with categorical columns, same columns, not run yet, followed by the mean row over the SPAA eval datasets.}
+\Description{Continuation of the per-dataset test AUC table for further datasets with categorical columns, same columns, not run yet, followed by the mean row over the TabArena and TabReD datasets.}
 \label{tab:ordinal-vs-native-part2}
 \IfFileExists{tables/table_ordinal_vs_native_part2_body.tex}{\input{tables/table_ordinal_vs_native_part2_body}}{\TODO{rerun pending}}
-\par\smallskip\raggedright\footnotesize Gray $k/n$: folds present / expected, not run yet. Mean: SPAA eval datasets only. Otherwise as Table~\ref{tab:ordinal-vs-native}.
+\par\smallskip\raggedright\footnotesize Gray $k/n$: folds present / expected, not run yet. Mean: TabArena and TabReD datasets only. Otherwise as Table~\ref{tab:ordinal-vs-native}.
 \end{minipage}
 \end{table*}
 
@@ -938,7 +951,8 @@ The issue: By default, YDF Dataset cache bins columns with $<16000$ distinct val
 
 
 
-\subsection{VertexAI Setup cost}
+\subsection{VertexAI Startup costs}
+\label{sec:vertexAI-startup-costs}
 
 Training a distributed model includes \emph{setup}: the time from job start until the manager logs \texttt{Start tree training} (noted based on whether included). Setup covers reading the CSV from Cloud Storage, building the distributed dataset cache in the shared directory (one file per column, numerical columns presorted) and waiting until every worker has loaded its column partition. (Table~\ref{tab:setup-cost}).
 
@@ -1027,7 +1041,7 @@ const auto& worker_features =   welcome_.owned_features(WorkerIdx()).features();
 
 Replication is done randomly (using \texttt{std::shuffle} on the columns not owned by this worker). Full code available in ~\ref{code:random-column-replication}.
 
-The dotted lines are \textcolor{green}{single-machine SPO} and \textcolor{red}{single-machine AA}. As columns get sharded into more and more workers, it is expected that the accuracy of SPO suffers and approaches AA, which is the baseline. This can be seen clearly in the \textcolor{purple}{purple cells} of Table~\ref{tab:accuracy-where-spo-outperforms-aa}, where as workers have a single column, SPO performance matches AA.
+The dotted lines are \textcolor{green}{single-machine SPO} and \textcolor{red}{single-machine AA}. As columns get sharded into more and more workers, it is expected that the accuracy of SPO suffers and approaches AA, which is the baseline. This can be seen clearly in the \textcolor{Plum}{purple cells} of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}, where as workers have a single column, SPO performance matches AA.
 
 The shaded region represents that if a different subset of datasets were sampled from this population, the $\Delta$ would be in the shaded band $95\%$ of the time. This is calculated by sampling $N$ datasets with replacement (i.e. $\sim 65\%$ unique), and calculating the mean, repeat 10000 times, and the middle $95\%$ of sampled means are shown. Note this is after taking the in-dataset mean across seeds and folds.
 
@@ -1043,7 +1057,7 @@ $r=0$ means the dataset columns are fully disjoint. $r=1$ means columns are full
 \begin{minipage}[t]{0.245\textwidth}\centering\footnotesize $W=8$\\\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_where_spo_outperforms_aa_w8_body}\end{minipage}}\end{minipage}\hfill
 \begin{minipage}[t]{0.245\textwidth}\centering\footnotesize $W=16$\\\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_where_spo_outperforms_aa_w16_body}\end{minipage}}\end{minipage}\hfill
 \begin{minipage}[t]{0.245\textwidth}\centering\footnotesize $W=32$\\\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_where_spo_outperforms_aa_w32_body}\end{minipage}}\end{minipage}
-\caption{Classification (Natural Datasets): $\Delta$ test AUC vs.\ column replication $r$ at \texttt{MULTI\_THREAD} $W=4, 8, 16, 32$ on the 21 classification datasets of Table~\ref{tab:accuracy-where-spo-outperforms-aa}.}
+\caption{Classification (Natural Datasets): $\Delta$ test AUC vs.\ column replication $r$ at \texttt{MULTI\_THREAD} $W=4, 8, 16, 32$ on the 21 classification datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}.}
 \Description{Four side-by-side column-replication panels, for W=4, 8, 16 and 32.}
 \label{fig:column-replication-where-spo-outperforms-aa}
 \par\smallskip\raggedright\footnotesize Top: mean $\Delta$ with 95\% bootstrap interval over the datasets. Bottom: per-dataset $\Delta$ (dots) with box plots and the mean (diamonds). \textcolor{green}{Green (\texttt{single SPO})}: single-machine SPO-GBT. \textcolor{red}{Red dotted (\texttt{single AA})}: single-machine AA-GBT, mean over the datasets. pts = percentage points of test AUC. Each worker holds its round-robin column share plus a random fraction $r$ of the other workers' columns. $r=0$: the distributed SPO-GBT run at the same $W$.
@@ -1063,7 +1077,7 @@ $r=0$ means the dataset columns are fully disjoint. $r=1$ means columns are full
 \begin{minipage}[t]{0.245\textwidth}\centering\footnotesize $W=8$\\\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_where_spo_outperforms_aa_regression_w8_body}\end{minipage}}\end{minipage}\hfill
 \begin{minipage}[t]{0.245\textwidth}\centering\footnotesize $W=16$\\\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_where_spo_outperforms_aa_regression_w16_body}\end{minipage}}\end{minipage}\hfill
 \begin{minipage}[t]{0.245\textwidth}\centering\footnotesize $W=32$\\\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_where_spo_outperforms_aa_regression_w32_body}\end{minipage}}\end{minipage}
-\caption{Relative $\Delta$ test RMSE vs.\ column replication $r$ at \texttt{MULTI\_THREAD} $W=4$, 8, 16 and 32 on the 6 regression datasets of Table~\ref{tab:accuracy-where-spo-outperforms-aa}.}
+\caption{Relative $\Delta$ test RMSE vs.\ column replication $r$ at \texttt{MULTI\_THREAD} $W=4$, 8, 16 and 32 on the 6 regression datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}.}
 \Description{Four side-by-side column-replication panels, for W=4, 8, 16 and 32.}
 \label{fig:column-replication-where-spo-outperforms-aa-regression}
 \par\smallskip\raggedright\footnotesize RMSE relative to single-machine SPO-GBT, in \%. Positive = worse. Panels as in Figure~\ref{fig:column-replication-where-spo-outperforms-aa}.
@@ -1089,12 +1103,12 @@ Figure~\ref{fig:cc18-tree-feature-hist} shows which features the trees of an axi
 }]
 
 
-\section{How Datasets Where SPO beats AA are chosen + and Accuracy of Hao's vs. YDF}
+\section{How Datasets Where SPO beats AA are chosen + and Accuracy of Ours vs. YDF}
 \label{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}
 
 
 \textcolor{gray}{(except YDF-Parameter Runs on \texorpdfstring{${\ge}100$}{>=100} Column Datasets: 1 Seed)}
-This table provides the reason for using Hao's parameters instead of YDF defaults, and \textbf{argues why the datasets where "SPO beats AA" were chosen}. They outperform in mean across-dataset AUC in the Accuracy tables, and the runtime is 5x faster (measured on shared-run machines, its ballpark). \textbf{Hao outperforms with both a simple mean and size-weighted mean.} 
+This table provides the reason for using our parameters instead of YDF defaults, and \textbf{argues why the datasets where "SPO beats AA" were chosen}. They outperform in mean across-dataset AUC in the Accuracy tables, and the runtime is 5x faster (measured on shared-run machines, its ballpark). \textbf{Ours outperforms with both a simple mean and size-weighted mean.} 
 % \textcolor{orange}{YDF might outperform Hao in bigger datasets - see Epsilon}
 
 Threshold for "SPO outperforms" is: SPO has $\geq 0.5$ higher mean AUC (avg. across 5 CV folds $\times$ 5 seeds), or 1\% lower RMSE on regression. We use a one-sided paired $t$-test over the folds as follows:
@@ -1114,7 +1128,7 @@ The motivation for the Benjamini–Hochberg correction is as follows: each of ou
     \item Everything $p$ that comes before $p_{last}$ is included.
 \end{enumerate}
 
-Our $t$-test with the Benjamini–Hochberg is the threshold for "SPO is better than AA" below, \textbf{done using Hao parameters for SPO}.
+Our $t$-test with the Benjamini–Hochberg is the threshold for "SPO is better than AA" below, \textbf{done using our parameters for SPO}.
 
 Single-machine results are used to test whether SPO vs. AA is more accurate, due to the speed of this on smaller datasets (no startup cost). Distributed runs were only performed for some of the datasets (rather, I ran those before, and kept them here). 
 
@@ -1124,12 +1138,12 @@ Single-machine results are used to test whether SPO vs. AA is more accurate, due
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2pt}
-\caption{Showing where SPO clearly beats AA and Comparing YDF's and Hao's settings on test AUC of single-machine GBT and showing where SPO outperforms AA.}
+\caption{Showing where SPO clearly beats AA and Comparing YDF's and our settings on test AUC of single-machine GBT and showing where SPO outperforms AA.}
 \label{tab:accuracy-hao-vs-ydf-params-single-machine}
 \input{tables/table_accuracy_hao_vs_ydf_params_single_machine_body}
 \par\smallskip\raggedright\footnotesize 
 Datasets are split into 5 folds and trained using Cross-Validation. The mean of this 5 is reported. In 5-seeds case, this is also averaged across seed. In TabReD, all datasets are chronological, so CV wasn't used. 
-YDF: $P{=}\min(F^2,6000)$, density 2, mean over seeds 1--5 (except YDF-parameter runs on ${\ge}100$ column datasets: seed 1 only). Hao: $P{=}\min(F,1000)$, density 1.5, mean over seeds 1--5. Hao's parameters do not affect AA-GBT, so it has only the YDF-parameter column. SPO cells colored by $\Delta$ AUC to AA-GBT (blue higher, red lower). Mean time: training time of the accuracy runs \textbf{on shared machines} (use only as ballpark!). Otherwise YDF defaults, early stopping off, 300 trees, depth 6. $\pm$ is the standard deviation over 5 seeds of the score averaged over CV folds (single-holdout datasets: of the holdout score). Cells without $\pm$ have one seed or the same score in every seed.
+YDF: $P{=}\min(F^2,6000)$, density 2, mean over seeds 1--5 (except YDF-parameter runs on ${\ge}100$ column datasets: seed 1 only). Ours: $P{=}\min(F,1000)$, density 1.5, mean over seeds 1--5. Our parameters do not affect AA-GBT, so it has only the YDF-parameter column. SPO cells colored by $\Delta$ AUC to AA-GBT (blue higher, red lower). Mean time: training time of the accuracy runs \textbf{on shared machines} (reference only). Otherwise YDF defaults, early stopping off, 300 trees, depth 6. $\pm$ is the standard deviation over 5 seeds of the score averaged over CV folds (single-holdout datasets: of the holdout score). Cells without $\pm$ have one seed or the same score in every seed.
 $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, different folds).
 \end{minipage}
 }]
@@ -1141,7 +1155,7 @@ $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, differ
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2pt}
-\caption{Showing where SPO clearly beats AA and comparing YDF's and Hao's settings on single-machine GBT (continued): OpenML CC18 and OpenML AutoML.}
+\caption{Showing where SPO clearly beats AA and comparing YDF's and our settings on single-machine GBT (continued): OpenML CC18 and OpenML AutoML.}
 \input{tables/table_accuracy_hao_vs_ydf_params_single_machine_cc18_body}
 \par\smallskip\raggedright\footnotesize Trunk datasets: 65 synthetic versions of the Trunk datasets passed this test (44 of 78 in the trunk screen, 21 of 23 in the mixture screen), but only 3 are shown, as the other 62 are size variations. Trunk data are gaussian columns, where only $k$ are informative, and the rest are noise. $^{*}$The AutoML Benchmark screen contains 17 datasets. Only the ones where SPO significantly outperforms AA are listed for brevity. 
 $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, different folds).
@@ -1155,7 +1169,7 @@ $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, differ
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2pt}
-\caption{Showing where SPO clearly beats AA and Comparing YDF's and Hao's settings on single-machine GBT (continued): multiclass and regression.}
+\caption{Showing where SPO clearly beats AA and Comparing YDF's and our settings on single-machine GBT (continued): multiclass and regression.}
 \input{tables/table_accuracy_hao_vs_ydf_params_single_machine_mc_reg_body}
 \par\smallskip\raggedright\footnotesize Multiclass tasks trained as majority class vs.\ rest, test AUC. Regression: test RMSE (lower is better), SPO cells colored by \% RMSE change to AA-GBT (blue lower), mean row = mean of RMSE / label standard deviation. Both settings: mean over seeds 1--5. Otherwise as Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}. $^{*}$The BeyondArena screen contains 16 datasets. Only the ones where SPO significantly outperforms AA are listed for brevity.
 \end{minipage}
@@ -1168,9 +1182,9 @@ $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, differ
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2pt}
-\caption{Showing where SPO clearly beats AA and Comparing YDF's and Hao's settings on single-machine GBT (continued): wide and tall datasets.}
+\caption{Showing where SPO clearly beats AA and Comparing YDF's and our settings on single-machine GBT (continued): wide and tall datasets.}
 \input{tables/table_accuracy_hao_vs_ydf_params_single_machine_wide_tall_body}
-\par\smallskip\raggedright\footnotesize Datasets with at least 100 columns and 100k rows, plus three tall sets (HIGGS, SUSY, YouTube-8M) on their shipped holdout. Hao's SPO-GBT and AA-GBT only. Multiclass tasks trained as majority class vs.\ rest. Otherwise as Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}.
+\par\smallskip\raggedright\footnotesize Datasets with at least 100 columns and 100k rows, plus three tall sets (HIGGS, SUSY, YouTube-8M) on their shipped holdout. Our SPO-GBT and AA-GBT only. Multiclass tasks trained as majority class vs.\ rest. Otherwise as Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}.
 \end{minipage}
 }]
 
@@ -1180,10 +1194,10 @@ $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, differ
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2pt}
-\caption{Showing where SPO clearly beats AA and Comparing YDF's and Hao's settings on test AUC of Distributed GBT.}
+\caption{Showing where SPO clearly beats AA and Comparing YDF's and our settings on test AUC of Distributed GBT.}
 \label{tab:accuracy-hao-vs-ydf-params-distributed}
 \input{tables/table_accuracy_hao_vs_ydf_params_distributed_body}
-\par\smallskip\raggedright\footnotesize YDF: $P{=}\min(F^2,6000)$, density 2, mean over seeds 1--5 (except YDF-parameter runs on ${\ge}100$ column datasets: seed 1 only). Hao: $P{=}\min(F,1000)$, density 1.5, mean over seeds 1--5. Projections split across workers. Hao's parameters do not affect AA-GBT, so it has only the YDF-parameter column. SPO cells colored by $\Delta$ AUC to AA-GBT dist.\ $W{=}4$ (blue higher, red lower). Mean time: training time of the in-process accuracy runs (workers are threads of one process), not distributed timings. Otherwise as Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}. $\pm$ is the standard deviation over 5 seeds of the score averaged over CV folds (single-holdout datasets: of the holdout score). Cells without $\pm$ have one seed or the same score in every seed.
+\par\smallskip\raggedright\footnotesize YDF: $P{=}\min(F^2,6000)$, density 2, mean over seeds 1--5 (except YDF-parameter runs on ${\ge}100$ column datasets: seed 1 only). Ours: $P{=}\min(F,1000)$, density 1.5, mean over seeds 1--5. Projections split across workers. Our parameters do not affect AA-GBT, so it has only the YDF-parameter column. SPO cells colored by $\Delta$ AUC to AA-GBT dist.\ $W{=}4$ (blue higher, red lower). Mean time: training time of the in-process accuracy runs (workers are threads of one process), not distributed timings. Otherwise as Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}. $\pm$ is the standard deviation over 5 seeds of the score averaged over CV folds (single-holdout datasets: of the holdout score). Cells without $\pm$ have one seed or the same score in every seed.
 $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, different folds).
 \end{minipage}
 }]

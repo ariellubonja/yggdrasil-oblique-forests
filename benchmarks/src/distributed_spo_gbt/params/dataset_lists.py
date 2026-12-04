@@ -205,7 +205,7 @@ SCREENS = [("2026-11-22_wide_real_dataset_candidates_spo_vs_aa_screen_hao", "kdd
            ("2026-11-23_wide_tall_candidates_spo_vs_aa_hao", "kdd28_wide_tall_candidates")]
 
 
-W16_COLS = "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived/w16_columns_{}.csv"
+W16_COLS = "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived/w16_columns_{}.csv"
 
 
 def _min_cols(base_pin, task, min_cols=16):

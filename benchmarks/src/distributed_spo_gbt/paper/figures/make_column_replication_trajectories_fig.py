@@ -1,7 +1,7 @@
 """KDD28 per-dataset column-replication trajectories: one small panel per dataset, x = r, y = test AUC (classification) or
 test RMSE (regression), mean over folds and seeds, step line + band = +-1 SE over seed means. y ticks = single AA, single SPO.
 --w1_lines (2026-12-04): SPO W = 1 and distributed AA lines too (w1_means.csv of the same derived dir), legend entries in the spare slot.
-Inputs: derived/hao_{cls,reg}_w16_r0_to_50pct/ of tab-accuracy-where-spo-outperforms-aa (select_colrep_w16_r0_to_25pct_hao.py
+Inputs: derived/hao_{cls,reg}_w16_r0_to_50pct/ of tab-naive-dist-spo-accuracy-diminishes (select_colrep_w16_r0_to_25pct_hao.py
 --rmax 0.5), or with --trunk fig-column-replication-w16-trunk/derived/ (classification only, placement to r = 0.5, shape from
 the trunk name). Writes .dat files and a pgfplots body. The figure environment and caption live in main.tex.
 """
@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "params"))
 import params as kdd28  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[5]
-DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived"
+DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived"
 EVAL = ROOT / "paper/distributed_spo_gbt_kdd28/figures/evaluation"
 HV = "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine/derived"
 # dataset shape + categorical CSVs, the ones make_where_spo_beats_aa_hao_table.py prints as "(rows, cols, cat=n)"

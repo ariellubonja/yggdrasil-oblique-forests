@@ -73,7 +73,7 @@ ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps 
        + ",train_s,wall_s,git,bin_sha,machine" for t, (_, task) in CAT_TABLES.items() if t != "cathandling"},
     "cc18": "dataset,fold,arm,threads,rc,test_acc,test_auc,test_logloss,num_trees,train_s,wall_s,git,bin_sha",
     "reg": "dataset,fold,arm,workers,split_axis,threads,rc,test_rmse,num_trees,train_s,wall_s,git,bin_sha,machine",
-    # distributed W = 1..32 on the CC18 10-fold and regression suites (2026-11-21, tab:accuracy-where-spo-outperforms-aa)
+    # distributed W = 1..32 on the CC18 10-fold and regression suites (2026-11-21, tab:naive-dist-spo-accuracy-diminishes)
     "cc18_dist": "dataset,fold,arm,workers,split_axis,threads,rc,test_acc,test_auc,test_logloss,train_s,wall_s,git,bin_sha,machine",
     "reg_dist": "dataset,fold,arm,workers,split_axis,threads,rc,test_rmse,train_s,wall_s,git,bin_sha,machine",
     # column replication (colrep_distacc setup) on the same CC18 + regression rows (2026-11-21)

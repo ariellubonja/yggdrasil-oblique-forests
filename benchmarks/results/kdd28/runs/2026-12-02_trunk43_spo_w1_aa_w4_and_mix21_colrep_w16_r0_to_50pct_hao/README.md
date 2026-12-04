@@ -1,6 +1,6 @@
 # runs/2026-12-02_trunk43_spo_w1_aa_w4_and_mix21_colrep_w16_r0_to_50pct_hao
 
-Measurement, stored once. Read by the trunk block of tab:accuracy-where-spo-outperforms-aa and fig:accuracy-where-spo-outperforms-aa-trunk.
+Measurement, stored once. Read by the trunk block of tab:naive-dist-spo-accuracy-diminishes and fig:accuracy-where-spo-outperforms-aa-trunk.
 Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **What (user request 2026-12-02):** on the 43 trunks of dataset list `trunk_table_selected@1` (eval suite

@@ -3,7 +3,7 @@
 # Since 2026-12-04 (user request) each also draws SPO W = 1 and distributed AA lines next to the single-machine ones, from the
 # derived w1_means.csv files. NO_W1=1 rebuilds the 2026-12-03 bodies byte-identically.
 set -euo pipefail
-E=benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived
+E=benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived
 T=benchmarks/results/kdd28/floats/appendix/fig-column-replication-w16-trunk/derived
 G=benchmarks/src/distributed_spo_gbt/paper/figures
 w1() { [ -n "${NO_W1:-}" ] || echo "--w1_lines ${1:-}"; }  # mean panels: the w1_means.csv path; trajectories/pair coverage: a flag

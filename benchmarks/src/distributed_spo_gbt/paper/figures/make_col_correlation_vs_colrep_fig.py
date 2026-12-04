@@ -1,6 +1,6 @@
 """fig:col-correlation-vs-colrep: per-dataset column correlation vs. the gain from full column replication (r = 0 -> 1).
 
-Inputs (tab-accuracy-where-spo-outperforms-aa/derived): col_correlation.csv (col_correlation.py), hao_{cls,reg}/{colrep,r0}.csv.
+Inputs (tab-naive-dist-spo-accuracy-diminishes/derived): col_correlation.csv (col_correlation.py), hao_{cls,reg}/{colrep,r0}.csv.
 Writes the pgfplots body + .dat files into the paper snapshot. Usage: python3 <this file> (from the repo root).
 """
 import pathlib
@@ -9,7 +9,7 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 ROOT = pathlib.Path(__file__).resolve().parents[5]
-DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived"
+DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived"
 FIG = ROOT / "paper/distributed_spo_gbt_kdd28/figures/evaluation"
 NAME = "col_correlation_vs_colrep"
 WS = (4, 8, 16, 32)

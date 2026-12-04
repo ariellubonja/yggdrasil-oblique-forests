@@ -206,7 +206,7 @@ def body(hdr, groups, blocks, joint, setup, stretch=1.0, checks=None):
     keyed by each block's suite (6th block field)."""
     ncol = sum(len(cs) for _, cs in groups)
     if checks is not None:
-        groups = groups + [(r"\shortstack{SPO clearly\\beats AA}", ["YDF", "Hao"])]
+        groups = groups + [(r"\shortstack{SPO clearly\\beats AA}", ["YDF", "Ours"])]
     nchk = 2 if checks is not None else 0
     head = [r"\renewcommand{\arraystretch}{%g}%%" % stretch] if stretch != 1 else []  # local to the float's minipage
     head += [r"\resizebox{\linewidth}{!}{%", r"\begin{tabular}{l" + "".join("|" + ("c" if checks is not None and gi == len(groups) - 1 else "r") * len(cs)
@@ -422,7 +422,7 @@ def main():
              (r"TabReD regression (test RMSE)", [d for d in rds if d in tabred])]
     std = pd.read_csv(ROOT / a.derived / "extra_label_std.csv").set_index("dataset")["label_std"].to_dict()
     n = lambda k: f"{k} seed" + ("s" if k > 1 else "")  # noqa: E731
-    Y, H = rf"\shortstack{{YDF\\{n(len(ydf_seeds))}}}", rf"\shortstack{{Hao\\{n(len(hao_seeds))}}}"
+    Y, H = rf"\shortstack{{YDF\\{n(len(ydf_seeds))}}}", rf"\shortstack{{Ours\\{n(len(hao_seeds))}}}"
     single_arms = [("SPO-GBT", "single:SPO", True), ("AA+SPO-GBT", "single:AA+SPO", True), ("AA-GBT", "single:AA", False)]
     dist_arms = [(f"SPO-GBT dist.\\ $W{{=}}{w}$", f"{w}:SPO", True) for w in (1, 4, 8, 16, 32)] + \
                 [(r"AA-GBT dist.\ $W{=}4$", "4:AA", False)]
@@ -439,7 +439,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     set_shapes(a.dataset_shapes, a.dataset_categoricals)
     set_shapes(a.wide_dataset_shapes, a.dataset_categoricals, set(wspec["datasets"]))
-    main_blocks = lambda sa: [(cols(sa, y, h), fold_n(spec), by_src, f"Mean ({len(ds)} SPAA datasets)", None, "spaa"),  # noqa: E731
+    main_blocks = lambda sa: [(cols(sa, y, h), fold_n(spec), by_src, f"Mean ({len(ds)} datasets)", None, "spaa"),  # noqa: E731
                               (cols(sa, wy, wh), fold_n(wspec), [(wlab, wds)], f"Mean ({len(wds)} wide datasets)", None, "wide")]
     (out / "table_accuracy_hao_vs_ydf_params_single_machine_body.tex").write_text(
         body(hdr, groups(single_arms), main_blocks(single_arms), None, setup, a.single_arraystretch, chk))  # no all-41 mean (user 2026-11-21)

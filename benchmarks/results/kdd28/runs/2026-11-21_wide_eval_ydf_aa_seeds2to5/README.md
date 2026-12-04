@@ -15,4 +15,4 @@ Measurement, stored once. Floats read it through their `inputs.txt`. Index and r
 - **Checks:** distributed AA test AUC is identical across seeds 1-5 and W in every cell (epsilon .940322, philippine per
   fold), as in the 765 SPAA dist AA cells. Single AA: epsilon identical across seeds, philippine varies (.8492-.8542)
 - **Raw cells:** gitignored `ariel_notes/results/2026-11-21_wide_eval_ydf_aa_seeds2to5/<box>/` (logs, models tarball)
-- **Read by:** tab:accuracy-where-spo-outperforms-aa and fig:accuracy-where-spo-outperforms-aa (`make_where_spo_beats_aa_hao_table.py`)
+- **Read by:** tab:naive-dist-spo-accuracy-diminishes and fig:accuracy-where-spo-outperforms-aa (`make_where_spo_beats_aa_hao_table.py`)

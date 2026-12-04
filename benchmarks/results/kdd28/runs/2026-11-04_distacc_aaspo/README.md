@@ -26,5 +26,5 @@ Measurement, stored once. Floats read it through their `inputs.txt`. Index and r
 - **Code:** driver `c3b01f56-dirty`, binaries built at e3279f20 (`bin_sha` 168e934e2d19)
 - **Raw cells:** box `~/results/2026-11-04_distacc_aaspo/` on EC2 ariel-dist-accuracy-1, mirrored (logs, models) to the
   gitignored `ariel_notes/results/2026-11-04_distacc_aaspo/box/`. REPLICABILITY §J
-- **Read by:** tab:accuracy-where-spo-outperforms-aa (`select_spo_advantage.py`), tab:accuracy-hao-vs-ydf-params-single-machine and
+- **Read by:** tab:naive-dist-spo-accuracy-diminishes (`select_spo_advantage.py`), tab:accuracy-hao-vs-ydf-params-single-machine and
   -distributed (exact300 = seed-1 Hao single SPO, aaspo = seed-1 YDF AA+SPO)

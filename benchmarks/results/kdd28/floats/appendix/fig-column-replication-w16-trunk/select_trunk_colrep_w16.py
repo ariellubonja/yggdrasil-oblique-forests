@@ -133,7 +133,7 @@ mm = pd.concat([mm[mm.dataset.isin(OLD_DS)], pd.DataFrame({"dataset": sorted(MIX
                 "single_aa": ma.groupby("dataset").test_auc.mean().reindex(sorted(MIX_DS)).values})], ignore_index=True)
 mm.to_csv(HERE / "derived/single_means.csv", index=False, float_format="%.10g")
 # SPO W = 1 / distributed AA means (W = 1 baseline figures, 2026-12-04): the table generator's trunk block
-w1 = pd.read_csv(ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived/trunk_w1_means.csv")
+w1 = pd.read_csv(ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived/trunk_w1_means.csv")
 if set(w1.dataset) != DS or w1.dataset.duplicated().any():
     sys.exit("ERROR: trunk_w1_means.csv trunks differ from the suite")
 w1.to_csv(HERE / "derived/w1_means.csv", index=False, float_format="%.10g")

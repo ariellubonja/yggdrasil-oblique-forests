@@ -110,7 +110,7 @@ def main():
             else:
                 cell[d, a] = ph(len(g), nf[d])
 
-    # color vs AA Native (AUC delta in 1e-3, blue = better), bold = row best, as tab:accuracy-where-spo-outperforms-aa
+    # color vs AA Native (AUC delta in 1e-3, blue = better), bold = row best, as tab:naive-dist-spo-accuracy-diminishes
 
     def paint(vals, txt):
         """vals: arm -> rounded value (complete cells only), txt: arm -> printed cell. Returns arm -> styled cell."""
@@ -149,7 +149,7 @@ def main():
              r"% gray k/n: folds present / expected, not yet complete (Mean row: complete datasets / all). dagger: no feature left"
              r" after dropping categoricals, AUC .5. --- = SPO has no native categorical splits",
              r"% color: AUC minus AA Native (blue better, red worse, full at 0.015), bold = row best",
-             r"% Mean: the cat_columns.json (SPAA eval) datasets only. Blocks after TabReD: planned_datasets.json, not run yet"]
+             r"% Mean: the cat_columns.json datasets only. Blocks after TabReD: planned_datasets.json, not run yet"]
     head = [r"\begin{tabular}{%s}" % spec, r"\toprule", " & " + top + r" \\", rules,
             "Dataset & " + " & ".join(f for _, g in GROUPS for _, f in g) + r" \\", r"\midrule"]
     names = [g for g, _ in groups]
@@ -166,7 +166,7 @@ def main():
             body.append(mpt.source_row(s, nc))
             body += [row(mpt.ds_label(d), lambda a, d=d: cell[d, a]) for d in dss]
         if k == len(paths):
-            body += [r"\midrule", row("Mean, SPAA eval" if planned else "Mean", mean_cell)]
+            body += [r"\midrule", row(f"Mean ({' and '.join(g for g, _ in mpt.sources(measured))})" if planned else "Mean", mean_cell)]
         body += [r"\bottomrule", r"\end{tabular}"]
         path.write_text(kdd28.add_setup("\n".join(body) + "\n", kdd28.setup_line(args.profile, ALLOWED)))
     for stale in set(out.parent.glob(out.name.replace("_body.tex", "_part*_body.tex"))) - set(paths):

@@ -1,6 +1,6 @@
 # runs/2026-12-01_trunk_mix_screen_spo_vs_aa_and_w4_to_w32_r0_hao
 
-Measurement, stored once. Read by tab:accuracy-where-spo-outperforms-aa (trunk block) and fig:accuracy-where-spo-outperforms-aa-trunk.
+Measurement, stored once. Read by tab:naive-dist-spo-accuracy-diminishes (trunk block) and fig:accuracy-where-spo-outperforms-aa-trunk.
 Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **Question:** which mixture trunks (sim = mix, the generator where naive distributed SPO-GBT loses most) pass rule F

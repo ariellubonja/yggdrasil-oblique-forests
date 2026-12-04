@@ -4,7 +4,7 @@
 all cells, panel titles give its R2 (computed here). Pair coverage = expected share of the C(F,2) column pairs that one
 worker holds together under the random placement (round-robin owners, lround(float32(r) * non-owned) random replicas).
 Inputs: derived/hao_cls/{colrep,r0,single,single_means}.csv + derived/hao_cls_w16_r0_to_50pct/colrep.csv of
-tab-accuracy-where-spo-outperforms-aa. Writes .dat files and a pgfplots body. The figure environment and caption live in
+tab-naive-dist-spo-accuracy-diminishes. Writes .dat files and a pgfplots body. The figure environment and caption live in
 main.tex. --w1_lines (2026-12-04): SPO W = 1 and distributed AA mean levels as two more lines.
 Usage, from anywhere: python3 <this file> [--datasets chart|trajectories] [--print_only] [--w1_lines]
 """
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "params"))
 import params as kdd28  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[5]
-DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived"
+DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived"
 EVAL = ROOT / "paper/distributed_spo_gbt_kdd28/figures/evaluation"
 CELLS = ROOT / ("ariel_notes/results/2026-12-01_colrep_per_dataset_accuracy_vs_pair_coverage_w4_to_w32_where_spo_beats_aa_hao/"
                 "cells.csv")  # analysis that produced the approved chart (gitignored): self-check only

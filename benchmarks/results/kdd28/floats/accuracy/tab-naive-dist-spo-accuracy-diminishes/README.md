@@ -1,10 +1,18 @@
-# tab:accuracy-where-spo-outperforms-aa
+# tab:naive-dist-spo-accuracy-diminishes
 
 Results behind the KDD28 floats below. Rebuild the bodies with the commands. Index and rules: `benchmarks/results/kdd28/README.md`.
 
-- **Labels:** `tab:accuracy-where-spo-outperforms-aa`, `fig:column-replication-w16-r0-to-50pct`, `fig:column-replication-w16-r0-to-50pct-regression`, `fig:column-replication-w16-r0-to-50pct-trajectories`, `fig:column-replication-w16-pair-coverage`, `fig:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa-regression` (2026-11-21), `fig:column-replication-where-spo-outperforms-aa`, `fig:column-replication-where-spo-outperforms-aa-regression` (2026-11-21) (section
+- **Labels:** `tab:naive-dist-spo-accuracy-diminishes`, `fig:column-replication-w16-r0-to-50pct`, `fig:column-replication-w16-r0-to-50pct-regression`, `fig:column-replication-w16-r0-to-50pct-trajectories`, `fig:column-replication-w16-pair-coverage`, `fig:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa-regression` (2026-11-21), `fig:column-replication-where-spo-outperforms-aa`, `fig:column-replication-where-spo-outperforms-aa-regression` (2026-11-21) (section
   `sec:accuracy-where-spo-outperforms-aa`, "Accuracy on Datasets Where SPO Outperforms AA"). Added 2026-11-06 (Overleaf 8c3e81d). Metric: test ROC AUC
 - **Status:** current (main body). Since 2026-12-01 the r = 0 subsection (table, trunk continuation, mean figures) sits in the Introduction, before "Current YDF Distributed GBT" (user: the paper's motivation).
+- **2026-12-04 (user requests): trunks merged, then split again.** Final state: per-block mean rows are gone. Table 1 holds the
+  natural sets with two means (21 classification, 6 regression, rows with every cell only) and the trunk continuation its own mean.
+  The AutoML rows got SPO W = 1 and AA W = 4 (shown at every W) from `runs/2026-12-03_colrep_w16_baselines_spo_w1_aa_w4_9sets_seeds1to5_hao/wr_cls`
+  and joined the classification mean figure (17 -> 21 sets). New blocks (not in means or figures): covertype, kick (BeyondArena),
+  prostate, top_tagging (wide-and-tall), mercedes, rossmann (BeyondArena regression), loan_default (wide-and-tall regression).
+  Single cells from their screens, SPO W = 16 = r = 0 of `runs/2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao`,
+  SPO W = 1 / AA W = 4 from the 2026-12-03 run (F >= 16 sets). Other cells empty (not run). Values match the 2026-12-03 README.
+  The three mean figures sit side by side under the trunk continuation. Overleaf d4e8978.
 - **2026-12-01 (user request, Overleaf 515d70a): CC18 duplicates dropped.** credit-g, jm1 and qsar-biodeg are both SPAA and CC18
   pass_rec rows (same data, other folds, checked: same rows up to category codes, jm1 5 rows, qsar 1 extra CC18 row). Only the
   SPAA rows stay, in the table (CC18 block 11 -> 8), the mean figures (20 -> 17 cls), every column-replication figure (24 -> 21
@@ -151,7 +159,7 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
 - **Generator:** the commands below, run from the repo root, write `_where_spo_outperforms_aa` bodies into the paper dir
 
 ```
-E=benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa
+E=benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes
 python3 $E/select_spo_advantage.py
 python3 benchmarks/src/distributed_spo_gbt/paper/tables/make_paper_tables.py --accuracy_csv $E/derived/distacc/results.csv --dataset_shapes $E/derived/spo_advantage_shapes.csv \
   --accuracy_note "IN-PROCESS reruns (workers = threads of one process): SPAA paper eval rows on AWS m7i.metal-24xl, wide dataset eval rows on c8i.metal-96xl; datasets where single SPO-GBT beats AA-GBT by >0.005 AUC" \

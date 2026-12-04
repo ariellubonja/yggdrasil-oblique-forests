@@ -3,7 +3,7 @@
 Measurement, stored once. Floats read it through their `inputs.txt`. Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **What:** column replication at W = 4/8/16/32 with r = 0.05, 0.1, ..., 0.5, 0.6, ..., 1.0 (user request 2026-11-21) on the 26
-  kdd28_hao `pass_rec` rows of tab:accuracy-where-spo-outperforms-aa. W = 4 holds only the new r (0.05, 0.15, ..., 0.45). The
+  kdd28_hao `pass_rec` rows of tab:naive-dist-spo-accuracy-diminishes. W = 4 holds only the new r (0.05, 0.15, ..., 0.45). The
   other W = 4 cells are in `2026-11-06_hao_seeds` / `2026-11-21_where_spo_beats_aa_cc18_reg_distributed`, skipped here with
   the driver's `--done_csvs`. r = 0 = the distributed SPO cell at the same W in those runs
 - **Files:** `<group>/seed<s>/<table>/results.csv`, s = 1-5, as the driver wrote them, all rc = 0, no duplicate
