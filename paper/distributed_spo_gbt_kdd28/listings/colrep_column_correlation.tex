@@ -1,0 +1,39 @@
+% Column correlation score and its replication gain (YDF fork, main @ 97699933). Real code, trimmed.
+% Source: benchmarks/src/distributed_spo_gbt/colrep_strategies/column_correlation.py and
+% paper/figures/make_col_correlation_vs_colrep_fig.py.
+\noindent\begin{minipage}[t]{0.49\textwidth}
+\vspace{0pt}
+\begin{lstlisting}[language=Python,basicstyle=\ttfamily\scriptsize,caption={Column score: max $|$Spearman$|$ to any other column.},label={code:colrep-column-correlation}]
+# Training fold only, NaN-free
+data = train_fold[numerical_columns]
+const = np.all(data == data[:1], axis=0)
+keep = np.flatnonzero(~const)   # constant: score -1
+r = np.column_stack([avg_ranks(data[:, j])
+                     for j in keep])
+rho = np.corrcoef(r, rowvar=False)
+np.fill_diagonal(rho, 0.0)
+best = np.abs(rho).max(axis=0)
+for j, v in zip(keep, best):
+    score[columns[j]] = v
+
+# As a placement arm: same allocator as
+# prior-model gain (rank_by_score)
+ranking[w] = sorted(C_w, key=lambda c: (-score[c], c))
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+\vspace{0pt}
+\begin{lstlisting}[language=Python,basicstyle=\ttfamily\scriptsize,caption={Dataset score vs.\ replication gain.},label={code:col-correlation-vs-colrep}]
+# x: mean over non-constant columns of score
+x[d] = mean(score[c] for c in kept_columns[d])
+for W in (4, 8, 16, 32):
+    for d in datasets:   # means over folds, seeds 1-5
+        if task == "cls":    # pts of test AUC
+            y[d] = 100 * (auc[d, W, 1.0] - auc[d, W, 0.0])
+        else:                # % test RMSE drop
+            y[d] = 100 * (rmse[d, W, 0.0] - rmse[d, W, 1.0]) \
+                       / rmse[d, W, 0.0]
+    rho, p = spearmanr(x, y)       # across datasets
+    slope, icept = np.polyfit(x, y, 1)   # dashed line
+\end{lstlisting}
+\end{minipage}

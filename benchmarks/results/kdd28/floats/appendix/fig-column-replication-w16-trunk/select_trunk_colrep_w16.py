@@ -7,7 +7,7 @@ r = 0.3..0.5). Skipped duplicate replica counts are filled from the cell they eq
 derived/single*.csv. The 21 mixture-screen trunks (2026-12-02): r > 0 from MIX_COL (colrep_w16_r0_to_50pct), r = 0 = the 16:SPO cell
 and single SPO / AA from MIX (distacc_stamped). Placement arms (2026-12-03): PLACE's prior_model_gain and column_correlation cells,
 r = 0.01..0.5, r = 0 = the random arm's r = 0 cell (its prior_r0 reruns must equal it). Writes
-derived/{colrep,r0,single,single_means}.csv and derived/placement.csv.gz. Run from the repo root."""
+derived/{colrep,r0,single,single_means,w1_means}.csv and derived/placement.csv.gz. Run from the repo root."""
 import pathlib
 import sys
 
@@ -132,5 +132,10 @@ mm = pd.concat([mm[mm.dataset.isin(OLD_DS)], pd.DataFrame({"dataset": sorted(MIX
                 "single_spo": ms.groupby("dataset").test_auc.mean().reindex(sorted(MIX_DS)).values,
                 "single_aa": ma.groupby("dataset").test_auc.mean().reindex(sorted(MIX_DS)).values})], ignore_index=True)
 mm.to_csv(HERE / "derived/single_means.csv", index=False, float_format="%.10g")
+# SPO W = 1 / distributed AA means (W = 1 baseline figures, 2026-12-04): the table generator's trunk block
+w1 = pd.read_csv(ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived/trunk_w1_means.csv")
+if set(w1.dataset) != DS or w1.dataset.duplicated().any():
+    sys.exit("ERROR: trunk_w1_means.csv trunks differ from the suite")
+w1.to_csv(HERE / "derived/w1_means.csv", index=False, float_format="%.10g")
 print(f"{len(col)} cells ({len(fills)} filled duplicates, {same} recorded cells equal their duplicate source), "
       f"{col.dataset.nunique()} trunks, r = {sorted(col.replication.unique())}")

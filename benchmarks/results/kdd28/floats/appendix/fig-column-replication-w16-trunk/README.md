@@ -2,7 +2,7 @@
 
 Results behind the KDD28 float below. Rebuild the body with the generator commands. Index and rules: `benchmarks/results/kdd28/README.md`.
 
-- **Labels:** `fig:column-replication-w16-trunk` (user request 2026-12-01: "separate figures for trunk"), in
+- **Labels:** `fig:column-replication-w16-trunk`, `fig:column-replication-w16-trunk-trajectories`, `fig:column-replication-w16-trunk-w1`, `fig:column-replication-w16-trunk-trajectories-w1` (W = 1 baselines, 2026-12-04: README of tab-accuracy-where-spo-outperforms-aa) (user request 2026-12-01: "separate figures for trunk"), in
   `sec:column-replication-w16-r0-to-50pct` after fig:column-replication-w16-pair-coverage (Overleaf c437ce7). Appendix tier
 - **Status:** generated 2026-12-01, in main.tex since 2026-12-01 (Overleaf c437ce7). 43 trunks since 2026-12-02 (Overleaf b63bbed). Placement arms since 2026-12-03 (Overleaf 9c4a98b, user OK for the footnote line)
 - **Profile:** `kdd28_hao.colrep_w16_r0_to_25pct`, `kdd28_hao.colrep_distacc_spo`, `kdd28_hao.colrep_w16_r0_to_50pct` and `kdd28_hao.distacc_spo` (distributed, random), `kdd28_hao.colrep_{prior_model_gain,column_correlation}_w16_r0_to_50pct` (placement), `kdd28_hao.distacc_single_spo`

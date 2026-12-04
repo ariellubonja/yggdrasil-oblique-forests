@@ -5,76 +5,95 @@
 \begin{figure*}[t]
 \begin{minipage}[t]{0.52\textwidth}
 \begin{lstlisting}
-// Worker: best oblique split per open node, using only the
-// numerical columns this worker owns (oblique.cc).
-for (node : open_nodes) {  // pre-sampled, per-node random stream
-  // P = GetNumProjections(F) per node in total, split over W workers.
+// Worker splitter: Very similar to single-machine SPO. Find best oblique split per open node (nodes active at this depth), using only the worker's numerical columns. Could reuse Single-machine if DatasetCacheReader and VerticalDataset is templated
+// oblique.cc::FindBestObliqueSplits()
+for (node : open_nodes) {
+  // P = GetNumProjections(F) per node in total, split over W workers. ~ P/W
   const int P = ProjectionsForWorker(GetNumProjections(dt_config, F),
                                      W, worker_idx);
+  // nnz
   const float density = density_factor / local_feats[node].size();
   for (int p = 0; p < P; ++p)
     SampleProjection(local_feats[node], density, &proj[node][p], &rng);
 }
-// Thread pool: one job per (node, projection chunk), big nodes first.
-ParallelFor(jobs, [&](Job job) {  // ScoreProjectionChunk
-  const int n = rows.size();      // the node's rows
+
+// Job = process a subset of each node's projections
+ParallelFor(jobs, [&](Job job) {
+  const int n = rows.size();      // active examples
   for (const auto& proj : job.projections) {
-    // ApplyProjection: gather owned columns, fp32 fma chain.
+    // ApplyProjection()
     for (int i = 0; i < n; ++i) {
       float value = 0;
       for (const auto& [column, weight] : proj)
         value = std::fma(column[rows[i]], weight, value);
-      records[i] = Pack(value, rows[i]);  // (value, row) sort key
+      // (value, row) pairs of the current projections, for sort
+      // Single-machine SPO-RF packs (value, label). // Here, Claude decided to do (value, row). TODO pack value-label
+      records[i] = Pack(value, rows[i]);
     }
     hwy::VQSort(records, n, hwy::SortAscending());
-    // Exact scan with the axis-aligned scorer
+    // Score projections (splitter_scanner.h::Score() - same as single-machine SPO/AA)
     initializer.InitFull(&pos); initializer.InitEmpty(&neg);
     for (int i = 0, num_pos = n; i < n; ++i, --num_pos) {
       const auto [value, row] = Unpack(records[i]);
-      if (i > 0 && value != prev &&
+      if (i > 0 && value != prev && // skip repeats
           num_pos >= min_examples && num_pos <= n - min_examples) {
         const double score = Score(initializer, pos, neg);
-        if (score > job.best.score)  // starts at the AA split's score
+        // if include_axis_aligned_splits (not impl. in Distributed), best.score is init. to AA score (i.e. AA splits would run also)
+        if (score > job.best.score)
           job.best = {proj, MidThreshold(prev, value),
-                      score, /*label stats of both children*/};
+                      score, /*other pos/neg metadata*/};
       }
       label_filler.Add(row, &neg); label_filler.Sub(row, &pos);
       prev = value;
-    }
-  }
-});
-// Per node: max score over chunks, ties to the lowest projection
-// index. Replaces the AA split only with a higher score.
+}}});
 \end{lstlisting}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.46\textwidth}
 \begin{lstlisting}
-// Worker.cc: FindSplits()
+// FindSplits()
 for (node : open_nodes)
-  // Manager's candidate features for this node; all owned here.
-  [other[node], numerical[node]] =
-      PartitionByType(request.features[node]);
-best = FindBestSplitsWithThreadPool(other);  // stock YDF, AA
-FindBestObliqueSplits(numerical, &best);     // left
-reply.splits = best;          // manager keeps the max over workers
+  // Manager pick candidate features (we use P=F so this N/A)
+  // drop non-numerical features (for AA if enabled)
 
-// Worker: EvaluateSplits (EvaluateObliqueSplits, oblique.cc).
-// Every worker holding all attributes of the winner (the
-// proposer, plus replica holders) computes the same bitmap.
-// The manager asks the lowest such worker for it.
-for (ex : examples) {
-  node = example_to_node[ex];
-  if (!winner[node].is_oblique()) continue;
-  if (!holds_all(winner[node])) continue;  // proposed elsewhere
-  float value = 0;
-  for (const auto& [column, weight] : winner[node].terms)
-    value = std::fma(column[ex], weight, value);
-  bitmap[node].Write(value >= winner[node].threshold);
+// Manager: send candidate features, wait, tracks best split.
+// ===========BARRIER 1===========
+winner = EmitFindSplits(features);
+  
+// same fn. as Distributed AA
+best = FindBestSplitsWithThreadPool(other); // on workers
+// New fn. bcs. Dist AA Presorts
+FindBestObliqueSplits(numerical, &best);     // on workers. see other panel
+
+// manager keeps the max per depth node over workers
+per_node_best_split = max(per_node_best_split, worker_per_node_splits)
+
+// Compute winning bitmap per node , in winning worker
+// Worker: oblique.cc::EvaluateObliqueSplits()
+// 1. Manager sends winning split, column_ids to all workers
+// ===========BARRIER 2===========
+EmitEvaluateSplits(splits_per_weak_models, distribute_manager, ...); // Triggers fn. below in each worker
+
+
+EvaluateSplits(...) {
+    for (ex : examples) {
+      node = example_to_node[ex];
+      if (!winner[node].is_oblique()) continue;
+      // 2. Workers ask: do I have all the columns to compute winning split? Yes: compute the bitmap (multiple workers can do this if using column replication) . Can be skipped, but workers are probably idle
+      if (!holds_all(winner[node])) continue;  // proposed elsewhere
+      // Apply Winning Projection
+      float value = 0;
+      for (const auto& [column, weight] : winner[node].terms)
+        value = std::fma(column[ex], weight, value);
+      // Return winning bitmap
+      bitmap[node].Write(value >= winner[node].threshold);
+    }
 }
-// Feature ownership is frozen: dynamic load balancing is off.
+// 3. Worker-to-worker winner broadcast
+// ===========BARRIER 3===========
+EmitShareSplits(winner);
 \end{lstlisting}
 \end{minipage}
-\caption{In-worker sparse oblique split search in the distributed GBT worker. Left: the per-node search over the worker's own numerical columns (projection sampling, projection evaluation, exact scan). Right: the manager and worker glue around it, and the bitmap evaluation by the proposing worker.}
+\caption{Distributed SPO split search implementation. \texttt{oblique.cc}: per-node projection building and scoring. Right: manager-worker interaction, and bitmap evaluation by the winning worker.}
 \Description{Pseudocode of the worker's oblique split search and bitmap evaluation.}
 \label{lst:in_worker_oblique}
 \end{figure*}

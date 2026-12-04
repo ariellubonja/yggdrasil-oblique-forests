@@ -50,8 +50,8 @@ PANEL = r"""\nextgroupplot[title={%(title)s}, xmin=%(x0)g, xmax=%(x1)g, xtick={0
 %(curve_entry)s"""
 MARKS = r"""\addplot[only marks, mark=*, mark size=1.3pt, mark options={fill=%(c)s, draw=white, line width=0.25pt}] table[x=%(x)s, y=level] {%(rel)s/points_%(f)s.dat};
 """
-LABELS = r"""\node[font=\scriptsize, text={rgb,255:red,204;green,0;blue,0}, anchor=west] at (axis cs:%(x1)g,0) {single AA};
-\node[font=\scriptsize, text={rgb,255:red,0;green,131;blue,0}, anchor=west] at (axis cs:%(x1)g,1) {single SPO};
+LABELS = r"""\node[font=\scriptsize, text={rgb,255:red,204;green,0;blue,0}, anchor=west] at (axis cs:%(x1)g,0) {%(aa)s};
+\node[font=\scriptsize, text={rgb,255:red,0;green,131;blue,0}, anchor=west] at (axis cs:%(x1)g,1) {%(spo)s};
 """  # right of the right panel, outside the points (clip mode=individual keeps them)
 TAIL = r"""\end{groupplot}
 \end{tikzpicture}
@@ -122,7 +122,7 @@ def seeds_balanced(df, label):
         sys.exit(f"ERROR {label}: unequal seed sets per (dataset, fold, r): {sets.value_counts().to_dict()}")
 
 
-def build(W=16, rmax=0.5):
+def build(W=16, rmax=0.5, baseline="single"):
     """One row per (dataset, r) at this W: level, F, pair coverage. Cells as analyze_pair_coverage.py build()."""
     c = checked(pd.read_csv(DER / "hao_cls/colrep.csv", low_memory=False).query("rc == 0"), COLREP_ARMS, "colrep W=4..32")
     fine = pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/colrep.csv", low_memory=False).query("rc == 0")
@@ -136,6 +136,10 @@ def build(W=16, rmax=0.5):
     sg = single.groupby("dataset").test_auc.mean().reindex(m.index)
     if not np.allclose(m.single_spo, sg, rtol=1e-9, atol=0):  # as make_column_replication_fig.py --aa_means
         sys.exit("ERROR single_means.csv single SPO differs from single.csv")
+    if baseline == "w1":  # SPO W = 1 / distributed AA references (2026-12-04), same datasets
+        w1 = pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/w1_means.csv").set_index("dataset")
+        keep = [d for d in m.index if d in w1.index]
+        m = pd.DataFrame({"single_spo": w1.w1_spo[keep], "single_aa": w1.dist_aa[keep]})  # column names = the reference used
     held = c.dropna(subset=["held_cols"])
     F_of = {d: sum(int(x.split("+")[0]) for x in v.split(";")) for d, v in held.groupby("dataset").held_cols.first().items()}
     bad = 0
@@ -198,13 +202,15 @@ def main():
     ap.add_argument("--profile", default="kdd28_hao")
     ap.add_argument("--width", default="6.8cm", help="axis width per panel (scale only axis): 2 panels + labels fit \\textwidth")
     ap.add_argument("--height", default="5.6cm")
+    ap.add_argument("--baseline", default="single", choices=["single", "w1"], help="w1: y between distributed AA (0) and SPO "
+                    "W = 1 (1), from hao_cls_w16_r0_to_50pct/w1_means.csv (sets without it, F < 16 ones, drop out). No self-check")
     ap.add_argument("--check_cells", default=str(CELLS), help="cells.csv of the approved chart ('' skips the self-check)")
     a = ap.parse_args()
-    t = build(W)
+    t = build(W, baseline=a.baseline)
     print("left out, F < %d: " % MIN_COLS + ", ".join(f"{d} ({f})" for d, f in t[t.F < MIN_COLS][["dataset", "F"]].drop_duplicates().values))
     t = t[~t.dataset.isin(NOISY) & (t.F >= MIN_COLS)]
     if a.datasets == "chart":
-        if a.check_cells:
+        if a.check_cells and a.baseline == "single":
             self_check(t, Path(a.check_cells))
     else:
         traj = set(pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/colrep.csv", usecols=["dataset"]).dataset)
@@ -242,7 +248,8 @@ def main():
         x0, x1 = -0.04 * xmax, 1.04 * xmax
         panels.append(PANEL % {"title": f"{title}: one curve explains {100 * R2[x]:.0f}\\%", "x0": x0, "x1": x1, "xmax": xmax,
                                "xstep": xstep, "xlabel": xlabel, "rel": rel, "x": x, "marks": marks,
-                               "labels": LABELS % {"x1": x1} if i == 1 else "",
+                               "labels": LABELS % {"x1": x1, "aa": "AA $W{=}1$" if a.baseline == "w1" else "single AA",
+                                                   "spo": "SPO $W{=}1$" if a.baseline == "w1" else "single SPO"} if i == 1 else "",
                                "legend": legend if i == 0 else ", clip mode=individual",
                                "curve_entry": r"\addlegendentry{one common curve}" + "\n" if i == 0 else ""})
     body = HEAD % {"w": a.width, "h": a.height, "y0": y0, "y1": y1} + "".join(panels) + TAIL

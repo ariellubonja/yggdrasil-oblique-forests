@@ -5,7 +5,8 @@ r = 0.05..0.25), skipped duplicate cells filled from the cell they equal. r0/sin
 derived/hao_{cls,reg}/ (select_where_spo_beats_aa_hao.py). Since 2026-12-02 also the 4 wide real sets (WR + N3 W = 16 cells) and
 the BeyondArena / wide-and-tall picks (NEW2: r = 0 = their colrep r = 0 or reg_dist 16:SPO cells, single SPO / AA = the screens).
 placement = prior_model_gain and column_correlation arms (r = 0.01..0.25), every set but NO_PLACEMENT. Since 2026-12-03 sets
-with F < 16 columns are dropped (user: idle workers at W = 16), F = the cells' held_cols, listed in w16_columns.csv. Run from the repo root."""
+with F < 16 columns are dropped (user: idle workers at W = 16), F = the cells' held_cols, listed in w16_columns.csv.
+w1_means (2026-12-04) = SPO W = 1 / distributed AA means: derived/w1_means.csv (table rows) + W1RUN (the other sets). Run from the repo root."""
 import argparse
 import pathlib
 import sys
@@ -28,6 +29,12 @@ WR = RUNS / "2026-12-01_colrep_w16_r0_to_25pct_random_and_placement_madeline_jas
 N3 = RUNS / "2026-11-22_colrep_w4_to_w32_r5pct_madeline_jasmine_fabert_robert_hao"  # wide real W = 16 cells at the 0.05 steps
 SCR = {"kdd28_beyondarena_candidates": RUNS / "2026-11-30_beyondarena_candidates_spo_vs_aa_hao/cells",
        "kdd28_wide_tall_candidates": RUNS / "2026-11-23_wide_tall_candidates_spo_vs_aa_hao/cells"}  # single SPO / AA
+W1RUN = RUNS / "2026-12-03_colrep_w16_baselines_spo_w1_aa_w4_9sets_seeds1to5_hao"  # SPO W = 1 + AA W = 4 of the sets the table lacks
+# W1RUN group -> (table, eval suite, task); AA is W-invariant (W1RUN README), so its W = 4 cells are the W = 1 AA reference
+W1G = {"wr_cls": ("distacc_stamped", "kdd28_wide_real_candidates", "cls"), "ba_cls": ("distacc_stamped", "kdd28_beyondarena_candidates", "cls"),
+       "wt_prostate": ("distacc_stamped", "kdd28_wide_tall_candidates", "cls"), "wt_toptag": ("distacc_stamped", "kdd28_wide_tall_candidates", "cls"),
+       "ba_reg": ("reg_dist", "kdd28_beyondarena_candidates", "reg"), "wt_reg": ("reg_dist", "kdd28_wide_tall_candidates", "reg")}
+W1_TABLE = HERE / "derived/w1_means.csv"  # make_where_spo_beats_aa_hao_table.py: SPO W = 1 / distributed AA of the table rows
 NO_PLACEMENT = {"top_tagging", "prostate"}  # placement arms not run (cost, user decision pending 2026-12-02)
 # new picks: group -> (table, eval suite, task, datasets); r <= 0.25 in NEW2/<g>, r = 0.3..0.5 in NEW2/<g>_r30_to_50
 NP = {"ba_cls": ("colrep_distacc_stamped", "kdd28_beyondarena_candidates", "cls", ["covertype", "kick"]),
@@ -157,6 +164,30 @@ def new_picks(rmax):
     return col, r0, sg, mm
 
 
+def w1_means():
+    """dataset, task, w1_spo, dist_aa (fold-then-seed means) of W1RUN, each driver CSV checked on its suite and profile."""
+    out = []
+    for g, (t, suite, task) in W1G.items():
+        met = "test_auc" if task == "cls" else "test_rmse"
+        a = pd.concat([pd.read_csv(W1RUN / f"{g}/spo_w1/seed{s}/{t}/results.csv") for s in S]).query("rc == 0")
+        b = pd.concat([pd.read_csv(W1RUN / f"{g}/aa_w4/seed{s}/{t}/results.csv") for s in S]).query("rc == 0")
+        a = checked(a, suite, "distacc_spo", f"{g} SPO W=1")
+        kdd28._declare_eval(suite, __file__)
+        kdd28._EVAL["subset"] = set(b.dataset)
+        kdd28.check_frame(b, "kdd28_ydf", ["distacc_aa"], f"{g} AA W=4")
+        kdd28._EVAL["subset"] = None
+        if set(a.arm) != {"1:SPO"} or set(b.arm) != {"4:AA"} or set(a.dataset) != set(b.dataset):
+            sys.exit(f"ERROR {g}: arms {set(a.arm)} {set(b.arm)} or datasets differ")
+        for y in (a, b):
+            n = y.groupby("dataset").fold.nunique()
+            if y.duplicated(["dataset", "fold", "seed"]).any() or (y.groupby("dataset").size() != n * len(S)).any():
+                sys.exit(f"ERROR {g}: W = 1 cells not complete folds x seeds {list(S)}")
+        for d in sorted(set(a.dataset)):
+            mean = lambda y: y[y.dataset == d].groupby("fold")[met].mean().mean()  # noqa: E731
+            out.append({"dataset": d, "task": task, "w1_spo": mean(a), "dist_aa": mean(b)})
+    return pd.DataFrame(out)
+
+
 def main():
     out = {"cls": [], "reg": []}
     skips = {"cls": [], "reg": []}
@@ -166,6 +197,7 @@ def main():
     extra = [r for r in EXTRA if r <= a.rmax]
     grid = GRID + extra
     np_col, np_r0, np_sg, np_mm = new_picks(a.rmax)
+    w1_new = w1_means()
     for g, (t, suite, task) in G.items():
         for s in S:
             nd, od = (WR / f"random/seed{s}", N3 / f"seed{s}") if g == "wr" else (NEW / f"{g}/seed{s}", OLD / f"{g}/seed{s}")
@@ -240,6 +272,10 @@ def main():
         assert set(sm.dataset) == ds and set(r0.dataset) == ds, f"{task}: r0 or single means miss datasets"
         assert not sm.dataset.duplicated().any() and not r0.duplicated(["dataset", "fold", "seed"]).any(), f"{task}: dup"
         sm.to_csv(o / "single_means.csv", index=False, float_format="%.8f")
+        w1 = pd.concat([pd.read_csv(W1_TABLE).query("task == @task"), w1_new.query("task == @task")])
+        w1 = w1[w1.dataset.isin(ds)]
+        assert set(w1.dataset) == ds and not w1.dataset.duplicated().any(), f"{task}: W = 1 means miss or repeat datasets"
+        w1.to_csv(o / "w1_means.csv", index=False, float_format="%.8f")
         print(f"wrote {o}: colrep {len(x)} rows ({len(fill)} filled duplicates), r0 {len(r0)}, {len(ds)} datasets")
         pl, nf = placement(task, ds, r0)
         pl.to_csv(o / "placement.csv", index=False)

@@ -1,5 +1,5 @@
 """KDD28 per-dataset column-replication trajectories: one small panel per dataset, x = r, y = test AUC (classification) or
-test RMSE (regression), mean over folds and seeds, step line + band = +-1 SE over seed means. y ticks = single AA, single SPO.
+test RMSE (regression), mean over folds and seeds, step line + band = +-1 SE over seed means. y ticks = single AA, single SPO (--baseline w1: distributed AA, SPO W = 1).
 Inputs: derived/hao_{cls,reg}_w16_r0_to_50pct/ of tab-accuracy-where-spo-outperforms-aa (select_colrep_w16_r0_to_25pct_hao.py
 --rmax 0.5), or with --trunk fig-column-replication-w16-trunk/derived/ (classification only, placement to r = 0.5, shape from
 the trunk name). Writes .dat files and a pgfplots body. The figure environment and caption live in main.tex.
@@ -59,7 +59,7 @@ TRUNK_DER = ROOT / "benchmarks/results/kdd28/floats/appendix/fig-column-replicat
 TRUNK = {"colrep": COLREP_ARMS + ["colrep_distacc_spo"], "r0": ["colrep_distacc_spo", "distacc_spo"],
          "extra": ["colrep_prior_model_gain_w16_r0_to_50pct", "colrep_column_correlation_w16_r0_to_50pct"]}
 TRUNK_NAME = r"trunk_(mix|shift)_n(\d+)_f(\d+)_k(\d+)_auc(\d+)_rho(\d+)"
-CFG = {"trunk": False}
+CFG = {"trunk": False, "baseline": "single"}
 XLINE = r"""\addplot[%(sty)s, const plot, mark=*, mark size=0.5pt, mark repeat=1000, mark phase=%(n)d] table[x=r, y=g] {%(rel)s/%(f)s_%(st)s.dat};
 """
 LEGEND = r"""\nextgroupplot[hide axis, xmin=0, xmax=1, ymin=0, ymax=1, legend style={font=\tiny, draw=none, at={(0,0.5)}, anchor=west}, legend cell align=left]
@@ -113,6 +113,11 @@ def load(task, rmax):
     if sets.nunique() != 1:
         sys.exit(f"ERROR {task}: unequal seed sets per cell")
     sm = pd.read_csv(d / "single_means.csv").set_index("dataset")
+    if CFG["baseline"] == "w1":  # SPO W = 1 / distributed AA reference lines (2026-12-04), from the select scripts' w1_means.csv
+        w1 = pd.read_csv(d / "w1_means.csv").set_index("dataset")
+        if set(w1.index) != set(sm.index):
+            sys.exit(f"ERROR {task}: w1_means.csv datasets differ from single_means.csv")
+        sm = pd.DataFrame({"single_spo": w1.w1_spo, "single_aa": w1.dist_aa})  # column names = the reference used
     ps = x.groupby(["dataset", "replication", "seed"])[m].mean().reset_index()  # fold mean per seed
     g = x.groupby(["dataset", "replication"])[m].mean().unstack()
     se = ps.groupby(["dataset", "replication"])[m].agg(lambda v: v.std(ddof=1) / np.sqrt(len(v))).unstack()
@@ -170,13 +175,15 @@ def main():
     ap.add_argument("--profile", default="kdd28_hao")
     ap.add_argument("--extra", action="store_true", help="add the prior_model_gain and column_correlation arms (placement.csv)")
     ap.add_argument("--width", default="1.8cm", help="axis width per panel (scale only axis): 7 panels + seps fit \\textwidth")
+    ap.add_argument("--baseline", default="single", choices=["single", "w1"], help="reference lines: single machine, or SPO W = 1 "
+                    "and distributed AA (w1_means.csv)")
     ap.add_argument("--trunk", action="store_true", help="the 43 trunks of fig:column-replication-w16-trunk (classification only)")
     ap.add_argument("--dataset_list", default="", help="cls=<name>@<v>,reg=<name>@<v>: dataset_lists.json pins the "
                     "rows must cover exactly (exit 2 on a gap)")
     ap.add_argument("--extra_dataset_list", default="", help="cls=<name>@<v>,...: pins of the placement rows when they cover "
                     "fewer sets (panels without them show the random arm only)")
     a = ap.parse_args()
-    CFG["trunk"] = a.trunk
+    CFG["trunk"], CFG["baseline"] = a.trunk, a.baseline
     PINS.update(kv.split("=", 1) for kv in a.dataset_list.split(",") if kv)
     XPINS.update(kv.split("=", 1) for kv in a.extra_dataset_list.split(",") if kv)
     out = EVAL / f"column_replication{a.suffix}"

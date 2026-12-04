@@ -87,6 +87,7 @@ def block_rows(stats, folds, by_source, mean_name, scale):
 
 
 MEANS = "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-where-spo-outperforms-aa/derived/single_machine_means.csv"
+W1_MEANS = MEANS.replace("single_machine_means", "w1_means")  # SPO W = 1 / distributed AA means, colrep W = 1 baseline figures
 FIG_GEN = GEN.replace("regenerate", "figure body; regenerate")
 
 
@@ -133,6 +134,8 @@ def main():
     ap.add_argument("--beats_aa", default=hv.FLOAT + "/derived/spo_clearly_beats_aa_per_dataset.csv")
     ap.add_argument("--profile_rows", default=hv.HAO, help="profile whose pass_rec rows make the table")
     ap.add_argument("--means_csv", default=MEANS, help="per-dataset single-machine SPO/AA means (read by the colrep figure)")
+    ap.add_argument("--w1_means_csv", default=W1_MEANS, help="per-dataset SPO W = 1 / distributed AA means (colrep figures "
+                    "with W = 1 baselines), trunks in trunk_<name>")
     ap.add_argument("--arraystretch", type=float, default=0.8, help="row height factor (local to the float's minipage)")
     ap.add_argument("--automl_eval_suite", default="kdd28_wide_real_candidates",
                     help="AutoML block (the wide real-dataset screen's selected sets), empty string = no block")
@@ -247,6 +250,12 @@ def main():
                   for task, parts in (("cls", cls_parts), ("reg", reg_parts)) for st, ds, _ in parts for d in ds]
                  ).to_csv(hv.ROOT / a.means_csv, index=False, float_format="%.10g")
     print(f"wrote {a.means_csv}")
+    w1_rows = lambda parts, task, ren: [{"dataset": ren(st, d), "task": task, "w1_spo": st[lab["1:SPO"]].loc[d, "mean"],  # noqa: E731
+                                         "dist_aa": st[lab["1:AA"]].loc[d, "mean"]} for st, ds, _ in parts for d in ds]
+    ren = lambda st, d: d + (" (CC18)" if any(st is s for s in cc18) else "")  # noqa: E731
+    pd.DataFrame(w1_rows(cls_parts, "cls", ren) + w1_rows(reg_parts, "reg", ren)).to_csv(hv.ROOT / a.w1_means_csv, index=False,
+                                                                                        float_format="%.10g")
+    print(f"wrote {a.w1_means_csv}")
     fig = pathlib.Path(a.out).parent / "figures" / "evaluation"
     for name, parts, rmse, yl in (("accuracy", cls_parts, False, "Mean test ROC AUC"),
                                   ("rmse", reg_parts, True, "Mean test RMSE / label std")):
@@ -270,6 +279,10 @@ def main():
         out = pathlib.Path(a.out) / "table_dist_accuracy_where_spo_outperforms_aa_trunk_body.tex"
         out.write_text(kdd28.add_setup(GEN + hv.PM + tsrc + "\n".join(head + trows + [r"\bottomrule", r"\end{tabular}}"]) + "\n", tsetup))
         print(f"wrote {out}: {len(tds)} trunks")
+        tw = pathlib.Path(a.w1_means_csv)
+        tw = tw.with_name("trunk_" + tw.name)
+        pd.DataFrame(w1_rows([(tst, tds, None)], "cls", lambda st, d: d)).to_csv(hv.ROOT / tw, index=False, float_format="%.10g")
+        print(f"wrote {tw}")
         f = fig / "fig_dist_accuracy_mean_where_spo_outperforms_aa_trunk_body.tex"
         f.write_text(kdd28.add_setup(FIG_GEN + tsrc + mean_figure([(tst, tds, None)], False, "Mean test ROC AUC"), tsetup))
         print(f"wrote {f}: {len(tds)} trunks")

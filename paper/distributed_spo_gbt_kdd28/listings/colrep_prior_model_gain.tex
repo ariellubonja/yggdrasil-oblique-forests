@@ -1,0 +1,21 @@
+% Placement by prior-model gain (YDF fork, main @ 97699933). Real code, trimmed. Source:
+% benchmarks/src/distributed_spo_gbt/colrep_strategies/{prior_model_gain,allocators}.py
+% and learner/distributed_gradient_boosted_trees/column_placement.cc (SetReplicasFromRankings).
+\begin{lstlisting}[language=Python,basicstyle=\ttfamily\scriptsize,caption={Prior-model-gain placement, as tested.},label={code:colrep-prior-model-gain}]
+# Tested: the r=0 run, same W/fold/seed. Online: not built
+def score(model, first_trees=0):      # first_trees = T0
+    gain = {c: 0.0 for c in numerical_columns}
+    for tree, cols, g in splits(model):  # g = s * n
+        if first_trees and tree >= first_trees: continue
+        for c in cols:            # equal share per column
+            gain[c] += g / len(cols)
+    return gain
+# rank_by_score: worker w ranks all its candidates C_w
+for w in range(W):
+    C_w = [c for c in numerical_columns if owner[c] != w]
+    ranking[w] = sorted(C_w, key=lambda c: (-gain[c], c))
+# Binary keeps the prefix, n = lround(r*|C_w|) as random:
+#   replicas[w].assign(rankings[w].begin(),
+#       rankings[w].begin() + NumColumnReplicas(r, |C_w|));
+# Variants: strided (G[w], G[w+W], ...), blocked (worker 0)
+\end{lstlisting}
