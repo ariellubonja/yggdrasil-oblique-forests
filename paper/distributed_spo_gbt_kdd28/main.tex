@@ -150,13 +150,20 @@
 
 \section{Work log - Weekly TODOs}
 
+\textbf{\textit{Ariel TODOs by Dec-7} - Replicate ColRep results on Single-machine SPO by Biasing}
+
+\begin{todolist}
+    \item Can we bias single-machine SPO to get the same results much faster?
+    \item \textbf{Concern: current Prior Model implementation requires full pre-training}
+\end{todolist}
+
 \textbf{\textit{Ariel TODOs by Dec-3} - Initial Partitioning Strategies Results}
 
 \begin{todolist}
     \item [\done] Add HIGGS, SUSY, Youtube. None pass SPO > AA gate.
     \item MORF on Youtube-8m
     \item [\done] Col-Rep results for Prior-tree gain and Correlated columns together $W=16$. Sec.~\ref{sec:column-replication-w16-r0-to-50pct}
-    \item Interpret results, propose next steps
+    \item [\done] Use $W=1$ as reference instead of single-machine. Looks identical - very slightly cleaner. Section~\ref{sec:column-replication-w16-w1-baselines}
 \end{todolist}
 
 \textbf{\textit{Ariel TODOs by Nov-30} - Various Partitioning Strategies}
@@ -261,9 +268,9 @@ Tradeoff of Extra memory vs. Accuracy: policy × amount (e.g. 120 \% storage) vs
 
 % Being excellent at the unfashionable-but-used thing is a good position, but only if you stay literate in the fashionable thing — which is what the 20% buys you. 20% on tabular llm - to GBT dynamic
 
-Distributed Tree training offers two main advantages: training on very large data ($>$100m examples+) that does not fit in a single machine's memory, and distributed hyperparameter tuning. 
+Distributed Tree training offers two main advantages: training on very large data ($>$100m examples+) that does not fit in a single machine's memory (i.e. more memory), and faster training due to more compute resources (e.g. distributed hyperparameter tuning).
 
-To our knowledge, no distributed tree learner searches sparse oblique splits when no worker holds every feature, which is what this paper does. This severely limits Sparse Oblique methods to datasets that are limited to a single machine. AutoML frequently selects SPO-GBT as the best method.
+To our knowledge, no distributed sparse oblique learner exists. Implementing this is non-trivial because at each node, SPO picks a uniform random subset of features, so any feature is equally likely to be picked. This is a problem in the distributed setting, as the dataset is typically distributed by column (e.g. YDF~\cite{ydf}), where each worker has a subset of columns. therefore  searches sparse oblique splits when no worker holds every feature, which is what this paper does. This severely limits Sparse Oblique methods to datasets that are limited to a single machine. AutoML frequently selects SPO-GBT as the best method.
 
 YDF has support for distributed training GBTs~\cite{ydf,guillamebert2018exact}: the distribution is among the features, i.e. different workers handle different features. This allows us to train on very large (deep \& wide) datasets, because each worker just needs (roughly) enough memory to hold the label column and the feature column. 
 
@@ -506,6 +513,7 @@ SPO uses \textbf{Hao's parameters}, AA doesn't change whether Hao or YDF default
 
 \subsection{Accuracy Benefit of Column Replication at $W=16$}
 \label{sec:column-replication-w16-r0-to-50pct}
+\label{sec:column-replication-w16-w1-baselines}% agent-added 2026-12-04: W = 1 lines now in this section's floats
 
 In this section we try 3 column replication strategies and measure their performance against single-machine SPO. Random randomly picks columns to copy to multiple workers based on $r$. Previous Model picks these replication targets as described in section~\ref{sec:tree_i-1_col_replication}. Correlation adds the correlated columns \textbf{together}. 
 
@@ -570,73 +578,6 @@ In this section we try 3 column replication strategies and measure their perform
 \Description{43 small panels, one per synthetic trunk, test AUC vs. column replication r.}
 \label{fig:column-replication-w16-trunk-trajectories}
 \par\smallskip\raggedright\footnotesize The 43 trunks of Figure~\ref{fig:column-replication-w16-trunk}. Lines, band and y ticks as in Figure~\ref{fig:column-replication-w16-r0-to-50pct-trajectories}. Title: generator (shift or mix), informative columns $k$, Bayes AUC, then (rows, columns, categorical columns). Sorted by number of columns, descending, then mixture first, $k$, rows, Bayes AUC. Placement lines run to $r = 0.5$ on all 43 trunks.
-\end{minipage}
-}]
-
-\twocolumn[{\floatblock
-\subsection{Column Replication at $W=16$ against $W=1$ Baselines}
-\label{sec:column-replication-w16-w1-baselines}
-% agent-added 2026-12-04 (user request): the floats of Sec. column-replication-w16-r0-to-50pct, references SPO W = 1 and distributed AA
-\par\medskip
-\edef\colrepw{\the\dimexpr0.35\textwidth\relax}%
-\noindent\begin{minipage}[t]{0.49\textwidth}
-\captionsetup{type=figure}
-\centering
-\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_w1_body}\end{minipage}}
-\caption{Classification: $\Delta$ test AUC vs.\ column replication $r \le 0.5$ at $W=16$, against SPO $W=1$.}
-\Description{Column-replication panel at W=16 for r from 0 to 0.5, classification, deltas against distributed SPO at W=1.}
-\label{fig:column-replication-w16-r0-to-50pct-w1}
-\par\smallskip\raggedright\footnotesize As Figure~\ref{fig:column-replication-w16-r0-to-50pct}, with $\Delta$ vs.\ distributed SPO at $W=1$ instead of single-machine SPO. AA: distributed AA, identical at every $W$.
-\end{minipage}\hfill
-\begin{minipage}[t]{0.49\textwidth}
-\captionsetup{type=figure}
-\centering
-\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_regression_w1_body}\end{minipage}}
-\caption{Relative $\Delta$ test RMSE vs.\ column replication $r \le 0.5$ at $W=16$, against SPO $W=1$.}
-\Description{Column-replication panel at W=16 for r from 0 to 0.5, regression, relative to distributed SPO at W=1.}
-\label{fig:column-replication-w16-r0-to-50pct-regression-w1}
-\par\smallskip\raggedright\footnotesize As Figure~\ref{fig:column-replication-w16-r0-to-50pct-regression}, RMSE relative to SPO-GBT at $W=1$, in \%. Positive = worse.
-\end{minipage}
-\par\bigskip
-\noindent\begin{minipage}{\textwidth}
-\captionsetup{type=figure}
-\centering\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_trajectories_w1_body}
-\caption{Per-dataset test AUC (blue) and test RMSE (orange) vs.\ column replication $r \le 0.5$ at $W=16$, $W=1$ references.}
-\Description{26 small panels, one per dataset, test AUC or RMSE vs. column replication r, reference lines at distributed SPO W=1 and distributed AA.}
-\label{fig:column-replication-w16-r0-to-50pct-trajectories-w1}
-\par\smallskip\raggedright\footnotesize As Figure~\ref{fig:column-replication-w16-r0-to-50pct-trajectories}. Green dashed: SPO $W=1$, red dotted: distributed AA, their values are the y ticks.
-\end{minipage}
-}]
-
-\twocolumn[{\floatblock
-\noindent\begin{minipage}{\textwidth}
-\captionsetup{type=figure}
-\centering\input{figures/evaluation/fig_column_replication_w16_pair_coverage_w1_body}
-\caption{Share of the SPO-over-AA edge kept vs.\ $r$ and vs.\ pair coverage, $W=1$ references.}
-\Description{Two scatter panels with a shared y axis: the W=16 classification cells against column replication r and against pair coverage, edge measured between distributed AA and distributed SPO at W=1.}
-\label{fig:column-replication-w16-pair-coverage-w1}
-\par\smallskip\raggedright\footnotesize As Figure~\ref{fig:column-replication-w16-pair-coverage}, with y = (distributed $-$ AA) / (SPO $W{=}1$ $-$ AA), AA = distributed AA.
-\end{minipage}
-}]
-
-\begin{figure}[t]
-\edef\colrepw{\the\dimexpr0.35\textwidth\relax}%
-\centering
-\resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_trunk_w1_body}\end{minipage}}
-\caption{Trunks: $\Delta$ test AUC vs.\ column replication at $W=16$, against SPO $W=1$.}
-\Description{Column-replication panel at W=16 for r from 0 to 0.5 on the 43 synthetic trunks, deltas against distributed SPO at W=1.}
-\label{fig:column-replication-w16-trunk-w1}
-\par\smallskip\raggedright\footnotesize As Figure~\ref{fig:column-replication-w16-trunk}, with $\Delta$ vs.\ SPO $W=1$. AA: distributed AA.
-\end{figure}
-
-\twocolumn[{\floatblock
-\noindent\begin{minipage}{\textwidth}
-\captionsetup{type=figure}
-\centering\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_trunk_trajectories_w1_body}
-\caption{Trunks: per-dataset test AUC vs.\ column replication $r \le 0.5$ at $W=16$, $W=1$ references.}
-\Description{43 small panels, one per synthetic trunk, test AUC vs. column replication r, reference lines at distributed SPO W=1 and distributed AA.}
-\label{fig:column-replication-w16-trunk-trajectories-w1}
-\par\smallskip\raggedright\footnotesize As Figure~\ref{fig:column-replication-w16-trunk-trajectories}. Green dashed: SPO $W=1$, red dotted: distributed AA.
 \end{minipage}
 }]
 

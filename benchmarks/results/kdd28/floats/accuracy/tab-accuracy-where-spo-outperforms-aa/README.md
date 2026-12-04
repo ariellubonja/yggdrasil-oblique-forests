@@ -2,7 +2,7 @@
 
 Results behind the KDD28 floats below. Rebuild the bodies with the commands. Index and rules: `benchmarks/results/kdd28/README.md`.
 
-- **Labels:** `tab:accuracy-where-spo-outperforms-aa`, `fig:column-replication-w16-r0-to-50pct`, `fig:column-replication-w16-r0-to-50pct-regression`, `fig:column-replication-w16-r0-to-50pct-trajectories`, `fig:column-replication-w16-pair-coverage`, `fig:column-replication-w16-r0-to-50pct-w1`, `fig:column-replication-w16-r0-to-50pct-regression-w1`, `fig:column-replication-w16-r0-to-50pct-trajectories-w1`, `fig:column-replication-w16-pair-coverage-w1` (2026-12-04), `fig:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa-regression` (2026-11-21), `fig:column-replication-where-spo-outperforms-aa`, `fig:column-replication-where-spo-outperforms-aa-regression` (2026-11-21) (section
+- **Labels:** `tab:accuracy-where-spo-outperforms-aa`, `fig:column-replication-w16-r0-to-50pct`, `fig:column-replication-w16-r0-to-50pct-regression`, `fig:column-replication-w16-r0-to-50pct-trajectories`, `fig:column-replication-w16-pair-coverage`, `fig:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa-regression` (2026-11-21), `fig:column-replication-where-spo-outperforms-aa`, `fig:column-replication-where-spo-outperforms-aa-regression` (2026-11-21) (section
   `sec:accuracy-where-spo-outperforms-aa`, "Accuracy on Datasets Where SPO Outperforms AA"). Added 2026-11-06 (Overleaf 8c3e81d). Metric: test ROC AUC
 - **Status:** current (main body). Since 2026-12-01 the r = 0 subsection (table, trunk continuation, mean figures) sits in the Introduction, before "Current YDF Distributed GBT" (user: the paper's motivation).
 - **2026-12-01 (user request, Overleaf 515d70a): CC18 duplicates dropped.** credit-g, jm1 and qsar-biodeg are both SPAA and CC18
@@ -65,20 +65,23 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
   had stopped on the 2026-12-02 kick rows). The driver (`run_kdd28_ydf_ec2.py`) drops every column-replication cell with F < W and prints a NOTE.
   Captions (user request, Overleaf e5fe27d): dataset counts only, dropped-set mentions removed. Regression panel since Overleaf 2fed94f:
   `--top_ylim=-1,9` (was -1,6) so the legend clears the AA label (+4.81 now), `--clip 6` unchanged.
-- **sec:column-replication-w16-w1-baselines (2026-12-04, user request "duplicates of the results but with W=1", Overleaf 63e7739):**
-  the 6 floats of sec:column-replication-w16-r0-to-50pct again, labels `<label>-w1` (fig:column-replication-w16-r0-to-50pct-w1,
-  -regression-w1, -trajectories-w1, fig:column-replication-w16-pair-coverage-w1, fig:column-replication-w16-trunk-w1,
-  -trunk-trajectories-w1), with SPO W = 1 and distributed AA as references instead of single-machine SPO / AA. AA is W-invariant
-  (550 / 550 cls and 150 / 150 reg keys identical at W = 1..32), so the AA W = 4 cells stand for W = 1 where only those exist.
-  Inputs: `derived/w1_means.csv` and `derived/trunk_w1_means.csv` (`make_where_spo_beats_aa_hao_table.py`, the table's 1:SPO / 1:AA
-  columns, existing outputs byte-identical), `select_colrep_w16_r0_to_25pct_hao.py --rmax 0.5` adds
-  `runs/2026-12-03_colrep_w16_baselines_spo_w1_aa_w4_9sets_seeds1to5_hao` (the 9 sets the table lacks) into
-  `derived/hao_{cls,reg}_w16_r0_to_50pct/w1_means.csv`, `select_trunk_colrep_w16.py` copies the trunk file. Bodies: `bash
-  $E/make_w16_colrep_figures.sh` rebuilds the 6 current floats byte-identically, `... w1` the duplicates (generators: `--w1_means`,
-  trajectories / pair coverage `--baseline w1`, legend place `south left`, regression `--top_ylim=-1,11` for the AA label at +5.1 %).
-  W = 1 vs single, per dataset: SPO within +-0.7 AUC pts (mean -0.004), AA within +-0.8 (mean +0.001), trunks within +-0.3. So the
-  classification and trunk mean lines barely move (r = 0: -1.10 / -0.84 pts both ways, AA -1.72 / -2.42). Regression: r = 0 +3.06 %
-  (single: +2.74), AA +5.11 % (single +4.81). Pair coverage R2 0.55 / 0.76 (single: 0.57 / 0.73), 19 sets.
+- **W = 1 lines in the 6 W = 16 floats (2026-12-04, user requests "duplicates of the results but with W=1", then "add the W=1 lines
+  beside the existing single-machine baseline figs and drop the new dedicated w=1 sections", Overleaf b2fc3cc + 914438c, legends c0f459f):** each of
+  fig:column-replication-w16-r0-to-50pct{,-regression,-trajectories}, fig:column-replication-w16-pair-coverage,
+  fig:column-replication-w16-trunk{,-trajectories} draws SPO W = 1 (green dash-dot) and distributed AA (red dash-dot, legend "AA W=1")
+  next to the single-machine lines, with legend entries. The deltas stay against single-machine SPO. The dedicated W = 1 section
+  (Overleaf 63e7739, `-w1` floats) is dropped. Its label `sec:column-replication-w16-w1-baselines` now sits on
+  sec:column-replication-w16-r0-to-50pct, because the user's TODO list references it. AA is W-invariant (550 / 550 cls and 150 / 150
+  reg keys identical at W = 1..32), so the AA W = 4 cells stand for W = 1 where only those exist. Inputs: `derived/w1_means.csv` and
+  `derived/trunk_w1_means.csv` (`make_where_spo_beats_aa_hao_table.py`, the table's 1:SPO / 1:AA columns, existing outputs
+  byte-identical), `select_colrep_w16_r0_to_25pct_hao.py --rmax 0.5` adds `runs/2026-12-03_colrep_w16_baselines_spo_w1_aa_w4_9sets_seeds1to5_hao`
+  (the 9 sets the table lacks) into `derived/hao_{cls,reg}_w16_r0_to_50pct/w1_means.csv`, `select_trunk_colrep_w16.py` copies the
+  trunk file. Bodies: `bash $E/make_w16_colrep_figures.sh` (generators: `--w1_lines`). `NO_W1=1` rebuilds the
+  2026-12-03 bodies byte-identically. Legends name the single-machine lines too ("single-machine SPO", "single-machine AA",
+  user 2026-12-04, Overleaf c0f459f), so the mean panels drop their "single machine SPO" / "AA" text labels and put the 7-entry
+  legend in two columns under the x label (`--legend_pos` unused there). Y ranges unchanged. Mean deltas vs single SPO: cls SPO W = 1 -0.004 pts, AA W = 1 -1.72 (single AA -1.72). Trunks -0.002 / -2.43 (-2.42).
+  Regression -0.33 % / +4.78 % (+4.81). Pair coverage levels: SPO W = 1 1.011, AA W = 1 0.002. Per dataset W = 1 vs single: SPO
+  within +-0.7 AUC pts, AA within +-0.8, trunks within +-0.3.
 - **fig:column-replication-w16-pair-coverage** (2026-12-01, Overleaf 7f8fa85, `sec:column-replication-w16-r0-to-50pct`, right after
   the trajectories): W = 16 classification cells at r <= 0.5 against r (left) and against pair coverage (right), y = (score - single AA)
   / (single SPO - single AA), black = one isotonic curve, titles give its R2 (0.51, 0.77, computed). 20 sets (`derived/hao_cls/`

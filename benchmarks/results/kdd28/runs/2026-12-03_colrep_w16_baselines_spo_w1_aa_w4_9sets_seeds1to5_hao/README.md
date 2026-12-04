@@ -1,6 +1,6 @@
 # runs/2026-12-03_colrep_w16_baselines_spo_w1_aa_w4_9sets_seeds1to5_hao
 
-Measurement, stored once. Read by sec:column-replication-w16-w1-baselines (via `select_colrep_w16_r0_to_25pct_hao.py`). Index and rules: `benchmarks/results/kdd28/README.md`.
+Measurement, stored once. Read by the W = 1 lines of the sec:column-replication-w16-r0-to-50pct floats (via `select_colrep_w16_r0_to_25pct_hao.py`). Index and rules: `benchmarks/results/kdd28/README.md`.
 
 - **What (user request 2026-12-03):** the W = 16 column-replication floats (`where_spo_beats_aa_{cls,reg}_w16@1`, 23 cls + 3 reg
   sets) should draw SPO and AA baselines at W = 1 instead of single machine. 9 of those sets had no W = 1 SPO or distributed AA

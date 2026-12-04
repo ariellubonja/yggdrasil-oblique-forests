@@ -1,5 +1,6 @@
 """KDD28 per-dataset column-replication trajectories: one small panel per dataset, x = r, y = test AUC (classification) or
-test RMSE (regression), mean over folds and seeds, step line + band = +-1 SE over seed means. y ticks = single AA, single SPO (--baseline w1: distributed AA, SPO W = 1).
+test RMSE (regression), mean over folds and seeds, step line + band = +-1 SE over seed means. y ticks = single AA, single SPO.
+--w1_lines (2026-12-04): SPO W = 1 and distributed AA lines too (w1_means.csv of the same derived dir), legend entries in the spare slot.
 Inputs: derived/hao_{cls,reg}_w16_r0_to_50pct/ of tab-accuracy-where-spo-outperforms-aa (select_colrep_w16_r0_to_25pct_hao.py
 --rmax 0.5), or with --trunk fig-column-replication-w16-trunk/derived/ (classification only, placement to r = 0.5, shape from
 the trunk name). Writes .dat files and a pgfplots body. The figure environment and caption live in main.tex.
@@ -59,13 +60,16 @@ TRUNK_DER = ROOT / "benchmarks/results/kdd28/floats/appendix/fig-column-replicat
 TRUNK = {"colrep": COLREP_ARMS + ["colrep_distacc_spo"], "r0": ["colrep_distacc_spo", "distacc_spo"],
          "extra": ["colrep_prior_model_gain_w16_r0_to_50pct", "colrep_column_correlation_w16_r0_to_50pct"]}
 TRUNK_NAME = r"trunk_(mix|shift)_n(\d+)_f(\d+)_k(\d+)_auc(\d+)_rho(\d+)"
-CFG = {"trunk": False, "baseline": "single"}
+CFG = {"trunk": False}
 XLINE = r"""\addplot[%(sty)s, const plot, mark=*, mark size=0.5pt, mark repeat=1000, mark phase=%(n)d] table[x=r, y=g] {%(rel)s/%(f)s_%(st)s.dat};
 """
 LEGEND = r"""\nextgroupplot[hide axis, xmin=0, xmax=1, ymin=0, ymax=1, legend style={font=\tiny, draw=none, at={(0,0.5)}, anchor=west}, legend cell align=left]
 \addlegendimage{legend image code/.code={\draw[thick, color=%(c1)s] (0cm,0cm) -- (0.3cm,0cm); \draw[thick, color=%(c2)s] (0.3cm,0cm) -- (0.6cm,0cm);}}
 \addlegendentry{random}
 """ 
+W1_LINES = [("w1_spo", "SPO $W{=}1$", "color={rgb,255:red,0;green,131;blue,0}, densely dash dot"),
+            ("dist_aa", "AA $W{=}1$", "color={rgb,255:red,204;green,0;blue,0}, dash dot")]  # --w1_lines: column, legend, style
+SINGLE_LEG = ["color=%s, dashed" % "{rgb,255:red,0;green,131;blue,0}", "color=%s, densely dotted" % "{rgb,255:red,204;green,0;blue,0}"]  # legend images of the single SPO / AA lines, per W1_LINES row
 TAIL = r"""\end{groupplot}
 \end{tikzpicture}
 """
@@ -113,11 +117,6 @@ def load(task, rmax):
     if sets.nunique() != 1:
         sys.exit(f"ERROR {task}: unequal seed sets per cell")
     sm = pd.read_csv(d / "single_means.csv").set_index("dataset")
-    if CFG["baseline"] == "w1":  # SPO W = 1 / distributed AA reference lines (2026-12-04), from the select scripts' w1_means.csv
-        w1 = pd.read_csv(d / "w1_means.csv").set_index("dataset")
-        if set(w1.index) != set(sm.index):
-            sys.exit(f"ERROR {task}: w1_means.csv datasets differ from single_means.csv")
-        sm = pd.DataFrame({"single_spo": w1.w1_spo, "single_aa": w1.dist_aa})  # column names = the reference used
     ps = x.groupby(["dataset", "replication", "seed"])[m].mean().reset_index()  # fold mean per seed
     g = x.groupby(["dataset", "replication"])[m].mean().unstack()
     se = ps.groupby(["dataset", "replication"])[m].agg(lambda v: v.std(ddof=1) / np.sqrt(len(v))).unstack()
@@ -175,15 +174,15 @@ def main():
     ap.add_argument("--profile", default="kdd28_hao")
     ap.add_argument("--extra", action="store_true", help="add the prior_model_gain and column_correlation arms (placement.csv)")
     ap.add_argument("--width", default="1.8cm", help="axis width per panel (scale only axis): 7 panels + seps fit \\textwidth")
-    ap.add_argument("--baseline", default="single", choices=["single", "w1"], help="reference lines: single machine, or SPO W = 1 "
-                    "and distributed AA (w1_means.csv)")
+    ap.add_argument("--w1_lines", action="store_true", help="SPO W = 1 and distributed AA lines per panel (w1_means.csv, legend "
+                    "entries next to the --extra ones)")
     ap.add_argument("--trunk", action="store_true", help="the 43 trunks of fig:column-replication-w16-trunk (classification only)")
     ap.add_argument("--dataset_list", default="", help="cls=<name>@<v>,reg=<name>@<v>: dataset_lists.json pins the "
                     "rows must cover exactly (exit 2 on a gap)")
     ap.add_argument("--extra_dataset_list", default="", help="cls=<name>@<v>,...: pins of the placement rows when they cover "
                     "fewer sets (panels without them show the random arm only)")
     a = ap.parse_args()
-    CFG["trunk"], CFG["baseline"] = a.trunk, a.baseline
+    CFG["trunk"] = a.trunk
     PINS.update(kv.split("=", 1) for kv in a.dataset_list.split(",") if kv)
     XPINS.update(kv.split("=", 1) for kv in a.extra_dataset_list.split(",") if kv)
     out = EVAL / f"column_replication{a.suffix}"
@@ -192,6 +191,11 @@ def main():
     panels, n = [], 0
     for task in ("cls",) if a.trunk else ("cls", "reg"):
         g, se, sm, F = load(task, a.rmax)
+        w1 = None
+        if a.w1_lines:
+            w1 = pd.read_csv(der(task, a.rmax) / "w1_means.csv").set_index("dataset")
+            if set(w1.index) != set(g.index) or w1.index.duplicated().any():
+                sys.exit(f"ERROR {task}: w1_means.csv datasets differ from the colrep rows")
         ex = load_extra(task, a.rmax, g) if a.extra else {}
         for ds in F.index:
             R = g.columns.values
@@ -206,13 +210,16 @@ def main():
             name = name.replace("_", r"\_")
             aa, spo = sm.single_aa[ds], sm.single_spo[ds]
             ev = {st: e.loc[ds] for st, e in ex.items() if ds in e.index}
-            lo_ = min([aa, spo, (gv - sv).min()] + [v.min() for v in ev.values()])
-            hi_ = max([aa, spo, (gv + sv).max()] + [v.max() for v in ev.values()])
+            wv = [w1.loc[ds, c] for c, _, _ in W1_LINES] if w1 is not None else []
+            lo_ = min([aa, spo, (gv - sv).min()] + [v.min() for v in ev.values()] + wv)
+            hi_ = max([aa, spo, (gv + sv).max()] + [v.max() for v in ev.values()] + wv)
             pad = 0.08 * (hi_ - lo_)
             fmt = (lambda v: f"{v:.3f}") if task == "cls" else (lambda v: f"{v:.3g}")  # noqa: E731
             title = trunk_title(ds, F[ds]) if a.trunk else f"{name}\\\\{shape(task, ds, F[ds])}"
             panels.append(PANEL % {"title": title, "c": COLOR[task], "rel": rel, "f": f, "xmax": a.rmax,
                                    "y0": lo_ - pad, "y1": hi_ + pad, "aa": aa, "spo": spo, "aal": fmt(aa), "spol": fmt(spo)})
+            for (_, _, sty), y in zip(W1_LINES, wv):
+                panels[-1] += "\\addplot[%s, forget plot] coordinates {(0,%.5f) (%g,%.5f)};\n" % (sty, y, a.rmax, y)
             for st, v in ev.items():
                 assert v.notna().all() and v[0.0] == gv[0]
                 pd.DataFrame({"r": v.index.values, "g": v.values}).to_csv(out / f"{f}_{st}.dat", sep=" ", index=False, float_format="%.6f")
@@ -220,7 +227,9 @@ def main():
     if a.extra:
         assert len(panels) % a.cols != 0, "no spare slot for the legend"
         leg = LEGEND % {"c1": COLOR["cls"], "c2": COLOR["cls" if a.trunk else "reg"]} + "".join(
-            "\\addlegendimage{%s}\n\\addlegendentry{%s}\n" % (sty, lab) for lab, sty in EXTRA.values())
+            "\\addlegendimage{%s}\n\\addlegendentry{%s}\n" % (sty, lab) for lab, sty in EXTRA.values()) + (
+            "".join("\\addlegendimage{%s}\n\\addlegendentry{%s}\n\\addlegendimage{%s}\n\\addlegendentry{%s}\n" % (simg, sl, sty, lab)
+                    for (_, lab, sty), simg, sl in zip(W1_LINES, SINGLE_LEG, ("single-machine SPO", "single-machine AA"))) if a.w1_lines else "")
     rows = -(-len(panels) // a.cols)
     w = a.width
     body = HEAD % {"cols": a.cols, "rows": rows, "w": w, "xmax": a.rmax} + "".join(panels) + (leg if a.extra else "") + TAIL

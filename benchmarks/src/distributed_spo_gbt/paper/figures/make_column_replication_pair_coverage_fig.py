@@ -5,7 +5,8 @@ all cells, panel titles give its R2 (computed here). Pair coverage = expected sh
 worker holds together under the random placement (round-robin owners, lround(float32(r) * non-owned) random replicas).
 Inputs: derived/hao_cls/{colrep,r0,single,single_means}.csv + derived/hao_cls_w16_r0_to_50pct/colrep.csv of
 tab-accuracy-where-spo-outperforms-aa. Writes .dat files and a pgfplots body. The figure environment and caption live in
-main.tex. Usage, from anywhere: python3 <this file> [--datasets chart|trajectories] [--print_only]
+main.tex. --w1_lines (2026-12-04): SPO W = 1 and distributed AA mean levels as two more lines.
+Usage, from anywhere: python3 <this file> [--datasets chart|trajectories] [--print_only] [--w1_lines]
 """
 import argparse
 import sys
@@ -47,12 +48,15 @@ PANEL = r"""\nextgroupplot[title={%(title)s}, xmin=%(x0)g, xmax=%(x1)g, xtick={0
 \addplot[color={rgb,255:red,204;green,0;blue,0}, densely dotted, thick, forget plot] coordinates {(%(x0)g,0) (%(x1)g,0)};
 \addplot[color={rgb,255:red,0;green,131;blue,0}, dashed, forget plot] coordinates {(%(x0)g,1) (%(x1)g,1)};
 %(labels)s%(marks)s\addplot[black, thick] table[x=x, y=y] {%(rel)s/curve_%(x)s.dat};
-%(curve_entry)s"""
+%(curve_entry)s%(w1)s"""
 MARKS = r"""\addplot[only marks, mark=*, mark size=1.3pt, mark options={fill=%(c)s, draw=white, line width=0.25pt}] table[x=%(x)s, y=level] {%(rel)s/points_%(f)s.dat};
 """
-LABELS = r"""\node[font=\scriptsize, text={rgb,255:red,204;green,0;blue,0}, anchor=west] at (axis cs:%(x1)g,0) {%(aa)s};
-\node[font=\scriptsize, text={rgb,255:red,0;green,131;blue,0}, anchor=west] at (axis cs:%(x1)g,1) {%(spo)s};
+LABELS = r"""\node[font=\scriptsize, text={rgb,255:red,204;green,0;blue,0}, anchor=west] at (axis cs:%(x1)g,0) {single AA};
+\node[font=\scriptsize, text={rgb,255:red,0;green,131;blue,0}, anchor=west] at (axis cs:%(x1)g,1) {single SPO};
 """  # right of the right panel, outside the points (clip mode=individual keeps them)
+W1_LINES = [("w1_spo", "SPO $W{=}1$", "color={rgb,255:red,0;green,131;blue,0}, densely dash dot, thick"),
+            ("dist_aa", "AA $W{=}1$", "color={rgb,255:red,204;green,0;blue,0}, dash dot, thick")]  # --w1_lines: column, legend, style
+SINGLE_LEG = ["color=%s, dashed" % "{rgb,255:red,0;green,131;blue,0}", "color=%s, densely dotted, thick" % "{rgb,255:red,204;green,0;blue,0}"]  # legend images of the single SPO / AA lines, per W1_LINES row
 TAIL = r"""\end{groupplot}
 \end{tikzpicture}
 """
@@ -122,7 +126,7 @@ def seeds_balanced(df, label):
         sys.exit(f"ERROR {label}: unequal seed sets per (dataset, fold, r): {sets.value_counts().to_dict()}")
 
 
-def build(W=16, rmax=0.5, baseline="single"):
+def build(W=16, rmax=0.5):
     """One row per (dataset, r) at this W: level, F, pair coverage. Cells as analyze_pair_coverage.py build()."""
     c = checked(pd.read_csv(DER / "hao_cls/colrep.csv", low_memory=False).query("rc == 0"), COLREP_ARMS, "colrep W=4..32")
     fine = pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/colrep.csv", low_memory=False).query("rc == 0")
@@ -136,10 +140,6 @@ def build(W=16, rmax=0.5, baseline="single"):
     sg = single.groupby("dataset").test_auc.mean().reindex(m.index)
     if not np.allclose(m.single_spo, sg, rtol=1e-9, atol=0):  # as make_column_replication_fig.py --aa_means
         sys.exit("ERROR single_means.csv single SPO differs from single.csv")
-    if baseline == "w1":  # SPO W = 1 / distributed AA references (2026-12-04), same datasets
-        w1 = pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/w1_means.csv").set_index("dataset")
-        keep = [d for d in m.index if d in w1.index]
-        m = pd.DataFrame({"single_spo": w1.w1_spo[keep], "single_aa": w1.dist_aa[keep]})  # column names = the reference used
     held = c.dropna(subset=["held_cols"])
     F_of = {d: sum(int(x.split("+")[0]) for x in v.split(";")) for d, v in held.groupby("dataset").held_cols.first().items()}
     bad = 0
@@ -202,15 +202,15 @@ def main():
     ap.add_argument("--profile", default="kdd28_hao")
     ap.add_argument("--width", default="6.8cm", help="axis width per panel (scale only axis): 2 panels + labels fit \\textwidth")
     ap.add_argument("--height", default="5.6cm")
-    ap.add_argument("--baseline", default="single", choices=["single", "w1"], help="w1: y between distributed AA (0) and SPO "
-                    "W = 1 (1), from hao_cls_w16_r0_to_50pct/w1_means.csv (sets without it, F < 16 ones, drop out). No self-check")
+    ap.add_argument("--w1_lines", action="store_true", help="SPO W = 1 and distributed AA as flat lines at their mean level over the "
+                    "plotted sets (hao_cls_w16_r0_to_50pct/w1_means.csv, same single-machine scale), legend entries in the left panel")
     ap.add_argument("--check_cells", default=str(CELLS), help="cells.csv of the approved chart ('' skips the self-check)")
     a = ap.parse_args()
-    t = build(W, baseline=a.baseline)
+    t = build(W)
     print("left out, F < %d: " % MIN_COLS + ", ".join(f"{d} ({f})" for d, f in t[t.F < MIN_COLS][["dataset", "F"]].drop_duplicates().values))
     t = t[~t.dataset.isin(NOISY) & (t.F >= MIN_COLS)]
     if a.datasets == "chart":
-        if a.check_cells and a.baseline == "single":
+        if a.check_cells:
             self_check(t, Path(a.check_cells))
     else:
         traj = set(pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/colrep.csv", usecols=["dataset"]).dataset)
@@ -232,6 +232,16 @@ def main():
         o = np.argsort(t[x].values, kind="stable")
         cv = pd.DataFrame({"x": t[x].values[o], "y": iso(t[x].values, t.level.values)[o]}).drop_duplicates()
         cv.to_csv(out / f"curve_{x}.dat", sep=" ", index=False, float_format="%.6f")
+    w1y = []
+    if a.w1_lines:  # level = (reference - single AA) / (single SPO - single AA), mean over the plotted sets
+        w1 = pd.read_csv(DER / "hao_cls_w16_r0_to_50pct/w1_means.csv").set_index("dataset")
+        m = pd.read_csv(DER / "hao_cls/single_means.csv").set_index("dataset")
+        ds = sorted(set(t.dataset))
+        if not set(ds) <= set(w1.index):
+            sys.exit(f"ERROR w1_means.csv misses {sorted(set(ds) - set(w1.index))}")
+        A, gap = m.single_aa[ds], m.single_spo[ds] - m.single_aa[ds]
+        w1y = [((w1[c][ds] - A) / gap).mean() for c, _, _ in W1_LINES]
+        print("W = 1 levels: " + ", ".join(f"{lab} {y:.4f}" for (_, lab, _), y in zip(W1_LINES, w1y)))
     lo, hi = t.level.min(), t.level.max()
     y0, y1 = min(-0.25, np.floor((lo - 0.05) * 20) / 20), max(1.45, np.ceil((hi + 0.05) * 20) / 20)
     panels = []
@@ -248,10 +258,14 @@ def main():
         x0, x1 = -0.04 * xmax, 1.04 * xmax
         panels.append(PANEL % {"title": f"{title}: one curve explains {100 * R2[x]:.0f}\\%", "x0": x0, "x1": x1, "xmax": xmax,
                                "xstep": xstep, "xlabel": xlabel, "rel": rel, "x": x, "marks": marks,
-                               "labels": LABELS % {"x1": x1, "aa": "AA $W{=}1$" if a.baseline == "w1" else "single AA",
-                                                   "spo": "SPO $W{=}1$" if a.baseline == "w1" else "single SPO"} if i == 1 else "",
+                               "labels": LABELS % {"x1": x1} if i == 1 else "",
                                "legend": legend if i == 0 else ", clip mode=individual",
-                               "curve_entry": r"\addlegendentry{one common curve}" + "\n" if i == 0 else ""})
+                               "curve_entry": r"\addlegendentry{one common curve}" + "\n" if i == 0 else "",
+                               "w1": "".join("\\addplot[%s%s] coordinates {(%g,%.5f) (%g,%.5f)};\n" % (sty, "" if i == 0 else ", forget plot", x0, y, x1, y)
+                                             + ("\\addlegendentry{%s}\n" % lab if i == 0 else "") for (_, lab, sty), y in zip(W1_LINES, w1y))
+                                     if i else "".join("\\addlegendimage{%s}\n\\addlegendentry{%s}\n\\addplot[%s] coordinates {(%g,%.5f) (%g,%.5f)};\n\\addlegendentry{%s}\n"
+                                                       % (simg, sl, sty, x0, y, x1, y, lab) for (_, lab, sty), y, simg, sl
+                                                       in zip(W1_LINES, w1y, SINGLE_LEG, ("single-machine SPO", "single-machine AA")))})
     body = HEAD % {"w": a.width, "h": a.height, "y0": y0, "y1": y1} + "".join(panels) + TAIL
     line = kdd28.setup_line(a.profile, COLREP_ARMS + SINGLE_ARMS)
     line += " | eval suites per row stamp: " + ", ".join(sorted(set(pd.read_csv(DER / "hao_cls/colrep.csv", usecols=["eval_suite"]).eval_suite)))
