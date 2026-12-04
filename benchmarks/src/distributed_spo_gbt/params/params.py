@@ -486,15 +486,6 @@ def effective_mismatches(profile, eff, ctx=None, expect=None):
         got = _norm(eff.get(LOG_KEY[c]))
         if _match(exp[FIELD[c]], got, ctx or {}) is False:
             out.append(f"{c}={got or '<empty>'} (profile: {_fmt(exp[FIELD[c]]) or 'null'})")
-    # --oblique_axis_aligned_columns: only profiles with axis_aligned_categoricals may print it, and those must.
-    aaf = _norm(eff.get("spo_axis_aligned_features"))
-    want_aaf = exp.get("axis_aligned_categoricals")
-    if want_aaf and not aaf:
-        out.append("spo_axis_aligned_features=<missing> (profile: axis_aligned_categoricals)")
-    elif aaf and not want_aaf:
-        out.append(f"spo_axis_aligned_features={aaf} (profile: none)")
-    elif aaf and "spo_axis_aligned_features" in expect and aaf != str(expect["spo_axis_aligned_features"]):
-        out.append(f"spo_axis_aligned_features={aaf} (cell: {expect['spo_axis_aligned_features']})")
     for field, key in CHECK_ONLY.items():
         if "split_budget" in eff and field in DIST_CHECK:
             continue

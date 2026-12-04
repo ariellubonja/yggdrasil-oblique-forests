@@ -525,9 +525,6 @@ absl::Status GradientBoostedTreesLearner::BuildAllTrainingConfiguration(
   decision_tree::SetInternalDefaultHyperParameters(
       all_config->train_config, all_config->train_config_link, data_spec,
       all_config->gbt_config->mutable_decision_tree());
-  RETURN_IF_ERROR(decision_tree::LinkSparseObliqueAxisAlignedFeatures(
-      all_config->gbt_config->decision_tree(), data_spec,
-      &all_config->train_config_link));
 
   RETURN_IF_ERROR(CheckConfiguration(data_spec, all_config->train_config,
                                      all_config->train_config_link,

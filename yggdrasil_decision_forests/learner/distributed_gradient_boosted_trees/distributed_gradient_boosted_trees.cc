@@ -360,14 +360,6 @@ absl::Status SetDefaultHyperParameters(
           "Distributed sparse oblique splits do not support "
           "include_axis_aligned_splits=true");
     }
-    if (spe_config->gbt()
-            .decision_tree()
-            .sparse_oblique_split()
-            .axis_aligned_features_size() > 0) {
-      return absl::InvalidArgumentError(
-          "Distributed sparse oblique splits do not support "
-          "axis_aligned_features");
-    }
     auto* balancer = spe_config->mutable_load_balancer();
     if (balancer->dynamic_balancing_frequency_iteration() != -1 ||
         balancer->dynamic_balancing_frequency_seconds() != -1) {

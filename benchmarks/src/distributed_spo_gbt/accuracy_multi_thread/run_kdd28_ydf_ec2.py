@@ -35,7 +35,6 @@ import placement as colrep_placement  # noqa: E402  (column placement files: sha
 CAT_TRANSFORM = {"dropped": "drop_categoricals", "meanlabel": "mean_label", "meanlabel_oof": "mean_label_oof"}
 CAT_ARMS = [f"{x}_{h}" for x in ("aa", "spo") for h in ("dropped", "ordinal", "meanlabel", "meanlabel_oof")] + [
     "aa_native", "spo_native_cat"]
-CAT_ARMS_KNOWN = CAT_ARMS + ["spo_ordinal_aa_cat"]  # opt-in: ordinal codes kept out of projections (Randal)
 # cathandling tables (tab:ordinal-vs-native): table -> (eval suite, task). Datasets and folds come from the suite,
 # columns from params/cat_columns.json (benchmarks/data/build_cat_columns.py). One table per (suite, task).
 CAT_TABLES = {"cathandling": ("kdd28_tabarena33", "classification"),
@@ -232,11 +231,11 @@ def build_cells(a):
     tables, cells = a.tables.split(","), []
     few_cols = set()  # (table, dataset, F, W) of column-replication cells dropped for F < W
 
-    def single(table, key, prof, train, test, label, seed, split, model, ts, extra, cost, ydf=True, expect=None):
+    def single(table, key, prof, train, test, label, seed, split, model, ts, extra, cost, ydf=True):
         argv = [single_bin, "--input_mode", "csv", "--train_csv", train, "--test_csv", test, "--label_col", label,
                 "--ensemble_method", "Boosting", *(["--ydf_defaults"] if ydf else []), *split, "--validation_set_ratio", "0",
                 "--early_stopping", "NONE", "--num_threads", str(ts), "--seed", str(seed), "--model_out_dir", model]
-        cells.append(Cell(table, key, prof, argv, ts, ts, cost, extra, False, None, expect))
+        cells.append(Cell(table, key, prof, argv, ts, ts, cost, extra, False))
 
     def dist(table, key, prof, train, test, w, seed, aa, r, model, work, extra, cost, ship=False, label="label", task=None,
              placement=None):
@@ -374,18 +373,14 @@ def build_cells(a):
                 for arm in a.cat_arms.split(","):
                     aa, how = arm.startswith("aa_"), arm.split("_", 1)[1]
                     extra, t, ctr, cte = [], CAT_TRANSFORM.get(how), tr, te
-                    prof = f"{PR}.distacc_single_{'aa' if aa else 'spo'}"
                     if how in ("native", "native_cat"):  # YDF CATEGORICAL columns, fold files as in the suite
                         extra = ["--categorical_columns", ",".join(cats[d])] + ([] if aa else ["--oblique_categorical_axis_aligned"])
-                    elif how == "ordinal_aa_cat":  # ordinal fold files, the categorical columns split axis-aligned only
-                        extra, prof = ["--oblique_axis_aligned_columns", ",".join(cats[d])], f"{PR}.distacc_single_spo_ordinal_aa_cat"
                     elif t:  # trains on transforms.py output, the suite's folds stay the checked source
                         ctr, cte = (os.path.join(droot, t, spec["files"][s].format(dataset=d, fold=k)) for s in ("train", "test"))
-                    single(T, (d, k, arm), prof, ctr, cte, lbl, a.seed,
+                    single(T, (d, k, arm), f"{PR}.distacc_single_{'aa' if aa else 'spo'}", ctr, cte, lbl, a.seed,
                            ([SPLIT_AA] if aa else spo) + extra + (["--task", "regression"] if task == "regression" else []),
                            os.path.join(a.out, T, "models", f"{d}__f{k}__{arm}"), a.single_threads,
-                           {"split_axis": "AA" if aa else "SPO"}, cost(tr, aa) * (3 if task == "regression" else 1), ydf=aa,
-                           expect={"spo_axis_aligned_features": len(cats[d])} if how == "ordinal_aa_cat" else None)
+                           {"split_axis": "AA" if aa else "SPO"}, cost(tr, aa) * (3 if task == "regression" else 1), ydf=aa)
                     if t:
                         cells[-1].derived = {"transform": t, "train": tr, "test": te,
                                              "manifest": os.path.join(droot, t, transforms.MANIFEST)}
@@ -654,8 +649,8 @@ def main():
             ap.error(f"--tables {','.join(cat_t)} needs --profile kdd28_hao")
         if miss := [t for t in cat_t if t not in cat_folds(a, ap)]:
             ap.error(f"--tables {','.join(miss)}: no fold root (--cat_folds table=root, cathandling also --tab_folds)")
-        if set(a.cat_arms.split(",")) - set(CAT_ARMS_KNOWN):
-            ap.error(f"--cat_arms: unknown arm in {a.cat_arms!r} (known: {', '.join(CAT_ARMS_KNOWN)})")
+        if set(a.cat_arms.split(",")) - set(CAT_ARMS):
+            ap.error(f"--cat_arms: unknown arm in {a.cat_arms!r} (known: {', '.join(CAT_ARMS)})")
         if not a.derived_root:
             ap.error("--tables cathandling* needs --derived_root (transforms.py check-codes, and apply for dropped / meanlabel)")
     if set(a.reg_arms.split(",")) - {"SPO", "AA", "AA+SPO"}:

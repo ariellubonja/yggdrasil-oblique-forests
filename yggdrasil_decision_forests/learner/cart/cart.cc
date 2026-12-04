@@ -200,8 +200,6 @@ absl::StatusOr<std::unique_ptr<AbstractModel>> CartLearner::TrainWithStatusImpl(
   decision_tree::SetInternalDefaultHyperParameters(
       config, config_link, train_dataset.data_spec(),
       cart_config.mutable_decision_tree());
-  RETURN_IF_ERROR(decision_tree::LinkSparseObliqueAxisAlignedFeatures(
-      cart_config.decision_tree(), train_dataset.data_spec(), &config_link));
   RETURN_IF_ERROR(CheckConfiguration(train_dataset.data_spec(), config,
                                      config_link, deployment()));
 

@@ -1096,13 +1096,6 @@ void SetInternalDefaultHyperParameters(
     const dataset::proto::DataSpecification& data_spec,
     proto::DecisionTreeTrainingConfig* dt_config);
 
-// Applies sparse_oblique_split.axis_aligned_features to "link_config": removes
-// them from the projection features and flags them for axis-aligned splits.
-absl::Status LinkSparseObliqueAxisAlignedFeatures(
-    const proto::DecisionTreeTrainingConfig& dt_config,
-    const dataset::proto::DataSpecification& data_spec,
-    model::proto::TrainingConfigLinking* link_config);
-
 // Number of attributes to test when looking for an optimal split.
 int NumAttributesToTest(const proto::DecisionTreeTrainingConfig& dt_config,
                         int num_attributes, model::proto::Task task);

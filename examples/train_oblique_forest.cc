@@ -229,10 +229,6 @@ ABSL_FLAG(std::string, categorical_columns, "",
 ABSL_FLAG(bool, oblique_categorical_axis_aligned, false,
           "Opt-in mixed model: sparse oblique projections on the NUMERICAL "
           "features, axis-aligned splits on the --categorical_columns.");
-ABSL_FLAG(std::string, oblique_axis_aligned_columns, "",
-          "Comma-separated NUMERICAL feature columns kept out of sparse oblique "
-          "projections and split axis-aligned instead (e.g. ordinal codes). "
-          "sparse_oblique_split.axis_aligned_features. Needs Oblique.");
 ABSL_FLAG(bool, allow_nan_features, false,
           "Train although numerical feature cells are NaN. Default: exit 1, "
           "since the oblique kernel has no NaN check (impute before training).");
@@ -1260,11 +1256,6 @@ static void CheckNoIgnoredFlags() {
   NEED(projection_density_factor, !ydf && oblique,
        ydf ? kYdf : "needs --feature_split_type Oblique");
   NEED(oblique_also_axis_aligned, oblique, "needs --feature_split_type Oblique");
-  NEED(oblique_axis_aligned_columns, oblique, "needs --feature_split_type Oblique");
-  QCHECK(!absl::flags_internal::WasPresentOnCommandLine(
-             "oblique_axis_aligned_columns") ||
-         !absl::GetFlag(FLAGS_oblique_axis_aligned_columns).empty())
-      << "--oblique_axis_aligned_columns is given but empty";
   NEED(aa_sorting_strategy, !ydf && !oblique,
        ydf ? kYdf : "needs --feature_split_type 'Axis Aligned'");
   NEED(num_candidate_attributes, !ydf && !oblique,
@@ -1758,18 +1749,6 @@ int main(int argc, char** argv) {
     }
     LOG(INFO) << "--ydf_defaults: hyperparameters reset to YDF defaults";
   }
-  // After the --ydf_defaults clear, so it holds in both modes. Names are checked by the learner.
-  if (feature_split_type == "Oblique" &&
-      !absl::GetFlag(FLAGS_oblique_axis_aligned_columns).empty()) {
-    auto* sos = dt_config->mutable_sparse_oblique_split();
-    for (absl::string_view c :
-         absl::StrSplit(absl::GetFlag(FLAGS_oblique_axis_aligned_columns), ',')) {
-      QCHECK(!c.empty()) << "--oblique_axis_aligned_columns has an empty name";
-      sos->add_axis_aligned_features(std::string(c));
-    }
-    LOG(INFO) << "--oblique_axis_aligned_columns: " << sos->axis_aligned_features_size()
-              << " features out of the projections";
-  }
   // After the --ydf_defaults clear, so they hold in both modes (Boosting only, see CheckNoIgnoredFlags).
   if (ensemble_method == "Boosting") {
     auto& gbt = *train_config.MutableExtension(
@@ -1830,11 +1809,7 @@ int main(int argc, char** argv) {
               << (spo ? (so.include_axis_aligned_splits() ? "true" : "false") : "-")
               << " spo_weights="
               << (!spo ? "-" : so.has_binary() ? "BINARY"
-                     : so.has_continuous() ? "CONTINUOUS" : "OTHER")
-              << (spo && so.axis_aligned_features_size() > 0
-                      ? absl::StrCat(" spo_axis_aligned_features=",
-                                     so.axis_aligned_features_size())
-                      : "");
+                     : so.has_continuous() ? "CONTINUOUS" : "OTHER");
   }
   if (print_params_only) return 0;
 
