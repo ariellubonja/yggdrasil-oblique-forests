@@ -31,6 +31,8 @@ Claude Code is the hub and this repo is the source of truth.
   `projectName`**, there is no default:
   - `ydf-vectorized-adaptive` — SPO-RF paper, snapshot `paper/vectorized_adaptive_spaa27`.
   - `ydf-distributed-spo-gbt` — distributed SPO-GBT paper, snapshot `paper/distributed_spo_gbt_kdd28`.
+  - `ydf-gpu-resident-spo` — GPU-resident SPO tree training ("Apply Projection") paper, no repo snapshot (added 2026-12-04).
+    **A labmate's lead project (user directive, 2026-12-04): never read, edit or push it unless the user explicitly asks.**
   - `CV` is personal, leave it.
   **"The paper" / "my paper" = the KDD28 distributed SPO-GBT paper unless the user names another
   (2026-11-02).** Venue renamed KDD28 → KDD28 the same day.
