@@ -182,8 +182,10 @@ Claude Code is the hub and this repo is the source of truth.
   terminate. Report the change and its cost/time trade-off afterward.
   **Scope (user directive, 2026-12-04): every EC2 run whose runtime exceeds 1 h, however small it is judged** (e.g. 5 jobs on one
   box). A run that turns out longer than 1 h gets every mark it has not passed yet. Never skip a mark by judging the run's size.
-  **Act only on savings >= $100 (user directive, 2026-12-04):** implement a review's suggestion only when its estimated saving
-  (on-demand, rest of the run, lost progress counted) is at least $100. Below that, report it and keep the run as is.
+  **When to act on a suggestion (user directive, 2026-12-04):** estimates are on-demand, over the rest of the run, lost progress
+  counted. A suggestion qualifies if it (a) saves >= $100, or (b) finishes sooner and either saves money or costs <= $100 more.
+  Even then the running agent may skip it when, in its own judgement, the restart hassle or risk is not worth the gain. Report
+  every suggestion, acted on or not, with the reason.
   **Cost of distributed cells is not train_s x threads (measured 2026-11-30):** CPU per cell barely grows with W (Mac, 100-tree
   trunk cell: W = 4 41.5 CPU-s, W = 32 82 CPU-s, waiting workers block), so that formula overstates W = 16 and W = 32. Estimate from
   measured CPU-s or cells/min instead (`ariel_notes/results/2026-11-30_mt_worker_cpu_load_probe_w4_vs_w32_trunk/advisor/`).
