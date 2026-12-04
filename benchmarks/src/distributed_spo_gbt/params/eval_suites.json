@@ -22,7 +22,7 @@
   "make_column_replication_table.py": "kdd28_cc18_fold0",
   "make_cross_network_table.py": "kdd28_cc18_fold0",
   "make_cc18_aa_spo_table.py": "kdd28_cc18_10fold",
-    "make_ordinal_vs_native_table.py": {"suite": "kdd28_tabarena33", "tier": "appendix", "transforms": ["drop_categoricals", "mean_label", "mean_label_oof"], "_note": "tab:ordinal-vs-native: how to handle categorical features (user, 2026-11-29). Datasets with categoricals only"}
+    "make_ordinal_vs_native_table.py": {"suite": "kdd28_cathandling_classification", "tier": "appendix", "transforms": ["drop_categoricals", "mean_label", "mean_label_oof"], "_note": "tab:ordinal-vs-native: how to handle categorical features (user, 2026-11-29). Datasets with categoricals only"}
  },
  "metric_impls": {
   "ydf_eval_v1": {
@@ -35,6 +35,29 @@
   }
  },
  "suites": {
+  "kdd28_cathandling_classification": {
+   "_note": "tab:ordinal-vs-native datasets (user 2026-12-04: fill the table from the cathandling runs of every suite with categoricals): the 22 SPAA-eval sets of cat_columns.json plus the planned_datasets.json sets. No label_col: members keep their own (CC18 has none). Rows keep their member suite's stamp.",
+   "tier": "appendix",
+   "floats": ["tab:ordinal-vs-native"],
+   "union_of": {
+    "kdd28_tabarena33": ["Amazon_employee_access", "bank-marketing", "Bank_Customer_Churn", "churn", "coil2000_insurance_policies", "credit-g", "credit_card_clients_default", "customer_satisfaction_in_airline", "Diabetes130US", "E-CommereShippingData", "Fitness_Club", "homecredit-default", "homesite-insurance", "HR_Analytics_Job_Change_of_Data_Scientists", "in_vehicle_coupon_recommendation", "Is-this-a-good-customer", "kddcup09_appetency", "Marketing_Campaign", "NATICUSdroid", "online_shoppers_intention", "qsar-biodeg", "seismic-bumps"],
+    "kdd28_tabarena_multiclass": ["anneal", "hiva_agnostic", "MIC", "SDSS17", "splice", "students_dropout_and_academic_success", "website_phishing"],
+    "kdd28_cc18_10fold": ["adult", "credit-approval", "cylinder-bands", "dresses-sales", "electricity", "ilpd", "Internet-Advertisements", "kr-vs-kp", "nomao", "PhishingWebsites", "tic-tac-toe"],
+    "kdd28_wide_datasets": ["christine", "dota2", "hcdr_main"],
+    "kdd28_wide_tall_candidates": ["amex_last_statement", "bnp_paribas", "bosch", "college_scorecard", "ieee_cis_fraud", "kdd98", "newsgroups_drift", "pascal_dna", "springleaf"],
+    "kdd28_beyondarena_candidates": ["anes_voting_2026", "consumer_complaints", "covertype", "home_credit_default_risk", "hotel_booking_demand", "kick", "kickstarter", "labour_inspection_compliance", "lending_club"],
+    "kdd28_wide_real_candidates": ["jasmine", "sylva_agnostic"]
+   },
+   "files": {
+    "train": "{dataset}/fold{fold}_train.csv",
+    "test": "{dataset}/fold{fold}_test.csv"
+   },
+   "seeds": [1, 2, 3, 4, 5],
+   "metric_impl": "ydf_eval_v1",
+   "headline": "test_auc",
+   "validation": "none",
+   "early_stopping": "none"
+  },
   "kdd28_spo_advantage": {
    "_note": "SPO-advantage datasets for sec:accuracy-where-spo-outperforms-aa (user request 2026-11-06): datasets of kdd28_tabarena33 + kdd28_wide_datasets where single-machine SPO-GBT beats AA-GBT by > 0.005 test AUC (fold means), selected by benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/select_spo_advantage.py. Rows keep their member suite's stamp.",
    "floats": ["tab:naive-dist-spo-accuracy-diminishes", "fig:accuracy-where-spo-outperforms-aa", "fig:column-replication-where-spo-outperforms-aa"],

@@ -70,13 +70,15 @@ def load_suite(suite, db=None):
         for member, names in spec["union_of"].items():
             m = load_suite(member, db)
             for k in ("files", "seeds", "metric_impl", "validation", "early_stopping", "label_col"):
+                if k == "label_col" and "label_col" not in spec:  # a union without label_col: members keep their own
+                    continue
                 if m.get(k) != spec.get(k):
                     raise KeyError(f"union suite {suite}: {k} of member {member} is {m.get(k)!r}, union has {spec.get(k)!r}")
             for ds in (m["datasets"] if names == "*" else names):
                 if ds in spec["datasets"]:
                     raise KeyError(f"union suite {suite}: dataset {ds} in two members")
                 spec["datasets"][ds], spec["members"][ds] = m["datasets"][ds], member
-            spec["sha"].update({k: v for k, v in m["sha"].items() if k.split("/", 1)[0] in spec["members"]})
+            spec["sha"].update({k: v for k, v in m["sha"].items() if spec["members"].get(k.split("/", 1)[0]) == member})
     return spec
 
 
