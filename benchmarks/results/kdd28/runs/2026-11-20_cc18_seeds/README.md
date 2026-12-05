@@ -22,3 +22,4 @@ Measurement, stored once. Floats read it through their `inputs.txt`. Index and r
 - **Raw cells:** box `~/results/2026-11-20_cc18_seeds/` on ariel-ydf-1 (stopped, YDF seeds 4-5 under `box7/`), mirrored to the
   gitignored `ariel_notes/results/2026-11-20_cc18_seeds/` (`box/` CSVs + logs, `cc18_seeds_models.tar.zst`)
 - **Read by:** tab:accuracy-hao-vs-ydf-params-single-machine (CC18 continuation body)
+- **cylinder-bands rows replaced 2026-12-05 (caliper made categorical):** see `runs/2026-12-05_caliper_categorical_cylinder_bands_reruns`. The old lines are in `outdated/2026-12-05_cylinder_bands_caliper_numeric_rows/`.

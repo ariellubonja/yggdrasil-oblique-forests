@@ -54,7 +54,8 @@ def main():
         for c in Xtr.columns:
             col_tr, col_te = Xtr[c], Xte[c]
             is_cat = c in nominal
-            real = is_cat and (pd.concat([col_tr, col_te]).dropna() % 1 != 0).any()  # caliper: reals -> codes
+            both = pd.concat([col_tr, col_te]).dropna()  # caliper: a real-valued nominal gets codes
+            real = is_cat and pd.api.types.is_numeric_dtype(both) and bool((both % 1 != 0).any())
             if real or not pd.api.types.is_numeric_dtype(col_tr) or not pd.api.types.is_numeric_dtype(col_te):
                 s_tr, s_te = col_tr.astype("string"), col_te.astype("string")
                 codes = {v: float(i) for i, v in enumerate(sorted(s_tr.dropna().unique()))}

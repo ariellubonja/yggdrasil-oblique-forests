@@ -7,3 +7,4 @@ Measurement, stored once. tab:ordinal-vs-native reads it through its float's `in
 - **Why:** these 5 sets were refused (non-integer categorical codes) until their folds were rebuilt with the most frequent
   category (2026-12-05). Same arms as runs/2026-12-03 + 2026-12-04 (incl. spo_native_cat), profile kdd28_hao, seed 1, 4 threads.
 - **Machine / code:** as `runs/2026-12-05_categorical_nan_mode_fix_reruns` (same launch, `launch_catfix.sh`).
+- **cylinder-bands rows replaced 2026-12-05 (caliper made categorical):** see `runs/2026-12-05_caliper_categorical_cylinder_bands_reruns`. The old lines are in `outdated/2026-12-05_cylinder_bands_caliper_numeric_rows/`.

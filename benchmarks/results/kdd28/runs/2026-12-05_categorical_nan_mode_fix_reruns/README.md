@@ -19,3 +19,4 @@ Measurement, stored once. tab:accuracy-hao-vs-ydf-params-single-machine and -dis
 - **Code:** `~/wt/main-20261205` @ origin/main 02f477e5 + eval_suites.json, evalsuite.py, params.py and the 3 updated hash
   manifests (fold hashes of the fixed sets), built on the box (`bazel build -c opt`). Folds: the suites' current files,
   sha256 == the updated manifests; old folds kept on the box as `*_superseded_categorical_nan_mean_20261205`.
+- **cylinder-bands rows moved 2026-12-05 (caliper made categorical):** its `cc18/*` rows sat on folds superseded the same day. They are in `outdated/2026-12-05_cylinder_bands_caliper_numeric_rows/`, the reruns in `runs/2026-12-05_caliper_categorical_cylinder_bands_reruns`.

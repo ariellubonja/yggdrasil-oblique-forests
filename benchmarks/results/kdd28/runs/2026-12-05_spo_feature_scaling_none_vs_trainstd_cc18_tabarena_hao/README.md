@@ -14,3 +14,4 @@ Measurement, stored once. tab:spo-ordinal-feature-scaling reads it through its f
 - **Code:** `~/wt/main-20261205` @ origin/main 02f477e5 + params files (eval_suites.json, evalsuite.py, params.py, 3 manifests)
   + transforms.py (train_std_scale) + run_kdd28_ydf_ec2.py (opt-in arm spo_trainstd). First CC18 launch stopped in
   pre-flight (flat dataset list = SPAA eval only): `logs/driver_cc18_try1_flat_json.log`.
+- **cylinder-bands rows replaced 2026-12-05 (caliper made categorical):** see `runs/2026-12-05_caliper_categorical_cylinder_bands_reruns`. The old lines are in `outdated/2026-12-05_cylinder_bands_caliper_numeric_rows/`.
