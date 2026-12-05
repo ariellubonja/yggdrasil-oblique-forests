@@ -154,6 +154,11 @@ def stats(f, arm):
     return out
 
 
+def tiny_sd(sd, text):
+    """A nonzero std that prints as all zeros shows as "<" + the smallest printed unit (".0000" -> "<.0001")."""
+    return "<" + text[:-1] + "1" if sd > 0 and not any(c in "123456789" for c in text) else text
+
+
 def num(v, rmse, dec=None):
     """AUC: .xxxx (1.0000 kept whole). RMSE: 4 significant digits, or `dec` decimals (the std follows its mean)."""
     if not rmse:
@@ -168,7 +173,7 @@ def cell(r, bold, pre="", rmse=False):
     mu = num(r["mean"], rmse)
     dec = (len(mu.split(".")[1]) if "." in mu else 0) if rmse else None
     pm = r["nseed"] > 1 and r["std"] != 0  # seed std, none for 1 seed or identical seeds
-    sd = (r"$_{\pm" + num(r["std"], rmse, dec) + "}$") if pm else r"\phantom{$_{\pm.0000}$}"
+    sd = (r"$_{\pm" + tiny_sd(r["std"], num(r["std"], rmse, dec)) + "}$") if pm else r"\phantom{$_{\pm.0000}$}"
     c = (r"{\boldmath\textbf{" + mu + sd + "}}" if pm else r"\textbf{" + mu + "}" + sd) if bold else mu + sd
     return pre + c
 

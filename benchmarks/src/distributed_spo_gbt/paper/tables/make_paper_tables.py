@@ -16,6 +16,11 @@ NAMES = {"HIGGS": "HIGGS", "SUSY": "SUSY", "EPSILON": "Epsilon", "YOUTUBE8M": "Y
 AXES = (("SPO-GBT", "SPARSE_OBLIQUE", "spo_gbt_exact_hwy"), ("AA-GBT", "AXIS_ALIGNED", "aa_gbt_exact"))
 
 
+def tiny_sd(sd, text):
+    """A nonzero std that prints as all zeros shows as "<" + the smallest printed unit (".0000" -> "<.0001")."""
+    return "<" + text[:-1] + "1" if sd > 0 and not any(c in "123456789" for c in text) else text
+
+
 def col(label):
     return r"\multicolumn{1}{c}{\parbox[b]{1.0cm}{\centering " + label + "}}"
 
@@ -233,10 +238,10 @@ def accuracy_table(metric="test_auc"):
                 means[lab].append(r["mean"])
                 is_best = r["mean"] == gbest if ONE_BOLD else abs(r["mean"] - best) < 5e-5
                 mu, has_sd = f"{r['mean']:.4f}"[1:], r["count"] > 1
-                sd = r"$_{\pm" + f"{r['std']:.4f}"[1:] + "}$" if has_sd else r"\phantom{$_{\pm.0000}$}"
+                sd = r"$_{\pm" + tiny_sd(r["std"], f"{r['std']:.4f}"[1:]) + "}$" if has_sd else r"\phantom{$_{\pm.0000}$}"
                 if STD_BELOW:  # mean on top, +-std under it in \tiny
                     b = (lambda t: r"{\boldmath\textbf{" + t + "}}") if is_best else (lambda t: t)
-                    sd = r"\\[-2pt]{\tiny" + GRAY + " " + b(r"$\pm$" + f"{r['std']:.4f}"[1:]) + "}" if has_sd else ""
+                    sd = r"\\[-2pt]{\tiny" + GRAY + " " + b(r"$\pm$" + tiny_sd(r["std"], f"{r['std']:.4f}"[1:])) + "}" if has_sd else ""
                     c = r"\shortstack[r]{" + b(mu) + sd + "}"
                 elif is_best:
                     c = r"{\boldmath\textbf{" + mu + sd + "}}" if has_sd else r"\textbf{" + mu + "}" + sd
