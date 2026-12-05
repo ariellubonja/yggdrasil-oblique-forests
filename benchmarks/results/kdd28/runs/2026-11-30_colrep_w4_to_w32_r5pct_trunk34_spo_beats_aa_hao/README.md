@@ -35,3 +35,8 @@ Measurement, stored once. Read by fig:column-replication-trunk. Index and rules:
   Mac: `csvs_and_driver_logs.tar.zst` (sha256 8fa3ef5e...) in gitignored `ariel_notes/results/.../box/`. Cell logs and
   models stay on the box (Mac disk had 12 GB free)
 - **Read by:** fig:column-replication-trunk (`floats/appendix/fig-column-replication-trunk/`)
+
+- **Trunk folds deleted on ariel-ydf-4 (2026-12-04, user request, 160 GB):** `~/results/2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao/data/folds`
+  (78 trunks, 780 files). Symlinks into it (2026-11-23 and 2026-11-30 trunk runs) dangle. Rebuild: `benchmarks/data/prep_trunk_generator_screen_folds.py
+  <out> --only <trunks>` (seed = crc32(name), folds seed 0), sha256-checked against `kdd28_trunk_generator_screen_manifest.sha256`. Note on the box:
+  `data/FOLDS_DELETED.md`.

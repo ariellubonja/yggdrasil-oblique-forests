@@ -2,9 +2,13 @@
 
 Results behind the KDD28 floats below. Rebuild the bodies with the commands. Index and rules: `benchmarks/results/kdd28/README.md`.
 
-- **Labels:** `tab:naive-dist-spo-accuracy-diminishes`, `fig:column-replication-w16-r0-to-50pct`, `fig:column-replication-w16-r0-to-50pct-regression`, `fig:column-replication-w16-r0-to-50pct-trajectories`, `fig:column-replication-w16-pair-coverage`, `fig:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa-regression` (2026-11-21), `fig:column-replication-where-spo-outperforms-aa`, `fig:column-replication-where-spo-outperforms-aa-regression` (2026-11-21) (section
+- **Labels:** `tab:naive-dist-spo-accuracy-diminishes`, `tab:naive-dist-spo-accuracy-diminishes-trunk` (2026-12-04), `fig:accuracy-where-spo-outperforms-aa-trunk`, `fig:column-replication-w16-r0-to-50pct`, `fig:column-replication-w16-r0-to-50pct-regression`, `fig:column-replication-w16-r0-to-50pct-trajectories`, `fig:column-replication-w16-pair-coverage`, `fig:accuracy-where-spo-outperforms-aa`, `fig:accuracy-where-spo-outperforms-aa-regression` (2026-11-21), `fig:column-replication-where-spo-outperforms-aa`, `fig:column-replication-where-spo-outperforms-aa-regression` (2026-11-21) (section
   `sec:accuracy-where-spo-outperforms-aa`, "Accuracy on Datasets Where SPO Outperforms AA"). Added 2026-11-06 (Overleaf 8c3e81d). Metric: test ROC AUC
 - **Status:** current (main body). Since 2026-12-01 the r = 0 subsection (table, trunk continuation, mean figures) sits in the Introduction, before "Current YDF Distributed GBT" (user: the paper's motivation).
+- **2026-12-05 (user request "fill the table holes"):** the 7 BeyondArena / wide-and-tall rows now have every cell: SPO W = 4, 8, 32
+  (+ covertype, rossmann SPO W = 1 and AA W = 4) from `runs/2026-12-04_spo_w4_w8_w32_and_w1_aa_fill_beyondarena_wide_tall_7sets_seeds1to5_hao`.
+  They join the table's mean rows and the 2 mean figures (25 classification, 9 regression datasets), not the means CSVs (pinned colrep
+  lists, unchanged). Footnote "Empty cells were not run." removed (no empty cell left). Overleaf 8950671.
 - **2026-12-04 (user requests): trunks merged, then split again.** Final state: per-block mean rows are gone. Table 1 holds the
   natural sets with two means (21 classification, 6 regression, rows with every cell only) and the trunk continuation its own mean.
   The AutoML rows got SPO W = 1 and AA W = 4 (shown at every W) from `runs/2026-12-03_colrep_w16_baselines_spo_w1_aa_w4_9sets_seeds1to5_hao/wr_cls`

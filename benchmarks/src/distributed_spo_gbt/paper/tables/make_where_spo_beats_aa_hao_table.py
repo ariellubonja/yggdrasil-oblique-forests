@@ -33,6 +33,8 @@ AUTOML_FILL = hv.R / "2026-12-03_colrep_w16_baselines_spo_w1_aa_w4_9sets_seeds1t
 # SPO W = 1 / AA W = 4 of BASE_RUN (F >= 16 sets only). Other cells stay empty. Not in the means or the mean figures.
 W16_RUN = hv.R / "2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao"
 BASE_RUN = AUTOML_FILL.parent
+# SPO W = 4, 8, 32 on all 7, SPO W = 1 / AA W = 4 on covertype + rossmann (user 2026-12-04: fill the empty cells)
+HOLE_RUN = hv.R / "2026-12-04_spo_w4_w8_w32_and_w1_aa_fill_beyondarena_wide_tall_7sets_seeds1to5_hao"
 EXTRA = [  # (heading, suite, datasets, single inputs, sel, shapes, W16 group, W16 table, BASE_RUN group or None per dataset, metric)
     (r"BeyondArena (1 holdout fold, covertype: majority class vs.\ rest)", "kdd28_beyondarena_candidates", ["covertype", "kick"],
      hv.BA_CLS_INPUTS, hv.BA_SEL, hv.BA_SHAPES, {"covertype": "ba_cls", "kick": "ba_cls"}, {"kick": "ba_cls"}, "test_auc"),
@@ -238,17 +240,23 @@ def main():
         automl_parts.append((stats_of(ay, ah), ads, None))  # mean figure only, not the means CSVs (pinned colrep lists)
         rows += [r"\midrule"] + block_rows(stats_of(ay, ah), afolds,
                                            [(r"OpenML AutoML Benchmark ${\ge}100$ columns (5 CV folds)", ads)], None)
+    xparts = {"cls": [], "reg": []}  # complete extra blocks: in the group means and mean figures, not the means CSVs
+
     def extra_rows(task):
         out = []
         for e, eh, ey, efolds, estd in extra:
             if (e[-1] == "test_rmse") == (task == "reg"):
                 mpt.SHAPES.clear(), mpt.CATS.clear()
                 extra_shapes(e)
-                out += [r"\midrule"] + block_rows(stats_of(ey, eh), efolds, [(e[0], e[2])], estd)
+                st = stats_of(ey, eh)
+                out += [r"\midrule"] + block_rows(st, efolds, [(e[0], e[2])], estd)
+                if all(c is not None and set(e[2]) <= set(c.index) for c in st[1:]):  # TCOLS cells
+                    xparts[task].append((st, e[2], estd))
         return out
     rows += extra_rows("cls")
-    if cls_parts or automl_parts:
-        rows += group_mean(cls_parts + automl_parts, f"Mean ({sum(len(p[1]) for p in cls_parts + automl_parts)} natural classification datasets with every cell)")
+    cls_mean = cls_parts + automl_parts + xparts["cls"]
+    if cls_mean:
+        rows += group_mean(cls_mean, f"Mean ({sum(len(p[1]) for p in cls_mean)} natural classification datasets with every cell)")
     if "regression" in pick:
         shapes("regression")
         std = pd.read_csv(hv.ROOT / hv.FLOAT / "derived/extra_label_std.csv").set_index("dataset")["label_std"].to_dict()
@@ -256,7 +264,8 @@ def main():
         rows += [r"\midrule"] + block_rows(stats_of(ry, rh), fold_n("regression"),
                                            [(r"Regression (test RMSE, lower is better)", pick["regression"])], std)
         rows += extra_rows("reg")
-        rows += group_mean(reg_parts, f"Mean RMSE / label std ({len(pick['regression'])} natural regression datasets with every cell)")
+        reg_mean = reg_parts + xparts["reg"]
+        rows += group_mean(reg_mean, f"Mean RMSE / label std ({sum(len(p[1]) for p in reg_mean)} natural regression datasets with every cell)")
     pb = lambda t: r"\multicolumn{1}{c}{\parbox[b]{1.0cm}{\centering " + t + "}}"  # noqa: E731
     hdr_cells = [pb(lab) if "single" in lab else r"\multicolumn{1}{c}{" + lab + "}" for lab, _, _, _ in TCOLS]
     n = len(TCOLS)
@@ -273,8 +282,9 @@ def main():
     setup = kdd28.setup_line(hv.HAO, ["distacc_single_spo", "distacc_single_aa_spo", "distacc_spo"]) + "\n" + \
         kdd28.setup_line(hv.YDF, ["distacc_single_aa", "distacc_aa"])
     xsrc = ("% extra blocks: single cells of " + hv.rel(hv.BA_CLS_INPUTS) + " + " + hv.rel(hv.WT_CLS_INPUTS) + ", SPO W = 16 = r = 0 of "
-            f"{W16_RUN.relative_to(hv.ROOT / 'benchmarks')}, SPO W = 1 + AA W = {AA_W} (shown at every W) of {BASE_RUN.relative_to(hv.ROOT / 'benchmarks')}. "
-            "Empty cells: not run. Not in the means\n")
+            f"{W16_RUN.relative_to(hv.ROOT / 'benchmarks')}, SPO W = 1 + AA W = {AA_W} (shown at every W) of {BASE_RUN.relative_to(hv.ROOT / 'benchmarks')}, "
+            f"SPO W = 4, 8, 32 (+ covertype, rossmann SPO W = 1, AA W = {AA_W}) of {HOLE_RUN.relative_to(hv.ROOT / 'benchmarks')}. "
+            "Complete blocks join the group means and mean figures, not the means CSVs\n")
     out = pathlib.Path(a.out) / "table_dist_accuracy_where_spo_outperforms_aa_body.tex"
     out.write_text(kdd28.add_setup(GEN + hv.PM + src + asrc + xsrc + "\n".join(head + rows + [r"\bottomrule", r"\end{tabular}}"]) + "\n", setup))
     print(f"wrote {out}: " + ", ".join(f"{s} {len(v)}" for s, v in pick.items()) + f", extra {sum(len(e[2]) for e in EXTRA)}")
@@ -306,8 +316,8 @@ def main():
                                                                                         float_format="%.10g")
     print(f"wrote {a.w1_means_csv}")
     fig = pathlib.Path(a.out).parent / "figures" / "evaluation"
-    for name, parts, rmse, yl in (("accuracy", cls_parts + automl_parts, False, "Mean test ROC AUC"),
-                                  ("rmse", reg_parts, True, "Mean test RMSE / label std")):
+    for name, parts, rmse, yl in (("accuracy", cls_parts + automl_parts + xparts["cls"], False, "Mean test ROC AUC"),
+                                  ("rmse", reg_parts + xparts["reg"], True, "Mean test RMSE / label std")):
         if parts:
             f = fig / f"fig_dist_{name}_mean_where_spo_outperforms_aa_body.tex"
             f.write_text(kdd28.add_setup(FIG_GEN + src + mean_figure(parts, rmse, yl), setup))
@@ -375,10 +385,17 @@ def load_extra(e):
                    keep, f"{grp} SPO W=16 r=0", lambda v: (v.replication == 0) & (v.workers == 16)).assign(arm="16:SPO")
         hs.append(hv.per_seed(x, list(hv.SEEDS), metric))
     t = "reg_dist" if reg else "distacc_stamped"
-    for grp in sorted(set(gbase.values())):
-        keep = [d for d in ds if gbase.get(d) == grp]
-        w1 = rd([BASE_RUN / f"{grp}/spo_w1/seed{s}/{t}/results.csv" for s in hv.SEEDS], hv.HAO, "distacc_spo", keep, f"{grp} SPO W=1")
-        ad = rd([BASE_RUN / f"{grp}/aa_w{AA_W}/seed{s}/{t}/results.csv" for s in hv.SEEDS], hv.YDF, "distacc_aa", keep, f"{grp} AA W={AA_W}")
+    for grp in sorted(set(g16.values())):  # SPO W = 4, 8, 32 of HOLE_RUN
+        keep = [d for d in ds if g16[d] == grp]
+        x = rd([HOLE_RUN / f"{grp}/spo_w4832/seed{s}/{t}/results.csv" for s in hv.SEEDS], hv.HAO, "distacc_spo", keep, f"{grp} SPO W=4,8,32")
+        if set(x.arm) != {"4:SPO", "8:SPO", "32:SPO"}:
+            sys.exit(f"ERROR {grp}: unexpected arms {set(x.arm)}")
+        hs.append(hv.per_seed(x, list(hv.SEEDS), metric))
+    base = {d: (BASE_RUN, g) for d, g in gbase.items()} | {d: (HOLE_RUN, g16[d]) for d in ds if d not in gbase}
+    for run, grp in sorted(set(base.values())):
+        keep = [d for d in ds if base[d] == (run, grp)]
+        w1 = rd([run / f"{grp}/spo_w1/seed{s}/{t}/results.csv" for s in hv.SEEDS], hv.HAO, "distacc_spo", keep, f"{grp} SPO W=1")
+        ad = rd([run / f"{grp}/aa_w{AA_W}/seed{s}/{t}/results.csv" for s in hv.SEEDS], hv.YDF, "distacc_aa", keep, f"{grp} AA W={AA_W}")
         if set(w1.arm) != {"1:SPO"} or set(ad.arm) != {f"{AA_W}:AA"}:
             sys.exit(f"ERROR {grp}: unexpected arms {set(w1.arm)} {set(ad.arm)}")
         hs.append(hv.per_seed(w1, list(hv.SEEDS), metric))

@@ -408,7 +408,7 @@ In order to reduce costs, for our accuracy evaluations, we use YDF's $\texttt{MU
 
 \subsection{Accuracy Deterioration of a naive Distributed SPO implementation as $W$ increases}
 
-As a baseline, we implement Distributed SPO naively, with the same worker-disjoint column sets as Distributed AA, i.e. where each worker holds $\frac{F}{W}$ columns, therefore restricting the SPO search space. AA search space, due to being column-independent, remains unaffected. We evaluate this effect on the natural datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}, which shows how SPO performance is negatively related to $W$. We additionally showcase this effect on synthetic Trunk~\cite{trunk} datasets, which are described in the appendix~\ref{}.
+As a baseline, we implement Distributed SPO naively, with the same worker-disjoint column sets as Distributed AA, i.e. where each worker holds $\frac{F}{W}$ columns, therefore restricting the SPO search space. AA search space, due to being column-independent, remains unaffected. We evaluate this effect on the natural datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}, which shows how SPO performance is negatively related to $W$. We additionally showcase this effect on synthetic Trunk~\cite{trunk} datasets, which are described in the appendix (Table~\ref{tab:naive-dist-spo-accuracy-diminishes-trunk}).
 
 \twocolumn[{\floatblock
 
@@ -420,7 +420,7 @@ As a baseline, we implement Distributed SPO naively, with the same worker-disjoi
 \caption{Test accuracy of single-machine vs. $W$-distributed SPO- and AA-GBT on datasets where SPO-GBT clearly beats AA-GBT.}
 \label{tab:naive-dist-spo-accuracy-diminishes}
 \IfFileExists{tables/table_dist_accuracy_where_spo_outperforms_aa_body.tex}{\input{tables/table_dist_accuracy_where_spo_outperforms_aa_body}}{\TODO{rerun pending: profile kdd28\_ydf}}
-\par\smallskip\raggedright\footnotesize 5 CV folds were used in all datasets except CC18 (10 pre-existing folds), Epsilon (1 pre-existing fold) and homecredit-default (chronological holdout). $\pm$ is the standard deviation over 5 seeds of the score averaged over CV folds. Cells without $\pm$ have one seed or the same score in every seed. Duplicate datasets are left out (e.g. credit-g, jm1 and qsar-biodeg). Empty cells were not run.
+\par\smallskip\raggedright\footnotesize 5 CV folds were used in all datasets except CC18 (10 pre-existing folds), Epsilon (1 pre-existing fold) and homecredit-default (chronological holdout). $\pm$ is the standard deviation over 5 seeds of the score averaged over CV folds. Cells without $\pm$ have one seed or the same score in every seed. Duplicate datasets are left out (e.g. credit-g, jm1 and qsar-biodeg).
 % used our/Hao settings
 \end{minipage}
 \par\vskip0.5em
@@ -430,7 +430,7 @@ As a baseline, we implement Distributed SPO naively, with the same worker-disjoi
 % body sizes its axis to 0.5\textwidth; match it to the column
 \resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
 \IfFileExists{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_body.tex}{\input{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_body}}{\TODO{rerun pending: profile kdd28\_ydf}}\end{minipage}}
-\caption{Mean test AUC over the 21 classification datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}.}
+\caption{Mean test AUC over the 25 classification datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}.}
 \Description{Line chart of mean AUC versus number of workers for SPO-GBT and AA-GBT on the datasets where single-machine SPO-GBT beats AA-GBT.}
 \label{fig:accuracy-where-spo-outperforms-aa}
 \end{minipage}\hfill
@@ -439,35 +439,11 @@ As a baseline, we implement Distributed SPO naively, with the same worker-disjoi
 \centering
 \resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
 \IfFileExists{figures/evaluation/fig_dist_rmse_mean_where_spo_outperforms_aa_body.tex}{\input{figures/evaluation/fig_dist_rmse_mean_where_spo_outperforms_aa_body}}{\TODO{rerun pending}}\end{minipage}}
-\caption{Mean test RMSE / label std. over the 6 regression datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes} (lower is better).}
+\caption{Mean test RMSE / label std. over the 9 regression datasets of Table~\ref{tab:naive-dist-spo-accuracy-diminishes} (lower is better).}
 \Description{Line chart of mean test RMSE divided by the label standard deviation versus number of workers for SPO-GBT and AA-GBT on the regression datasets where single-machine SPO-GBT clearly beats AA-GBT. Lower is better.}
 \label{fig:accuracy-where-spo-outperforms-aa-regression}
 \end{minipage}\hfill
 \mbox{}
-\par\vskip1em
-}]
-
-\twocolumn[{\floatblock
-\noindent\begin{minipage}{\textwidth}
-\captionsetup{type=table}
-\addtocounter{table}{-1}% same number as the main table (\ContinuedFloat refuses: figures sit in between)
-\centering
-\scriptsize
-\setlength{\tabcolsep}{2pt}
-\caption{Test AUC of single-machine vs. $W$-distributed GBT at $r=0$ (continued): synthetic trunks.}
-\input{tables/table_dist_accuracy_where_spo_outperforms_aa_trunk_body}
-\par\smallskip\raggedright\footnotesize Linear-type Trunk datasets require only 1 oblique split to best separate the classes, so along the perfect projection, classes would look like -+--- / +++-+. Mixture-type trunks on the other hand require two oblique splits to separate the classes, like: -+--- / +++-+ / ----+. AUC of 1 cannot be achieved because the classes have some overlap.
-\end{minipage}
-\par\vskip0.5em
-\noindent\hfill\begin{minipage}[t]{0.31\textwidth}\vspace{0pt}
-\captionsetup{type=figure}
-\centering
-\resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
-\input{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_trunk_body}\end{minipage}}
-\caption{Mean test AUC over the 43 synthetic trunks of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}.}
-\Description{Line chart of mean AUC versus number of workers for distributed SPO-GBT on the synthetic trunks, with single-machine SPO-GBT and AA-GBT as flat reference lines.}
-\label{fig:accuracy-where-spo-outperforms-aa-trunk}
-\end{minipage}\hfill\mbox{}
 \par\vskip1em
 }]
 
@@ -579,7 +555,7 @@ In this section we try 3 column replication strategies and measure their perform
 \caption{Trunks: $\Delta$ test AUC vs.\ column replication at $W=16$.}
 \Description{Column-replication panel at W=16 for r from 0 to 0.5 on the 43 synthetic trunks.}
 \label{fig:column-replication-w16-trunk}
-\par\smallskip\raggedright\footnotesize The 43 trunks of Table~\ref{tab:naive-dist-spo-accuracy-diminishes}. Purple dashed: column-correlation, black dash-dotted: prior-model-gain placement.
+\par\smallskip\raggedright\footnotesize The 43 trunks of Table~\ref{tab:naive-dist-spo-accuracy-diminishes-trunk}. Purple dashed: column-correlation, black dash-dotted: prior-model-gain placement.
 \end{figure}
 
 \twocolumn[{\floatblock
@@ -766,7 +742,9 @@ Naive baseline for communication cost. \textbf{Should match local SPO-GBT accura
 
 \subsection{Datasets Used}
 
-See Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}. Some datasets have constant columns (\texttt{homecredit-default (32),fabert (6)}). We trained in the distributed setting with and without these columns, and noticed a $[-0.11,+0.05]$ AUC difference, therefore not clearly better or worse. To streamline processing, we decided to leave these constant columns in.
+Datasets tried and used are fully listed in Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}. This table showcases datasets where SPO beats AA (see Section~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}), which were used in the main paper's evaluation.
+
+Some datasets have constant columns (\texttt{homecredit-default (32),fabert (6)}). We trained in the distributed setting with and without these columns, and noticed a $[-0.11,+0.05]$ AUC difference, therefore not clearly better or worse. To streamline processing, we decided to leave these constant columns in.
 
 
 \subsection{Shortcuts used to speed up eval}
@@ -1102,6 +1080,30 @@ Figure~\ref{fig:cc18-tree-feature-hist} shows which features the trees of an axi
 \end{minipage}
 }]
 
+
+\twocolumn[{\floatblock
+\noindent\begin{minipage}{\textwidth}
+\captionsetup{type=table}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\caption{Test AUC of single-machine vs. $W$-distributed GBT at $r=0$ on synthetic trunks.}
+\label{tab:naive-dist-spo-accuracy-diminishes-trunk}
+\input{tables/table_dist_accuracy_where_spo_outperforms_aa_trunk_body}
+\par\smallskip\raggedright\footnotesize Linear-type Trunk datasets require only 1 oblique split to best separate the classes, so along the perfect projection, classes would look like -+--- / +++-+. Mixture-type trunks on the other hand require two oblique splits to separate the classes, like: -+--- / +++-+ / ----+. AUC of 1 cannot be achieved because the classes have some overlap.
+\end{minipage}
+\par\vskip0.5em
+\noindent\hfill\begin{minipage}[t]{0.31\textwidth}\vspace{0pt}
+\captionsetup{type=figure}
+\centering
+\resizebox{\linewidth}{!}{\begin{minipage}{1.7\linewidth}\setlength{\textwidth}{2\linewidth}%
+\input{figures/evaluation/fig_dist_accuracy_mean_where_spo_outperforms_aa_trunk_body}\end{minipage}}
+\caption{Mean test AUC over the 43 synthetic trunks of Table~\ref{tab:naive-dist-spo-accuracy-diminishes-trunk}.}
+\Description{Line chart of mean AUC versus number of workers for distributed SPO-GBT on the synthetic trunks, with single-machine SPO-GBT and AA-GBT as flat reference lines.}
+\label{fig:accuracy-where-spo-outperforms-aa-trunk}
+\end{minipage}\hfill\mbox{}
+\par\vskip1em
+}]
 
 \section{How Datasets Where SPO beats AA are chosen + and Accuracy of Ours vs. YDF}
 \label{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}

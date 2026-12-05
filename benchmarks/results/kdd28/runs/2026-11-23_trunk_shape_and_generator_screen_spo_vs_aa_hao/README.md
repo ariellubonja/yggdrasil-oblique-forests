@@ -44,3 +44,8 @@ Measurement, stored once. Screening study, read by tab:accuracy-hao-vs-ydf-param
   (`box_all_but_fold_data.tar.zst` with models, sha256 e108ea05...). Box copy: `~/results/2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao/`
   on ariel-ydf-4 (fold files under `data/folds`, 160 GB, rebuilt by the prep script)
 - **Read by:** `floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine` (trunk block, 3 trunks in `TRUNKS`)
+
+- **Trunk folds deleted on ariel-ydf-4 (2026-12-04, user request, 160 GB):** `~/results/2026-11-23_trunk_shape_and_generator_screen_spo_vs_aa_hao/data/folds`
+  (78 trunks, 780 files). Symlinks into it (2026-11-23 and 2026-11-30 trunk runs) dangle. Rebuild: `benchmarks/data/prep_trunk_generator_screen_folds.py
+  <out> --only <trunks>` (seed = crc32(name), folds seed 0), sha256-checked against `kdd28_trunk_generator_screen_manifest.sha256`. Note on the box:
+  `data/FOLDS_DELETED.md`.
