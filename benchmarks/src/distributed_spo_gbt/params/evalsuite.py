@@ -74,11 +74,14 @@ def load_suite(suite, db=None):
                     continue
                 if m.get(k) != spec.get(k):
                     raise KeyError(f"union suite {suite}: {k} of member {member} is {m.get(k)!r}, union has {spec.get(k)!r}")
-            for ds in (m["datasets"] if names == "*" else names):
+            # names: list, "*", or {alias: member dataset} for a name another member already uses
+            pairs = names.items() if isinstance(names, dict) else ((d, d) for d in (m["datasets"] if names == "*" else names))
+            for ds, src in pairs:
                 if ds in spec["datasets"]:
                     raise KeyError(f"union suite {suite}: dataset {ds} in two members")
-                spec["datasets"][ds], spec["members"][ds] = m["datasets"][ds], member
-            spec["sha"].update({k: v for k, v in m["sha"].items() if spec["members"].get(k.split("/", 1)[0]) == member})
+                spec["datasets"][ds], spec["members"][ds] = m["datasets"][src], member
+                spec.setdefault("aliases", {})[member, src] = ds
+                spec["sha"].update({ds + k[len(src):]: v for k, v in m["sha"].items() if k.split("/", 1)[0] == src})
     return spec
 
 
@@ -181,6 +184,7 @@ def check_rows(rows, suite, label, max_lines=40, out=None, strict=False, coverag
     bare = {d.split("_", 2)[2]: d for d in spec["datasets"] if d.startswith("task_") and d.count("_") >= 2}
     for r in rows:
         ds = _v(r, "dataset")
+        ds = spec.get("aliases", {}).get((split_stamp(_v(r, "eval_suite"))[0], ds), ds)  # union: row -> its member's name
         ds = ds if ds in spec["datasets"] else bare.get(ds, ds)
         if ds not in spec["datasets"]:
             not_in[ds or "<empty>"] += 1

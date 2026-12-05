@@ -17,6 +17,7 @@ PARAMS = os.path.join(REPO, "benchmarks/src/distributed_spo_gbt/params")
 GROUP = {"kdd28_tabarena_multiclass": "TabArena multiclass", "kdd28_cc18_10fold": "CC18", "kdd28_wide_datasets": "Wide dataset eval",
          "kdd28_wide_tall_candidates": "Wide-tall candidates", "kdd28_beyondarena_candidates": "BeyondArena candidates",
          "kdd28_wide_real_candidates": "Wide-real candidates"}
+DROP = {"pascal_dna": "user 2026-12-04: huge cost, looks synthetic"}  # sets the table leaves out
 CC18_REPORT = "2026-10-28_column_replication/data_cc18_fold0/prep_report.csv"
 META = ["2026-11-23_wide_tall_candidates_spo_vs_aa_hao/box/data_build_meta/*/folds/*/meta.json",
         "2026-11-30_beyondarena_candidates_spo_vs_aa_hao/box/data/build/*/folds/*/meta.json",
@@ -42,9 +43,10 @@ def main():
         for d, v in reg[s].items():
             if v["task"] != "classification":
                 continue
-            if d in measured:  # one row per name: the SPAA paper eval version is the row
-                skipped.append(f"{d} ({s})")
+            if d in DROP:
+                skipped.append(f"{d} ({DROP[d]})")
                 continue
+            name = f"{d} ({g})" if d in measured else d  # a name the SPAA paper eval already shows gets its block's tag
             if s == "kdd28_tabarena_multiclass":
                 rows, feats, src = props[d]["n_rows"], props[d]["n_features"], "benchmarks/data/dataset_properties/dataset_properties.csv"
             elif s == "kdd28_cc18_10fold":
@@ -55,12 +57,13 @@ def main():
             else:
                 m, f = metas[d]
                 rows, feats, src = m["rows"], m["features"], f
-            out[d] = {"group": g, "eval_suite": s, "rows": int(rows), "features": int(feats), "categorical": len(v["columns"]),
+            out[name] = {"group": g, "eval_suite": s, **({"dataset": d} if name != d else {}), "rows": int(rows), "features": int(feats), "categorical": len(v["columns"]),
                       "folds": len(db[s]["datasets"][d]), "shape_source": src + "; categorical = params/cat_columns.json"}
     doc = {"_doc": "tab:ordinal-vs-native rows not run yet: the classification (binary, majority-vs-rest multiclass) sets of "
                    "params/cat_columns.json outside the SPAA paper eval. Gray 0/n rows until their cells land in an inputs.txt "
-                   "results.csv. Regression sets (cathandling_*_reg tables) are left out: the table reports AUC. Left out as "
-                   "names already in the table: " + ", ".join(skipped) + ". Written by make_planned_datasets.py.",
+                   "results.csv. Regression sets (cathandling_*_reg tables) are left out: the table reports AUC. A name the SPAA "
+                   "paper eval already shows is tagged with its block, e.g. \"bank-marketing (CC18)\", with \"dataset\" = the suite name. "
+                   "Left out: " + ", ".join(skipped) + ". Written by make_planned_datasets.py.",
            "datasets": out}
     path = os.path.join(HERE, "derived", "planned_datasets.json")
     with open(path, "w") as f:

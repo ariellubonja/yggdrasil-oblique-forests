@@ -3,8 +3,8 @@
 Measurement, stored once. tab:ordinal-vs-native reads it through `floats/accuracy/tab-ordinal-vs-native/inputs.txt`.
 Recovered 2026-12-04 from the box disks of the stopped run `2026-12-03_cathandling_all_suites_spo_ordinal_aa_cat_hao`
 (its local copy was deleted). Only the table's arms and datasets are kept: the `spo_ordinal_aa_cat` arm (code reverted in
-`8c8d97dc`), the regression suites, the `_full` wide-tall cells and the CC18 copies of bank-marketing, churn and credit-g
-(the table reads their TabArena rows) are dropped. Models not kept.
+`8c8d97dc`), the regression suites, and the `_full` wide-tall cells are dropped.
+bank-marketing, churn and credit-g of CC18 show as "<name> (CC18)" rows. Models not kept.
 
 - **Files:** `run/cathandling_{multiclass,cc18,wide,wide_tall,beyondarena,wide_real}/results.csv` + `logs/`, all rc = 0.
   9 arms each (`aa_/spo_` x dropped, ordinal, meanlabel, meanlabel_oof, plus `aa_native`). `spo_native_cat` was not run.
@@ -14,5 +14,5 @@ Recovered 2026-12-04 from the box disks of the stopped run `2026-12-03_cathandli
 - **Code:** box checkouts at `97699933` (ydf-1, -7, -4) and `5cd30470` (big-disc), rows' `git`/`bin_sha` columns. Both include
   `ceb72b34` (axis_aligned_features, empty for these arms: identity check PASS, 8 arms).
 - **Not run (refused or excluded):** adult, credit-approval, cylinder-bands, dresses-sales, hcdr_main (code check:
-  non-integer categorical codes on their older mean-imputed folds), newsgroups_drift (invalid data), pascal_dna (on hold).
+  non-integer categorical codes on their older mean-imputed folds), newsgroups_drift (invalid data), pascal_dna (dropped from the table, user 2026-12-04).
 - **Eval suite:** union `kdd28_cathandling_classification` (appendix tier), rows keep their member suite's stamp.

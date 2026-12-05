@@ -363,7 +363,9 @@ def _eval_rows(rows, label, exp=None):
     spec = evalsuite.load_suite(_EVAL["suite"])
     subset = _EVAL["subset"]
     if subset is None and _EVAL["tier"] == "appendix":  # an appendix float may cover a dataset subset (all folds of each)
-        subset = {evalsuite._v(r, "dataset") for r in rows}
+        al = spec.get("aliases", {})  # union suites: a row's name within its member suite
+        subset = {al.get((evalsuite.split_stamp(evalsuite._v(r, "eval_suite"))[0], evalsuite._v(r, "dataset")),
+                         evalsuite._v(r, "dataset")) for r in rows}
     if subset is not None:  # coverage checked over the float's own rows only (2026-11-21)
         spec = dict(spec, datasets={d: f for d, f in spec["datasets"].items() if d in subset})
     for n, p in (exp or {}).items():

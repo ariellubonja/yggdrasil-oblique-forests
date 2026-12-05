@@ -164,6 +164,32 @@ def _impute_fold(df: "pd.DataFrame", feature_cols: list[str],
     return df, n_imputed
 
 
+CAT_REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "distributed_spo_gbt", "params",
+                            "cat_columns.json")
+
+
+def registry_categoricals(name: str) -> list[str]:
+    """Categorical columns of a dataset in params/cat_columns.json (any suite; task_<id>_<name> -> <name>), [] if none."""
+    import re
+    if not os.path.isfile(CAT_REGISTRY):
+        return []
+    for key in (name, re.sub(r"^task_\d+_", "", name)):
+        for sec in json.load(open(CAT_REGISTRY))["suites"].values():
+            if key in sec:
+                return sec[key]["columns"]
+    return []
+
+
+def guard_categorical_codes(name: str, frames, cats: list[str]) -> None:
+    """Prep guard (2026-12-05): exits when a categorical column holds a non-integer value (a categorical NaN filled with
+    the mean code is a fractional value between two categories). frames: written fold DataFrames."""
+    for df in frames:
+        bad = {c: int((df[c].notna() & (df[c] % 1 != 0)).sum()) for c in cats if c in df}
+        if bad := {c: n for c, n in bad.items() if n}:
+            sys.exit(f"{name}: non-integer categorical codes {bad}: categorical NaN must be the training-fold most frequent "
+                     "category (categorical_columns.json), never the mean")
+
+
 def make_folds(dataset_name: str, train_csv: str, label_col: str, folds: int,
                 fold_seed: int, work_dir: str, chrono: bool = False,
                 holdout_frac: float = 0.2,
@@ -236,6 +262,13 @@ def make_folds(dataset_name: str, train_csv: str, label_col: str, folds: int,
     if regression:  # only recorded when set, so cached classification folds.json stay valid
         expected["regression"] = True
 
+    reg_cats = registry_categoricals(dataset_name)  # 2026-12-05: checked before the cache hit too
+    if have_nan_source and reg_cats:
+        head = pd.read_csv(source_csv, nrows=0).columns
+        src_cats = pd.read_csv(source_csv, usecols=[c for c in reg_cats if c in head]) if any(c in head for c in reg_cats) else None
+        if src_cats is not None and (miss := [c for c in src_cats if src_cats[c].isna().any() and c not in cat_cols]):
+            sys.exit(f"{dataset_name}: categorical columns {miss[:8]} have NaN but are not in {cat_json} "
+                     "(write it with make_train_nan.write_categorical_columns*): refusing the mean code (2026-12-05)")
     if os.path.exists(folds_json) and all(
             os.path.isfile(tr) and os.path.isfile(te) for _, tr, te in paths):
         # Cache hit by file existence alone is not enough: a later invocation
@@ -260,6 +293,7 @@ def make_folds(dataset_name: str, train_csv: str, label_col: str, folds: int,
     if not regression:
         df[label_col] = df[label_col].astype(int)
     feature_cols = [c for c in df.columns if c != label_col]
+    reg_cats = [c for c in reg_cats if c in df.columns]
 
     if chrono:
         n_total = len(df)
@@ -288,6 +322,7 @@ def make_folds(dataset_name: str, train_csv: str, label_col: str, folds: int,
         train_df, n_imp_train = _impute_fold(train_df, feature_cols, means)
         test_df, n_imp_test = _impute_fold(test_df, feature_cols, means)
 
+        guard_categorical_codes(dataset_name, (train_df, test_df), reg_cats)
         train_df.to_csv(train_path, index=False, float_format="%.9g")
         test_df.to_csv(test_path, index=False, float_format="%.9g")
 

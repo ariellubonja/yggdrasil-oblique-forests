@@ -3,6 +3,8 @@
 eval under wide_eval/) from the EC2 mirror plus the seed-1 rows adopted from kdd28_ydf (profile kdd28_hao "_reuses").
 Run from the repo root: python3 benchmarks/results/kdd28/runs/2026-11-06_hao_seeds/assemble_hao_vs_ydf_params.py"""
 import pathlib
+import sys
+
 import pandas as pd
 
 R = pathlib.Path("benchmarks/results/kdd28/runs")
@@ -35,7 +37,14 @@ def reused(distacc, exact300):
     return pd.concat([e, d])
 
 
+sys.path.insert(0, str(R / "2026-12-05_categorical_nan_mode_fix_reruns"))
+import catfix_rows  # noqa: E402  (2026-12-05: categorical-NaN mean-code rows swapped for their rerun rows)
+
+
 def write(df, path, keys):
+    rel = str(path.relative_to(R))
+    if rel in catfix_rows.targets():
+        df = catfix_rows.swap(df, rel)[0]
     path.parent.mkdir(parents=True, exist_ok=True)
     dup = df.duplicated(keys + ["seed"], keep=False)
     assert not dup.any(), f"{path}: duplicate cells {df[dup][keys + ['seed']].head()}"

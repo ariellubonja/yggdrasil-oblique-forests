@@ -72,6 +72,13 @@ def build(e, data_dir, folds_dir):
         tokens, _ = encode_binary_label(y)
         feats["label"] = tokens.to_numpy()
         feats.to_csv(os.path.join(data_dir, name, "train_nan.csv"), index=False, float_format="%.9g", na_rep="")
+        # categorical NaN -> training-fold most frequent category in make_folds (user directive 2026-12-05, as 2026-11-29)
+        cat = json.load(open(os.path.join(REPO, "benchmarks/src/distributed_spo_gbt/params/cat_columns.json")))[
+            "suites"]["kdd28_wide_datasets"].get(name, {}).get("columns", [])
+        with_nan = [c for c in cat if feats[c].isna().any()]
+        if with_nan:
+            with open(os.path.join(data_dir, name, "categorical_columns.json"), "w") as f:
+                json.dump({"categorical": cat, "categorical_with_nan": with_nan}, f, indent=1)
     make_folds(name, os.path.join(data_dir, name, "train.csv"), "label", 5, 0, folds_dir)
     print(f"built {name}: rows={meta['rows']} features={meta['features']} label1={meta['label']['counts'][1]} "
           f"nan_cells={meta['features_encoding']['nan_cells_imputed']}", flush=True)

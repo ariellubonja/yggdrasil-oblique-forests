@@ -1,0 +1,719 @@
+# bazel-bin/examples/train_distributed_gbt --alsologtostderr --train_csv /home/ubuntu/spo_vs_gbt/folds/HR_Analytics_Job_Change_of_Data_Scientists/fold2_train.csv --test_csv /home/ubuntu/spo_vs_gbt/folds/HR_Analytics_Job_Change_of_Data_Scientists/fold2_test.csv --label label --force_numerical_features --work_dir /dev/shm/catfix/spaa_kdd28_hao_4/distacc/HR_Analytics_Job_Change_of_Data_Scientists__f2__8_SPO --num_workers 8 --num_threads 2 --num_trees 300 --max_depth 6 --split_axis SPARSE_OBLIQUE --sparse_oblique_num_projections_exponent 1 --sparse_oblique_max_num_projections 1000 --sparse_oblique_projection_density_factor 1.5 --sparse_oblique_local_projection_count=false --sparse_oblique_split_budget=true --sparse_oblique_weights BINARY --max_unique_values_for_discretized_numerical=1 --seed 4 --worker_logs=false --model_out_dir /home/ubuntu/results/2026-12-05_categorical_nan_mode_fix_reruns/spaa/kdd28_hao/seed4/distacc/models/HR_Analytics_Job_Change_of_Data_Scientists__f2__8_SPO
+I1205 16:32:39.231302  766542 train_distributed_gbt.cc:280] effective-params: num_trees=300 max_depth=6 min_examples=5 num_candidate_attributes=-1 split=EXACT spo_exponent=1 spo_max=1000 spo_density=1.5 spo_min=1 seed=4 split_budget=true local_projection_count=false column_replication=0 column_shipping=false spo_weights=BINARY max_unique_discretized=1 force_numerical=true num_workers=8 task=CLASSIFICATION column_placement=- column_placement_file=-
+I1205 16:32:39.236821  766542 csv_example_reader.cc:216] 0 row(s) processed
+I1205 16:32:39.239198  766542 csv_example_reader.cc:225] Stop scanning the csv file to infer the type. Some records were not considered.
+I1205 16:32:39.239272  766542 data_spec_inference.cc:518] 13 column(s) found
+I1205 16:32:39.239336  766542 csv_example_reader.cc:320] 0 row(s) processed
+I1205 16:32:39.251914  766542 data_spec_inference.cc:557] Finalizing [15326 row(s) found]
+I1205 16:32:39.251953  766542 train_distributed_gbt.cc:331] Dataspec:
+Number of records: 15326
+Number of columns: 13
+
+Number of columns by type:
+	NUMERICAL: 12 (92.3077%)
+	CATEGORICAL: 1 (7.69231%)
+
+Columns:
+
+NUMERICAL: 12 (92.3077%)
+	0: "city" NUMERICAL mean:44.3135 min:0 max:122 sd:35.5035
+	1: "city_development_index" NUMERICAL mean:0.82906 min:0.448 max:0.949 sd:0.123346
+	2: "gender" NUMERICAL mean:1.41968 min:0 max:3 sd:0.91761
+	3: "relevent_experience" NUMERICAL mean:0.281613 min:0 max:1 sd:0.449786
+	4: "enrolled_university" NUMERICAL mean:2.26589 min:0 max:3 sd:1.22273
+	5: "education_level" NUMERICAL mean:0.806538 min:0 max:5 sd:1.18203
+	6: "major_discipline" NUMERICAL mean:4.86102 min:0 max:6 sd:1.063
+	7: "experience" NUMERICAL mean:12.9842 min:0 max:21 sd:6.60447
+	8: "company_size" NUMERICAL mean:4.60805 min:0 max:8 sd:2.86982
+	9: "company_type" NUMERICAL mean:4.81554 min:0 max:6 sd:1.4897
+	10: "last_new_job" NUMERICAL mean:1.99765 min:0 max:6 sd:2.19489
+	11: "training_hours" NUMERICAL mean:65.6072 min:1 max:336 sd:59.9986
+
+CATEGORICAL: 1 (7.69231%)
+	12: "label" CATEGORICAL manually-defined has-dict vocab-size:3 zero-ood-items most-frequent:"0" 11505 (75.0685%)
+
+Terminology:
+	nas: Number of non-available (i.e. missing) values.
+	ood: Out of dictionary.
+	manually-defined: Attribute whose type is manually defined by the user, i.e., the type was not automatically inferred.
+	tokenized: The attribute value is obtained through tokenization.
+	has-dict: The attribute is attached to a string dictionary e.g. a categorical attribute stored as a string.
+	vocab-size: Number of unique values.
+
+I1205 16:32:39.252362  766542 train_distributed_gbt.cc:359] Dataset cache signature changed: cache rebuilt
+I1205 16:32:39.252512  766542 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I1205 16:32:39.252516  766542 abstract_learner.cc:185] The label "label" was removed from the input feature set.
+I1205 16:32:39.252526  766542 distributed_gradient_boosted_trees.cc:346] Default loss set to BINOMIAL_LOG_LIKELIHOOD
+I1205 16:32:39.252673  766542 distributed_gradient_boosted_trees.cc:366] Sparse oblique splits: dynamic load balancing disabled
+I1205 16:32:39.252694  766542 distributed_gradient_boosted_trees.cc:379] Sparse oblique splits: numerical discretization disabled
+I1205 16:32:39.252699  766542 dataset_cache.cc:236] Create dataset cache in /dev/shm/catfix/spaa_kdd28_hao_4/distacc/HR_Analytics_Job_Change_of_Data_Scientists__f2__8_SPO/cache/dataset_cache for dataset csv:/home/ubuntu/spo_vs_gbt/folds/HR_Analytics_Job_Change_of_Data_Scientists/fold2_train.csv
+I1205 16:32:39.252751  766542 multi_thread.cc:189] Initialize manager with 0 bytes welcome blob and 8 workers
+I1205 16:32:39.266441  766542 dataset_cache.cc:272] Found 13 column(s)
+I1205 16:32:39.266709  766542 dataset_cache.cc:282] Found 1 shard(s)
+I1205 16:32:39.266714  766542 dataset_cache.cc:424] Start separating dataset by columns
+I1205 16:32:39.266731  766542 multi_thread.cc:153] Change the number of parallel execution per worker to 1
+I1205 16:32:39.275434  766542 dataset_cache.cc:453] Create 1 shards in the dataset cache from the 1 shards of the original dataset i.e. ~1 shards to prepare for each of the 8 workers
+I1205 16:32:39.275622  766542 dataset_cache.cc:497] 	Split dataset by columns 1/1
+I1205 16:32:39.275804  766930 dataset_cache_worker.cc:280] Separate dataset columns on csv:/home/ubuntu/spo_vs_gbt/folds/HR_Analytics_Job_Change_of_Data_Scientists/fold2_train.csv
+I1205 16:32:39.275846  766930 dataset_cache_worker.cc:284] Reading dataset
+I1205 16:32:39.276290  766930 vertical_dataset_io.cc:82] 100 examples scanned.
+I1205 16:32:39.293983  766930 vertical_dataset_io.cc:91] 15326 examples read. Memory: usage:0MB allocated:0MB. 0 (0%) examples have been skipped.
+I1205 16:32:39.295990  767222 dataset_cache_worker.cc:324] Exporting columns 1/13
+I1205 16:32:39.298699  766542 multi_thread.cc:153] Change the number of parallel execution per worker to 20
+I1205 16:32:39.353922  766542 dataset_cache.cc:522] Column separation done. 15326 example(s) found
+I1205 16:32:39.353997  766542 dataset_cache.cc:605] Start sorting numerical columns
+I1205 16:32:39.356617  767264 dataset_cache_worker.cc:352] Sort numerical column #0 with 15326 examples
+I1205 16:32:39.356650  767268 dataset_cache_worker.cc:352] Sort numerical column #2 with 15326 examples
+I1205 16:32:39.356673  767268 dataset_cache_worker.cc:356] Allocate buffer [column #2]
+I1205 16:32:39.356672  767264 dataset_cache_worker.cc:356] Allocate buffer [column #0]
+I1205 16:32:39.356681  767269 dataset_cache_worker.cc:352] Sort numerical column #3 with 15326 examples
+I1205 16:32:39.356696  767264 dataset_cache_worker.cc:360] Load data [column #0]
+I1205 16:32:39.356699  767269 dataset_cache_worker.cc:356] Allocate buffer [column #3]
+I1205 16:32:39.356693  767271 dataset_cache_worker.cc:352] Sort numerical column #4 with 15326 examples
+I1205 16:32:39.356713  767271 dataset_cache_worker.cc:356] Allocate buffer [column #4]
+I1205 16:32:39.356631  767266 dataset_cache_worker.cc:352] Sort numerical column #1 with 15326 examples
+I1205 16:32:39.356725  767266 dataset_cache_worker.cc:356] Allocate buffer [column #1]
+I1205 16:32:39.356716  767274 dataset_cache_worker.cc:352] Sort numerical column #5 with 15326 examples
+I1205 16:32:39.356730  767268 dataset_cache_worker.cc:360] Load data [column #2]
+I1205 16:32:39.356738  767266 dataset_cache_worker.cc:360] Load data [column #1]
+I1205 16:32:39.356741  767274 dataset_cache_worker.cc:356] Allocate buffer [column #5]
+I1205 16:32:39.356744  767269 dataset_cache_worker.cc:360] Load data [column #3]
+I1205 16:32:39.356729  767271 dataset_cache_worker.cc:360] Load data [column #4]
+I1205 16:32:39.356740  767276 dataset_cache_worker.cc:352] Sort numerical column #6 with 15326 examples
+I1205 16:32:39.356765  767276 dataset_cache_worker.cc:356] Allocate buffer [column #6]
+I1205 16:32:39.356786  767276 dataset_cache_worker.cc:360] Load data [column #6]
+I1205 16:32:39.356794  767274 dataset_cache_worker.cc:360] Load data [column #5]
+I1205 16:32:39.356919  767264 dataset_cache_worker.cc:384] Sort data [column #0]
+I1205 16:32:39.356991  767271 dataset_cache_worker.cc:384] Sort data [column #4]
+I1205 16:32:39.356993  767266 dataset_cache_worker.cc:384] Sort data [column #1]
+I1205 16:32:39.357007  767278 dataset_cache_worker.cc:352] Sort numerical column #7 with 15326 examples
+I1205 16:32:39.357033  767278 dataset_cache_worker.cc:356] Allocate buffer [column #7]
+I1205 16:32:39.357037  767276 dataset_cache_worker.cc:384] Sort data [column #6]
+I1205 16:32:39.357098  767278 dataset_cache_worker.cc:360] Load data [column #7]
+I1205 16:32:39.357191  767269 dataset_cache_worker.cc:384] Sort data [column #3]
+I1205 16:32:39.357201  767280 dataset_cache_worker.cc:352] Sort numerical column #8 with 15326 examples
+I1205 16:32:39.357225  767282 dataset_cache_worker.cc:352] Sort numerical column #9 with 15326 examples
+I1205 16:32:39.357249  767268 dataset_cache_worker.cc:384] Sort data [column #2]
+I1205 16:32:39.357269  767282 dataset_cache_worker.cc:356] Allocate buffer [column #9]
+I1205 16:32:39.357238  767280 dataset_cache_worker.cc:356] Allocate buffer [column #8]
+I1205 16:32:39.357251  767285 dataset_cache_worker.cc:352] Sort numerical column #10 with 15326 examples
+I1205 16:32:39.357295  767285 dataset_cache_worker.cc:356] Allocate buffer [column #10]
+I1205 16:32:39.357282  767287 dataset_cache_worker.cc:352] Sort numerical column #11 with 15326 examples
+I1205 16:32:39.357352  767282 dataset_cache_worker.cc:360] Load data [column #9]
+I1205 16:32:39.357314  767287 dataset_cache_worker.cc:356] Allocate buffer [column #11]
+I1205 16:32:39.357364  767280 dataset_cache_worker.cc:360] Load data [column #8]
+I1205 16:32:39.357386  767274 dataset_cache_worker.cc:384] Sort data [column #5]
+I1205 16:32:39.357398  767285 dataset_cache_worker.cc:360] Load data [column #10]
+I1205 16:32:39.357447  767287 dataset_cache_worker.cc:360] Load data [column #11]
+I1205 16:32:39.357814  767282 dataset_cache_worker.cc:384] Sort data [column #9]
+I1205 16:32:39.357850  767278 dataset_cache_worker.cc:384] Sort data [column #7]
+I1205 16:32:39.357907  767276 dataset_cache_worker.cc:388] Save sorted numerical values [column #6]
+I1205 16:32:39.357953  767269 dataset_cache_worker.cc:388] Save sorted numerical values [column #3]
+I1205 16:32:39.357981  767271 dataset_cache_worker.cc:388] Save sorted numerical values [column #4]
+I1205 16:32:39.357989  767285 dataset_cache_worker.cc:384] Sort data [column #10]
+I1205 16:32:39.358005  767268 dataset_cache_worker.cc:388] Save sorted numerical values [column #2]
+I1205 16:32:39.358025  767276 dataset_cache_worker.cc:416] Found 6/15326 unique values on numerical [column #6]
+I1205 16:32:39.358034  767276 dataset_cache_worker.cc:433] Exported column column #6 as pre-sorted
+I1205 16:32:39.358039  767264 dataset_cache_worker.cc:388] Save sorted numerical values [column #0]
+I1205 16:32:39.358065  767268 dataset_cache_worker.cc:416] Found 3/15326 unique values on numerical [column #2]
+I1205 16:32:39.358065  767271 dataset_cache_worker.cc:416] Found 3/15326 unique values on numerical [column #4]
+I1205 16:32:39.358076  767269 dataset_cache_worker.cc:416] Found 1/15326 unique values on numerical [column #3]
+I1205 16:32:39.358081  767266 dataset_cache_worker.cc:388] Save sorted numerical values [column #1]
+I1205 16:32:39.358092  767269 dataset_cache_worker.cc:433] Exported column column #3 as pre-sorted
+I1205 16:32:39.358090  767264 dataset_cache_worker.cc:416] Found 121/15326 unique values on numerical [column #0]
+I1205 16:32:39.358072  767268 dataset_cache_worker.cc:433] Exported column column #2 as pre-sorted
+I1205 16:32:39.358101  767264 dataset_cache_worker.cc:433] Exported column column #0 as pre-sorted
+I1205 16:32:39.358088  767271 dataset_cache_worker.cc:433] Exported column column #4 as pre-sorted
+I1205 16:32:39.358079  767280 dataset_cache_worker.cc:384] Sort data [column #8]
+I1205 16:32:39.358142  767266 dataset_cache_worker.cc:416] Found 91/15326 unique values on numerical [column #1]
+I1205 16:32:39.358151  767266 dataset_cache_worker.cc:433] Exported column column #1 as pre-sorted
+I1205 16:32:39.358168  767274 dataset_cache_worker.cc:388] Save sorted numerical values [column #5]
+I1205 16:32:39.358207  767274 dataset_cache_worker.cc:416] Found 5/15326 unique values on numerical [column #5]
+I1205 16:32:39.358224  767274 dataset_cache_worker.cc:433] Exported column column #5 as pre-sorted
+I1205 16:32:39.358292  767287 dataset_cache_worker.cc:384] Sort data [column #11]
+I1205 16:32:39.358904  767282 dataset_cache_worker.cc:388] Save sorted numerical values [column #9]
+I1205 16:32:39.358919  767285 dataset_cache_worker.cc:388] Save sorted numerical values [column #10]
+I1205 16:32:39.358996  767285 dataset_cache_worker.cc:416] Found 6/15326 unique values on numerical [column #10]
+I1205 16:32:39.359006  767282 dataset_cache_worker.cc:416] Found 6/15326 unique values on numerical [column #9]
+I1205 16:32:39.359008  767285 dataset_cache_worker.cc:433] Exported column column #10 as pre-sorted
+I1205 16:32:39.359015  767282 dataset_cache_worker.cc:433] Exported column column #9 as pre-sorted
+I1205 16:32:39.359075  767278 dataset_cache_worker.cc:388] Save sorted numerical values [column #7]
+I1205 16:32:39.359115  767280 dataset_cache_worker.cc:388] Save sorted numerical values [column #8]
+I1205 16:32:39.359162  767278 dataset_cache_worker.cc:416] Found 21/15326 unique values on numerical [column #7]
+I1205 16:32:39.359177  767278 dataset_cache_worker.cc:433] Exported column column #7 as pre-sorted
+I1205 16:32:39.359178  767280 dataset_cache_worker.cc:416] Found 8/15326 unique values on numerical [column #8]
+I1205 16:32:39.359184  767280 dataset_cache_worker.cc:433] Exported column column #8 as pre-sorted
+I1205 16:32:39.359783  767287 dataset_cache_worker.cc:388] Save sorted numerical values [column #11]
+I1205 16:32:39.359863  767287 dataset_cache_worker.cc:416] Found 240/15326 unique values on numerical [column #11]
+I1205 16:32:39.359880  767287 dataset_cache_worker.cc:433] Exported column column #11 as pre-sorted
+I1205 16:32:39.361534  766542 dataset_cache.cc:705] 	Sorting numerical columns 1/12
+I1205 16:32:39.362136  767276 dataset_cache_worker.cc:445] Done exporting column #6 with 6/15326 unique values.
+I1205 16:32:39.362844  767269 dataset_cache_worker.cc:445] Done exporting column #3 with 1/15326 unique values.
+I1205 16:32:39.364642  767264 dataset_cache_worker.cc:445] Done exporting column #0 with 121/15326 unique values.
+I1205 16:32:39.365218  767274 dataset_cache_worker.cc:445] Done exporting column #5 with 5/15326 unique values.
+I1205 16:32:39.365964  767266 dataset_cache_worker.cc:445] Done exporting column #1 with 91/15326 unique values.
+I1205 16:32:39.366764  767278 dataset_cache_worker.cc:445] Done exporting column #7 with 21/15326 unique values.
+I1205 16:32:39.367067  767271 dataset_cache_worker.cc:445] Done exporting column #4 with 3/15326 unique values.
+I1205 16:32:39.367172  767268 dataset_cache_worker.cc:445] Done exporting column #2 with 3/15326 unique values.
+I1205 16:32:39.369002  767285 dataset_cache_worker.cc:445] Done exporting column #10 with 6/15326 unique values.
+I1205 16:32:39.369048  767282 dataset_cache_worker.cc:445] Done exporting column #9 with 6/15326 unique values.
+I1205 16:32:39.369438  767280 dataset_cache_worker.cc:445] Done exporting column #8 with 8/15326 unique values.
+I1205 16:32:39.370155  767287 dataset_cache_worker.cc:445] Done exporting column #11 with 240/15326 unique values.
+I1205 16:32:39.371063  766542 multi_thread.cc:129] Release workers
+I1205 16:32:39.388649  766542 dataset_cache.cc:302] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 13 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 12
+	 column-type: CATEGORICAL count: 1
+Numerical columns:
+	Mean number of unique values: 42
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.833333 (10)
+	Ratio of numerical columns with <=16k values: 1 (12)
+	Mean number of unique values for discretized columns: nan
+
+I1205 16:32:39.388759  766542 dataset_cache.cc:303] Dataset cache created in 136.061287ms
+I1205 16:32:39.389023  766542 load_balancer.cc:113] Create load balancer:
+Features(12):
+	#0 worker:3 score:5
+	#1 worker:2 score:5
+	#2 worker:1 score:5
+	#3 worker:0 score:5
+	#4 worker:7 score:5
+	#5 worker:6 score:5
+	#6 worker:5 score:5
+	#7 worker:4 score:5
+	#8 worker:3 score:5
+	#9 worker:2 score:5
+	#10 worker:1 score:5
+	#11 worker:0 score:5
+
+Workers(8):
+	#0 measure:0 features(2): 11 3
+	#1 measure:0 features(2): 10 2
+	#2 measure:0 features(2): 9 1
+	#3 measure:0 features(2): 8 0
+	#4 measure:0 features(1): 7
+	#5 measure:0 features(1): 6
+	#6 measure:0 features(1): 5
+	#7 measure:0 features(1): 4
+Maximum features per workers: 3
+
+I1205 16:32:39.389195  766542 multi_thread.cc:189] Initialize manager with 1450 bytes welcome blob and 8 workers
+I1205 16:32:39.389371  766542 dataset_cache_reader.cc:156] Create dataset cache reader on 2 / 13 feature(s) and 15326 example(s)
+I1205 16:32:39.389388  766542 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:39.390202  766542 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:39.395445  766542 dataset_cache_reader.cc:753] Features loaded in memory in 5.231694ms for 0 MB
+I1205 16:32:39.395515  766542 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 2 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 2
+Numerical columns:
+	Mean number of unique values: 120
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.5 (1)
+	Ratio of numerical columns with <=16k values: 1 (2)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 2
+
+I1205 16:32:39.395536  766542 dataset_cache_reader.cc:254] Dataset cache reader created in 6.260015ms
+I1205 16:32:39.400619  766542 dataset_cache_reader.cc:156] Create dataset cache reader on 2 / 13 feature(s) and 15326 example(s)
+I1205 16:32:39.400659  766542 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:39.400822  766542 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:39.403713  766542 dataset_cache_reader.cc:753] Features loaded in memory in 2.885412ms for 0 MB
+I1205 16:32:39.403747  766542 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 2 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 2
+Numerical columns:
+	Mean number of unique values: 4
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 1 (2)
+	Ratio of numerical columns with <=16k values: 1 (2)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 2
+
+I1205 16:32:39.403763  766542 dataset_cache_reader.cc:254] Dataset cache reader created in 3.236659ms
+I1205 16:32:39.406474  766542 dataset_cache_reader.cc:156] Create dataset cache reader on 2 / 13 feature(s) and 15326 example(s)
+I1205 16:32:39.406495  766542 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:39.406678  766542 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:39.409681  766542 dataset_cache_reader.cc:753] Features loaded in memory in 2.998643ms for 0 MB
+I1205 16:32:39.409705  766542 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 2 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 2
+Numerical columns:
+	Mean number of unique values: 48
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 1 (2)
+	Ratio of numerical columns with <=16k values: 1 (2)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 2
+
+I1205 16:32:39.409720  766542 dataset_cache_reader.cc:254] Dataset cache reader created in 3.30479ms
+I1205 16:32:39.413233  766542 dataset_cache_reader.cc:156] Create dataset cache reader on 2 / 13 feature(s) and 15326 example(s)
+I1205 16:32:39.413252  766542 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:39.413491  766542 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:39.415578  766542 dataset_cache_reader.cc:753] Features loaded in memory in 2.078068ms for 0 MB
+I1205 16:32:39.415594  766542 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 2 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 2
+Numerical columns:
+	Mean number of unique values: 64
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.5 (1)
+	Ratio of numerical columns with <=16k values: 1 (2)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 2
+
+I1205 16:32:39.415629  766542 dataset_cache_reader.cc:254] Dataset cache reader created in 2.451837ms
+I1205 16:32:39.418491  766542 dataset_cache_reader.cc:156] Create dataset cache reader on 1 / 13 feature(s) and 15326 example(s)
+I1205 16:32:39.418508  766542 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:39.418691  766542 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:39.422295  766542 dataset_cache_reader.cc:753] Features loaded in memory in 3.598876ms for 0 MB
+I1205 16:32:39.422350  766542 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 1 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 1
+Numerical columns:
+	Mean number of unique values: 21
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 1 (1)
+	Ratio of numerical columns with <=16k values: 1 (1)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 1
+
+I1205 16:32:39.422362  766542 dataset_cache_reader.cc:254] Dataset cache reader created in 3.920669ms
+I1205 16:32:39.426264  766542 dataset_cache_reader.cc:156] Create dataset cache reader on 1 / 13 feature(s) and 15326 example(s)
+I1205 16:32:39.426286  766542 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:39.426526  766542 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:39.429472  766542 dataset_cache_reader.cc:753] Features loaded in memory in 2.933099ms for 0 MB
+I1205 16:32:39.429543  766542 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 1 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 1
+Numerical columns:
+	Mean number of unique values: 6
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 1 (1)
+	Ratio of numerical columns with <=16k values: 1 (1)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 1
+
+I1205 16:32:39.429562  766542 dataset_cache_reader.cc:254] Dataset cache reader created in 3.3734ms
+I1205 16:32:39.433998  766542 dataset_cache_reader.cc:156] Create dataset cache reader on 1 / 13 feature(s) and 15326 example(s)
+I1205 16:32:39.434052  766542 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:39.434257  766542 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:39.437635  766542 dataset_cache_reader.cc:753] Features loaded in memory in 3.372346ms for 0 MB
+I1205 16:32:39.437675  766542 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 1 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 1
+Numerical columns:
+	Mean number of unique values: 5
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 1 (1)
+	Ratio of numerical columns with <=16k values: 1 (1)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 1
+
+I1205 16:32:39.437689  766542 dataset_cache_reader.cc:254] Dataset cache reader created in 3.822435ms
+I1205 16:32:39.442648  766542 dataset_cache_reader.cc:156] Create dataset cache reader on 1 / 13 feature(s) and 15326 example(s)
+I1205 16:32:39.442692  766542 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:39.442915  766542 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:39.448537  766542 dataset_cache_reader.cc:753] Features loaded in memory in 5.616735ms for 0 MB
+I1205 16:32:39.448599  766542 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 13
+Number of examples: 15326
+Statistics on 1 / 13 features
+Columns by type
+	 column-type: NUMERICAL count: 1
+Numerical columns:
+	Mean number of unique values: 3
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 1 (1)
+	Ratio of numerical columns with <=16k values: 1 (1)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 1
+
+I1205 16:32:39.448648  766542 dataset_cache_reader.cc:254] Dataset cache reader created in 6.11113ms
+I1205 16:32:39.452035  766542 distributed_gradient_boosted_trees.cc:1858] 	Loading dataset in workers 1 / 8 [duration: 126.342us]
+I1205 16:32:39.452109  766542 distributed_gradient_boosted_trees.cc:1863] All workers ready to train in 185.583us
+I1205 16:32:39.452367  766542 distributed_gradient_boosted_trees.cc:655] Asking one worker for the initial label statistics
+I1205 16:32:39.452557  766542 distributed_gradient_boosted_trees.cc:659] Training dataset label statistics:
+goo.gle/debugstr  
+num_examples: 15326
+classification {
+  labels {
+    counts: 0
+    counts: 11505
+    counts: 3821
+    sum: 15326
+  }
+}
+
+I1205 16:32:39.453120  766542 distributed_gradient_boosted_trees.cc:691] Start tree training
+I1205 16:32:39.479792  766542 distributed_gradient_boosted_trees.cc:969] num-trees:1/300 train-loss:1.076874 train-accuracy:0.750685 time-per-iter-{avg,last}:26.727061ms 26.727061ms last-{min,median,max}-split-time:677.716us 1.309194ms 2.170815ms last-{slowest,fastest}-worker:3 7 mean-{min,median,max}-split-time:661.041us 1.087122ms 1.9827605ms
+		GetLabelStatistics: avg:177.537us count:1
+		SetInitialPredictions: avg:280.557us count:1
+		StartNewIter: avg:460.031us count:1
+		FindSplits: avg:2.073715ms count:5
+		EvaluateSplits: avg:830.64875us count:5
+		ShareSplits: avg:2.128567ms count:5
+		EndIter: avg:649.653us count:1
+		StartTraining: avg:188.037us count:1
+Balancer: workers:8 features:12 measures:5 pending-order:false max-features-per-workers:3 rebalance-with-change:0/0 total_num_changes:0 feature-loading-time:0.00358936 feature-loading-time:0.00358936
+I1205 16:32:49.854425  766542 distributed_gradient_boosted_trees.cc:774] Training done. Final model: num-trees:300/300 train-loss:0.641499 train-accuracy:0.869764 time-per-iter-{avg,last}:34.671289ms 21.301977ms last-{min,median,max}-split-time:697.047us 1.090088ms 1.543274ms last-{slowest,fastest}-worker:7 3 mean-{min,median,max}-split-time:859.606us 1.3041925ms 2.2446805ms
+		GetLabelStatistics: avg:177.537us count:1
+		SetInitialPredictions: avg:280.557us count:1
+		StartNewIter: avg:1.8700835ms count:300
+		FindSplits: avg:2.31406925ms count:1500
+		EvaluateSplits: avg:992.63175us count:1500
+		ShareSplits: avg:2.8959975ms count:1500
+		EndIter: avg:1.2314965ms count:300
+		StartTraining: avg:188.037us count:1
+Balancer: workers:8 features:12 measures:1500 pending-order:false max-features-per-workers:3 rebalance-with-change:0/0 total_num_changes:0 feature-loading-time:0.00358936 feature-loading-time:0.00358936
+I1205 16:32:49.855421  766542 multi_thread.cc:129] Release workers
+I1205 16:32:49.855579  766542 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:32:49.859045  766542 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:32:49.860779  766542 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:32:49.862013  766542 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:32:49.863289  766542 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:32:49.865134  766542 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:32:49.866999  766542 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:32:49.868251  766542 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:32:49.873379  766542 train_distributed_gbt.cc:423] Training (incl. cache creation) took 10.621086379s split_axis=SPARSE_OBLIQUE
+I1205 16:32:49.907706  766542 train_distributed_gbt.cc:429] Model saved to /home/ubuntu/results/2026-12-05_categorical_nan_mode_fix_reruns/spaa/kdd28_hao/seed4/distacc/models/HR_Analytics_Job_Change_of_Data_Scientists__f2__8_SPO
+I1205 16:32:49.930484  766542 decision_forest.cc:817] Model loaded with 300 root(s), 15316 node(s), and 12 input feature(s).
+I1205 16:32:49.930612  766542 abstract_model.cc:1500] Engine "GradientBoostedTreesGeneric" built
+I1205 16:32:49.955483  766542 metric.cc:1394] Computing confidence intervals of evaluation metrics with bootstrapping for label #1.
+I1205 16:32:50.187456  766542 metric.cc:1394] Computing confidence intervals of evaluation metrics with bootstrapping for label #2.
+I1205 16:32:50.445734  766542 train_distributed_gbt.cc:440] Evaluation:
+Number of predictions (without weights): 3832
+Number of predictions (with weights): 3832
+Task: CLASSIFICATION
+Label: label
+
+Accuracy: 0.787839  CI95[W][0.776684 0.798668]
+LogLoss: : 0.449559
+ErrorRate: : 0.212161
+
+Default Accuracy: : 0.750522
+Default LogLoss: : 0.561761
+Default ErrorRate: : 0.249478
+
+Confusion Table:
+truth\prediction
+          0    1
+    0  2508  368
+    1   445  511
+Total: 3832
+
+  "0" vs. the others
+    auc: 0.797327  CI95[H][0.783 0.811654] CI95[B][0.78059 0.813222]
+    p/r-auc: 0.904504  CI95[L][0.893209 0.914718] CI95[B][0.892014 0.917342]
+    ap: 0.904272   CI95[B][0.891575 0.917133]
+
+  "1" vs. the others
+    auc: 0.797327  CI95[H][0.779313 0.815342] CI95[B][0.780112 0.813419]
+    p/r-auc: 0.546791  CI95[L][0.515089 0.578118] CI95[B][0.512868 0.58106]
+    ap: 0.546262   CI95[B][0.511405 0.579915]
+
+
+W1205 16:32:50.473310  766542 gradient_boosted_trees.cc:661] Validation evaluation not available for the Gradient Boosted Tree model as no validation dataset was provided for training (i.e. validation_set_ratio == 0).
+I1205 16:32:50.446099  766542 train_distributed_gbt.cc:442] Model:
+Type: "GRADIENT_BOOSTED_TREES"
+Task: CLASSIFICATION
+Label: "label"
+
+Input Features (12):
+	city
+	city_development_index
+	gender
+	relevent_experience
+	enrolled_university
+	education_level
+	major_discipline
+	experience
+	company_size
+	company_type
+	last_new_job
+	training_hours
+
+No weights
+
+Variable Importance: INV_MEAN_MIN_DEPTH:
+    1. "city_development_index"  0.293275 ################
+    2.           "company_size"  0.267753 ############
+    3.                   "city"  0.255615 ##########
+    4.         "training_hours"  0.253767 ##########
+    5.           "company_type"  0.249026 #########
+    6.    "relevent_experience"  0.240695 ########
+    7.             "experience"  0.220800 #####
+    8.           "last_new_job"  0.212804 ####
+    9.                 "gender"  0.210912 ####
+   10.       "major_discipline"  0.188364 
+   11.        "education_level"  0.184500 
+   12.    "enrolled_university"  0.182115 
+
+Variable Importance: NUM_AS_ROOT:
+    1. "city_development_index" 93.000000 ################
+    2.                   "city" 73.000000 ############
+    3.           "company_size" 70.000000 ###########
+    4.           "company_type" 55.000000 #########
+    5.         "training_hours" 37.000000 ######
+    6.             "experience" 31.000000 ####
+    7.    "relevent_experience" 27.000000 ####
+    8.           "last_new_job" 23.000000 ###
+    9.                 "gender" 19.000000 ##
+   10.       "major_discipline" 11.000000 #
+   11.    "enrolled_university"  3.000000 
+
+Variable Importance: NUM_NODES:
+    1.         "training_hours" 1812.000000 ###############
+    2. "city_development_index" 1466.000000 ############
+    3.    "relevent_experience" 1460.000000 ############
+    4.                   "city" 1212.000000 #########
+    5.           "company_size" 1174.000000 #########
+    6.           "company_type" 1150.000000 #########
+    7.             "experience" 863.000000 ######
+    8.           "last_new_job" 733.000000 ####
+    9.                 "gender" 697.000000 ####
+   10.        "education_level" 354.000000 
+   11.    "enrolled_university" 306.000000 
+   12.       "major_discipline" 263.000000 
+
+Variable Importance: SUM_SCORE:
+    1. "city_development_index" 3364.271642 ################
+    2.           "company_type" 1976.464708 #########
+    3.           "company_size" 907.914482 ###
+    4.         "training_hours" 699.905416 ##
+    5.                   "city" 610.286720 ##
+    6.    "relevent_experience" 594.229980 ##
+    7.           "last_new_job" 380.991243 #
+    8.             "experience" 366.229378 #
+    9.        "education_level" 359.531353 
+   10.                 "gender" 342.962910 
+   11.       "major_discipline" 198.806279 
+   12.    "enrolled_university" 160.468072 
+
+
+Cannot compute model self evaluation:This model does not support evaluation reports.
+
+Loss: BINOMIAL_LOG_LIKELIHOOD
+Number of trees per iteration: 1
+Node format: NOT_SET
+Early stopping triggered: NOT_SET
+Number of trees: 300
+Total number of nodes: 15316
+
+Number of nodes by tree:
+Count: 300 Average: 51.0533 StdDev: 9.70483
+Min: 15 Max: 63 Ignored: 0
+----------------------------------------------
+[ 15, 17)  1   0.33%   0.33%
+[ 17, 19)  0   0.00%   0.33%
+[ 19, 22)  6   2.00%   2.33% #
+[ 22, 24)  0   0.00%   2.33%
+[ 24, 27)  1   0.33%   2.67%
+[ 27, 29)  1   0.33%   3.00%
+[ 29, 32)  6   2.00%   5.00% #
+[ 32, 34)  5   1.67%   6.67% #
+[ 34, 37)  5   1.67%   8.33% #
+[ 37, 39)  8   2.67%  11.00% ##
+[ 39, 41)  8   2.67%  13.67% ##
+[ 41, 44) 20   6.67%  20.33% ####
+[ 44, 46) 11   3.67%  24.00% ##
+[ 46, 49) 18   6.00%  30.00% ####
+[ 49, 51) 24   8.00%  38.00% #####
+[ 51, 54) 46  15.33%  53.33% ##########
+[ 54, 56) 20   6.67%  60.00% ####
+[ 56, 59) 46  15.33%  75.33% ##########
+[ 59, 61) 27   9.00%  84.33% ######
+[ 61, 63] 47  15.67% 100.00% ##########
+
+Depth by leafs:
+Count: 7808 Average: 4.83274 StdDev: 0.497374
+Min: 2 Max: 5 Ignored: 0
+----------------------------------------------
+[ 2, 3)   64   0.82%   0.82%
+[ 3, 4)  230   2.95%   3.77%
+[ 4, 5)  654   8.38%  12.14% #
+[ 5, 5] 6860  87.86% 100.00% ##########
+
+Number of training obs by leaf:
+Count: 7808 Average: 588.858 StdDev: 1893
+Min: 5 Max: 15185 Ignored: 0
+----------------------------------------------
+[     5,   764) 6808  87.19%  87.19% ##########
+[   764,  1523)  367   4.70%  91.89% #
+[  1523,  2282)  139   1.78%  93.67%
+[  2282,  3041)   81   1.04%  94.71%
+[  3041,  3800)   71   0.91%  95.62%
+[  3800,  4559)   48   0.61%  96.23%
+[  4559,  5318)   27   0.35%  96.58%
+[  5318,  6077)   26   0.33%  96.91%
+[  6077,  6836)   32   0.41%  97.32%
+[  6836,  7595)   24   0.31%  97.63%
+[  7595,  8354)   23   0.29%  97.93%
+[  8354,  9113)   21   0.27%  98.19%
+[  9113,  9872)   27   0.35%  98.54%
+[  9872, 10631)   15   0.19%  98.73%
+[ 10631, 11390)   16   0.20%  98.94%
+[ 11390, 12149)   22   0.28%  99.22%
+[ 12149, 12908)   20   0.26%  99.47%
+[ 12908, 13667)   16   0.20%  99.68%
+[ 13667, 14426)   12   0.15%  99.83%
+[ 14426, 15185]   13   0.17% 100.00%
+
+Attribute in nodes:
+	1466 : city_development_index [NUMERICAL]
+	1460 : relevent_experience [NUMERICAL]
+	1212 : city [NUMERICAL]
+	863 : experience [NUMERICAL]
+	697 : gender [NUMERICAL]
+	456 : training_hours [NUMERICAL]
+	354 : education_level [NUMERICAL]
+	306 : enrolled_university [NUMERICAL]
+	263 : major_discipline [NUMERICAL]
+	236 : company_size [NUMERICAL]
+	145 : last_new_job [NUMERICAL]
+	50 : company_type [NUMERICAL]
+
+Attribute in nodes with depth <= 0:
+	93 : city_development_index [NUMERICAL]
+	73 : city [NUMERICAL]
+	31 : experience [NUMERICAL]
+	28 : company_size [NUMERICAL]
+	27 : relevent_experience [NUMERICAL]
+	19 : gender [NUMERICAL]
+	11 : training_hours [NUMERICAL]
+	11 : major_discipline [NUMERICAL]
+	4 : last_new_job [NUMERICAL]
+	3 : enrolled_university [NUMERICAL]
+
+Attribute in nodes with depth <= 1:
+	241 : city_development_index [NUMERICAL]
+	171 : city [NUMERICAL]
+	155 : relevent_experience [NUMERICAL]
+	91 : experience [NUMERICAL]
+	77 : gender [NUMERICAL]
+	43 : company_size [NUMERICAL]
+	42 : training_hours [NUMERICAL]
+	37 : major_discipline [NUMERICAL]
+	18 : education_level [NUMERICAL]
+	11 : last_new_job [NUMERICAL]
+	11 : enrolled_university [NUMERICAL]
+	3 : company_type [NUMERICAL]
+
+Attribute in nodes with depth <= 2:
+	457 : city_development_index [NUMERICAL]
+	397 : relevent_experience [NUMERICAL]
+	359 : city [NUMERICAL]
+	212 : experience [NUMERICAL]
+	183 : gender [NUMERICAL]
+	107 : training_hours [NUMERICAL]
+	83 : company_size [NUMERICAL]
+	72 : major_discipline [NUMERICAL]
+	72 : education_level [NUMERICAL]
+	56 : enrolled_university [NUMERICAL]
+	29 : last_new_job [NUMERICAL]
+	9 : company_type [NUMERICAL]
+
+Attribute in nodes with depth <= 3:
+	862 : city_development_index [NUMERICAL]
+	808 : relevent_experience [NUMERICAL]
+	679 : city [NUMERICAL]
+	404 : experience [NUMERICAL]
+	395 : gender [NUMERICAL]
+	232 : training_hours [NUMERICAL]
+	183 : education_level [NUMERICAL]
+	145 : major_discipline [NUMERICAL]
+	142 : company_size [NUMERICAL]
+	132 : enrolled_university [NUMERICAL]
+	74 : last_new_job [NUMERICAL]
+	22 : company_type [NUMERICAL]
+
+Attribute in nodes with depth <= 5:
+	1466 : city_development_index [NUMERICAL]
+	1460 : relevent_experience [NUMERICAL]
+	1212 : city [NUMERICAL]
+	863 : experience [NUMERICAL]
+	697 : gender [NUMERICAL]
+	456 : training_hours [NUMERICAL]
+	354 : education_level [NUMERICAL]
+	306 : enrolled_university [NUMERICAL]
+	263 : major_discipline [NUMERICAL]
+	236 : company_size [NUMERICAL]
+	145 : last_new_job [NUMERICAL]
+	50 : company_type [NUMERICAL]
+
+Condition type in nodes:
+	7508 : ObliqueCondition
+Condition type in nodes with depth <= 0:
+	300 : ObliqueCondition
+Condition type in nodes with depth <= 1:
+	900 : ObliqueCondition
+Condition type in nodes with depth <= 2:
+	2036 : ObliqueCondition
+Condition type in nodes with depth <= 3:
+	4078 : ObliqueCondition
+Condition type in nodes with depth <= 5:
+	7508 : ObliqueCondition
+
+Training logs:
+Number of iteration to final model: 300
+	Iter:1 train-loss:1.076874 valid-loss:0.000000  train-accuracy:0.750685 valid-accuracy:0.000000
+	Iter:2 train-loss:1.039971 valid-loss:0.000000  train-accuracy:0.750685 valid-accuracy:0.000000
+	Iter:3 train-loss:1.009108 valid-loss:0.000000  train-accuracy:0.750685 valid-accuracy:0.000000
+	Iter:4 train-loss:0.984687 valid-loss:0.000000  train-accuracy:0.750685 valid-accuracy:0.000000
+	Iter:5 train-loss:0.963788 valid-loss:0.000000  train-accuracy:0.750685 valid-accuracy:0.000000
+	Iter:6 train-loss:0.947171 valid-loss:0.000000  train-accuracy:0.750685 valid-accuracy:0.000000
+	Iter:16 train-loss:0.864704 valid-loss:0.000000  train-accuracy:0.804711 valid-accuracy:0.000000
+	Iter:26 train-loss:0.837229 valid-loss:0.000000  train-accuracy:0.811432 valid-accuracy:0.000000
+	Iter:36 train-loss:0.822169 valid-loss:0.000000  train-accuracy:0.814498 valid-accuracy:0.000000
+	Iter:46 train-loss:0.809471 valid-loss:0.000000  train-accuracy:0.819457 valid-accuracy:0.000000
+	Iter:56 train-loss:0.800232 valid-loss:0.000000  train-accuracy:0.823111 valid-accuracy:0.000000
+	Iter:66 train-loss:0.793102 valid-loss:0.000000  train-accuracy:0.825199 valid-accuracy:0.000000
+	Iter:76 train-loss:0.785401 valid-loss:0.000000  train-accuracy:0.828592 valid-accuracy:0.000000
+	Iter:86 train-loss:0.776624 valid-loss:0.000000  train-accuracy:0.831332 valid-accuracy:0.000000
+	Iter:96 train-loss:0.769274 valid-loss:0.000000  train-accuracy:0.833551 valid-accuracy:0.000000
+	Iter:106 train-loss:0.762427 valid-loss:0.000000  train-accuracy:0.835900 valid-accuracy:0.000000
+	Iter:116 train-loss:0.755620 valid-loss:0.000000  train-accuracy:0.837466 valid-accuracy:0.000000
+	Iter:126 train-loss:0.749615 valid-loss:0.000000  train-accuracy:0.839227 valid-accuracy:0.000000
+	Iter:136 train-loss:0.741617 valid-loss:0.000000  train-accuracy:0.840728 valid-accuracy:0.000000
+	Iter:146 train-loss:0.734145 valid-loss:0.000000  train-accuracy:0.844447 valid-accuracy:0.000000
+	Iter:156 train-loss:0.727795 valid-loss:0.000000  train-accuracy:0.845752 valid-accuracy:0.000000
+	Iter:166 train-loss:0.721703 valid-loss:0.000000  train-accuracy:0.847514 valid-accuracy:0.000000
+	Iter:176 train-loss:0.716095 valid-loss:0.000000  train-accuracy:0.849341 valid-accuracy:0.000000
+	Iter:186 train-loss:0.710190 valid-loss:0.000000  train-accuracy:0.850972 valid-accuracy:0.000000
+	Iter:196 train-loss:0.703435 valid-loss:0.000000  train-accuracy:0.852734 valid-accuracy:0.000000
+	Iter:206 train-loss:0.696054 valid-loss:0.000000  train-accuracy:0.854822 valid-accuracy:0.000000
+	Iter:216 train-loss:0.689199 valid-loss:0.000000  train-accuracy:0.857040 valid-accuracy:0.000000
+	Iter:226 train-loss:0.684518 valid-loss:0.000000  train-accuracy:0.858150 valid-accuracy:0.000000
+	Iter:236 train-loss:0.679497 valid-loss:0.000000  train-accuracy:0.859650 valid-accuracy:0.000000
+	Iter:246 train-loss:0.671503 valid-loss:0.000000  train-accuracy:0.861934 valid-accuracy:0.000000
+	Iter:256 train-loss:0.664595 valid-loss:0.000000  train-accuracy:0.863304 valid-accuracy:0.000000
+	Iter:266 train-loss:0.659280 valid-loss:0.000000  train-accuracy:0.865392 valid-accuracy:0.000000
+	Iter:276 train-loss:0.655154 valid-loss:0.000000  train-accuracy:0.866828 valid-accuracy:0.000000
+	Iter:286 train-loss:0.650247 valid-loss:0.000000  train-accuracy:0.867937 valid-accuracy:0.000000
+	Iter:296 train-loss:0.643252 valid-loss:0.000000  train-accuracy:0.869242 valid-accuracy:0.000000
+
+I1205 16:32:50.481468  766542 train_distributed_gbt.cc:464] Conditions: 7508 total, 7508 oblique, 3982 with >1 column

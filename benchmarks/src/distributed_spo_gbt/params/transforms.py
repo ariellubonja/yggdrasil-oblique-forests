@@ -151,7 +151,38 @@ def mean_label_oof(header, train, test, cats, label, task="classification"):
     return header, out, _encode(test, idx, per, tot)
 
 
-REGISTRY = {"drop_categoricals": drop_categoricals, "mean_label": mean_label, "mean_label_oof": mean_label_oof}
+def _std_div(cols):
+    """Per column: train-fold population std (ddof 0, two passes in row order), None when < 1e-6 (column kept as is)."""
+    out = []
+    for c in cols:
+        m = sum(c) / len(c)
+        sd = (sum((x - m) * (x - m) for x in c) / len(c)) ** 0.5
+        out.append(sd if sd >= 1e-6 else None)
+    return out
+
+
+def train_std_scale(header, train, test, cats, label, task="classification"):
+    """Every feature column divided by its training-fold std (ddof 0), test reuses it, std < 1e-6 unchanged, no
+    centering, label untouched: SPO normalization STANDARD_DEVIATION emulated in the data (tab:spo-ordinal-feature-scaling,
+    as runs/2026-11-21_..._feature_scaling_.../scale_folds*.py). `cats` is unused: every non-label column is scaled."""
+    li = header.index(label)
+    feat = [i for i in range(len(header)) if i != li]
+    div = _std_div([[float(r[i]) for r in train] for i in feat])
+
+    def enc(rows):
+        out = []
+        for r in rows:
+            r = list(r)
+            for i, d in zip(feat, div):
+                if d is not None:
+                    r[i] = repr(float(r[i]) / d)
+            out.append(r)
+        return out
+    return header, enc(train), enc(test)
+
+
+REGISTRY = {"drop_categoricals": drop_categoricals, "mean_label": mean_label, "mean_label_oof": mean_label_oof,
+            "train_std_scale": train_std_scale}
 
 
 def _read(path):
@@ -193,6 +224,15 @@ def _stream(name, src, dst, cats, label, task):
             w.writerows(rows)
         os.replace(path + ".part", path)
 
+    if name == "train_std_scale":  # small suites (CC18, TabArena): columns held once, same arithmetic as the list form
+        feat = [i for i in range(len(h)) if i != li]
+        rows = [[float(r[i]) for i in feat] for r in _rows(src[0])[1]]
+        div = _std_div([list(c) for c in zip(*rows)])
+        del rows
+        for s_, d_ in zip(src, dst):
+            write(d_, h, ([repr(float(v) / dv) if (dv := dd.get(i)) else v for i, v in enumerate(r)]
+                          for dd in [dict(zip(feat, div))] for r in _rows(s_)[1]))
+        return h
     if name == "drop_categoricals":
         keep = [i for i in range(len(h)) if i not in set(idx)]
         nh = [h[i] for i in keep]
@@ -329,6 +369,32 @@ def _codes_cell(job):
                     bad[c] += 1
     return {"train_sha": evalsuite._sha_file(src[0]), "test_sha": evalsuite._sha_file(src[1]), "columns": sorted(cats),
             "bad": dict(sorted(bad.items()))}
+
+
+GUARD_CACHE = os.path.expanduser("~/.cache/kdd28_categorical_codes")
+
+
+def codes_guard(pairs, sha, cache_dir=GUARD_CACHE, jobs=None):
+    """Driver guard (2026-12-05): {(train, test): categorical columns} -> {(train, test): {column: bad cells}} of the
+    pairs whose categorical cells are not all integer codes (a categorical NaN filled with the mean code, an empty cell).
+    sha: {path: sha256}. Verdicts are cached per (train sha, test sha, columns), so each fold file is scanned once."""
+    os.makedirs(cache_dir, exist_ok=True)
+    res, todo = {}, []
+    for (tr, te), cols in pairs.items():
+        k = hashlib.sha256(f"{sha[tr]}+{sha[te]}+{','.join(sorted(cols))}".encode()).hexdigest()[:32]
+        p = os.path.join(cache_dir, k + ".json")
+        if os.path.exists(p):
+            res[(tr, te)] = json.load(open(p))["bad"]
+        else:
+            todo.append(((tr, te), sorted(cols), p))
+    if todo:
+        with multiprocessing.Pool(jobs or min(32, os.cpu_count() or 1)) as pool:
+            for ((tr, te), cols, p), r in zip(todo, pool.map(_codes_cell, [(pr, c) for pr, c, _ in todo])):
+                with open(p + ".part", "w") as f:
+                    json.dump({"train": tr, "test": te, **r}, f)
+                os.replace(p + ".part", p)
+                res[(tr, te)] = r["bad"]
+    return {pr: b for pr, b in res.items() if b}
 
 
 def check_codes(folds, out, cats, suite, only=(), jobs=None):

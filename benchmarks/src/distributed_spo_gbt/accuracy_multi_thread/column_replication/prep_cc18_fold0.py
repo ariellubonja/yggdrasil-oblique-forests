@@ -2,7 +2,8 @@
 """Fully numeric copies of the CC18 binary datasets, fold 0 (dataset policy, CLAUDE.md).
 
 Per dataset: string columns -> ordinal codes (train-sorted distinct values, test values
-unseen in train -> code -1), NaN cells -> train-fold column mean (all-NaN column -> 0.0),
+unseen in train -> code -1), NaN cells -> train-fold column mean (all-NaN column -> 0.0), in a nominal column
+(string, or params/cat_columns.json, real-valued ones coded like strings) the train-fold most frequent code, ties -> smallest (user directive 2026-12-05),
 label -> 0/1 with the majority train class = 0 (tabular_suite_prep.encode_binary_label).
 Writes <out>/<folder>/{train,test}.csv and <out>/prep_report.csv (what changed per dataset).
 Usage: prep_cc18_fold0.py --repo ~/yggdrasil-oblique-forests --out <dir>
@@ -47,9 +48,14 @@ def main():
         assert list(Xtr.columns) == list(Xte.columns), folder
         enc_cols, nan_tr, nan_te, allnan = [], 0, 0, 0
         unseen = 0
+        nominal = set(json.load(open(os.path.join(a.repo, "benchmarks", "src", "distributed_spo_gbt", "params",
+                                                  "cat_columns.json")))["suites"]["kdd28_cc18_10fold"]
+                      .get(e["folder_name"], {}).get("columns", []))
         for c in Xtr.columns:
             col_tr, col_te = Xtr[c], Xte[c]
-            if not pd.api.types.is_numeric_dtype(col_tr) or not pd.api.types.is_numeric_dtype(col_te):
+            is_cat = c in nominal
+            real = is_cat and (pd.concat([col_tr, col_te]).dropna() % 1 != 0).any()  # caliper: reals -> codes
+            if real or not pd.api.types.is_numeric_dtype(col_tr) or not pd.api.types.is_numeric_dtype(col_te):
                 s_tr, s_te = col_tr.astype("string"), col_te.astype("string")
                 codes = {v: float(i) for i, v in enumerate(sorted(s_tr.dropna().unique()))}
                 col_tr = s_tr.map(codes).astype("float64")
@@ -57,11 +63,15 @@ def main():
                 unseen += int((mapped.isna() & s_te.notna()).sum())
                 col_te = mapped.fillna(-1.0).where(s_te.notna(), np.nan).astype("float64")
                 enc_cols.append(c)
+                is_cat = True
             col_tr = col_tr.astype("float64")
             col_te = col_te.astype("float64")
             n_tr, n_te = int(col_tr.isna().sum()), int(col_te.isna().sum())
             if n_tr or n_te:
                 mean = float(col_tr.mean()) if n_tr < len(col_tr) else 0.0
+                if is_cat and n_tr < len(col_tr):  # a mean code is a fractional value between two categories
+                    vc = col_tr.value_counts()
+                    mean = float(vc[vc == vc.max()].index.min())
                 if n_tr == len(col_tr):
                     allnan += 1
                 col_tr = col_tr.fillna(mean)
@@ -70,6 +80,10 @@ def main():
                 nan_te += n_te
             Xtr[c] = col_tr.astype("float32")
             Xte[c] = col_te.astype("float32")
+        for X in (Xtr, Xte):  # guard (2026-12-05): every categorical cell an integer code (-1 = unseen), never a mean
+            cols = sorted(nominal | set(enc_cols))
+            if bad := {c: int((X[c] % 1 != 0).sum()) for c in cols if (X[c] % 1 != 0).any()}:
+                sys.exit(f"{folder}: non-integer categorical codes {bad}")
         # Label tokens from the TRAIN class order; the test fold reuses the mapping.
         tok_tr, lstats = encode_binary_label(ytr)
         cls = lstats["classes"]

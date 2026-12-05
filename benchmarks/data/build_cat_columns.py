@@ -4,9 +4,8 @@
 
 Rule (one for all suites): a feature is categorical when (a) the suite's prep turns it into ordinal codes
 (string / category / object dtype in the raw source, or a loader that codes symbols, pascal_dna), (b) it is bool, or
-(c) the source declares it nominal: TabArena info.json is_categorical, OpenML /data/features string, or nominal with
-integer or text values (a nominal of real values such as cylinder-bands caliper 0.2 stays numeric: the folds keep the
-reals), TabReD cat_*. Never the label: the manifest target and the fold label column are dropped. Datetime columns
+(c) the source declares it nominal: TabArena info.json is_categorical, OpenML /data/features string or nominal (a nominal of
+real values, cylinder-bands caliper, is registered and the preps give it ordinal codes, user decision 2026-12-05), TabReD cat_*. Never the label: the manifest target and the fold label column are dropped. Datetime columns
 (epoch seconds) count as numeric. Names are the source names, which the preps keep as the
 fold-file header. Absent suites: those with no categorical dataset (trunks, HIGGS/SUSY/YouTube-8M), union suites
 (kdd28_spo_advantage, *_selected: their members are listed), and kdd28_cc18_fold0 (fold 0 of the kdd28_cc18_10fold
@@ -59,23 +58,12 @@ def dtype_cats(X):
         pd.api.types.is_numeric_dtype(X[c]) or pd.api.types.is_datetime64_any_dtype(X[c]))]
 
 
-def _int_or_text(vals):
-    """True unless some nominal value is a non-integer number (a real-valued "nominal" the folds keep as reals)."""
-    for v in vals:
-        try:
-            if not float(v).is_integer():
-                return False
-        except ValueError:
-            pass
-    return True
-
-
 def openml_nominal(data_id, cache, drop=()):
-    """(c) OpenML string features and nominal ones with integer or text values, minus target, ignored, row-id, the
+    """(c) OpenML string and nominal features, minus target, ignored, row-id, the
     label and the manifest's dropped / target columns (OpenML may leave a target unflagged, sylva_agnostic 'label')."""
     f = json.load(open(curl(OPENML.format(id=data_id), os.path.join(cache, f"openml_features_{data_id}.json"))))
     return [x["name"] for x in f["data_features"]["feature"] if (x["data_type"] == "string" or (
-            x["data_type"] == "nominal" and _int_or_text(x.get("nominal_value", []))))
+            x["data_type"] == "nominal"))
             and x["is_target"] == "false" and x["is_ignore"] == "false" and x["is_row_identifier"] == "false"
             and x["name"] not in set(drop) | {"label"}]
 

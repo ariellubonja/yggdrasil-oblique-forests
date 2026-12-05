@@ -38,6 +38,12 @@ def check_dataset(fold_dir, nan_csv, max_report=5):
         cats = set(json.load(open(os.path.join(os.path.dirname(nan_csv), "categorical_columns.json")))["categorical"])
     X = src[feats].to_numpy(np.float64)
     nan = np.isnan(X)
+    import sys  # 2026-12-05: a registry categorical column with NaN must be mode-imputed, never the mean code
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "spaa27_experiments"))
+    from run_suite import registry_categoricals
+    if unmarked := [c for c in registry_categoricals(name) if c in feats and c not in cats and src[c].isna().any()]:
+        return False, (f"FAIL prep {name}: categorical columns with NaN imputed with the mean code (not in "
+                       f"categorical_columns.json): {unmarked[:8]}"), []
     probs, n_imp, n_mode, n_folds, n_ulp, max_ulp = [], {"train": 0, "test": 0}, 0, 0, 0, 0.0
     for k, rec in sorted(meta["indices"].items(), key=lambda kv: int(kv[0])):
         tr_idx, te_idx = _rows(rec, len(src))

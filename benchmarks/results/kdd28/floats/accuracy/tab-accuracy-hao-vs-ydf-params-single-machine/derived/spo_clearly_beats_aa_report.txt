@@ -5,7 +5,7 @@
     seed-averaged fold differences is significant after Benjamini-Hochberg at q = 0.05 over all 100 dataset rows, AND the effect is > 0 in every seed.
     Passing rows: 25 of 101 (spaa 4, wide 1, cc18 12, multiclass 0, regression 8), 23 unique dataset names. Largest p-value BH accepts: 0.0160.
     The same rule mirrored (AA beats SPO) passes 2 rows: sberbank-housing[regression], weather[regression].
-    For scale: the floor alone on 5-seed means passes 35 rows, the floor on seed 1 alone (the current rule, all suites) 38.
+    For scale: the floor alone on 5-seed means passes 36 rows, the floor on seed 1 alone (the current rule, all suites) 38.
   ALTERNATIVE (the v1 rule extended): replace the BH test by effect > 2 SE over folds. Passing rows: 28 (spaa 7, wide 1, cc18 12, multiclass 0, regression 8).
     Gains over the recommended rule: churn[spaa], Marketing_Campaign[spaa], taiwanese_bankruptcy_prediction[spaa]. Loses: -.
     Cost: no multiple-comparison control. 2 SE with 5 folds is a one-sided p of 0.058, and 101 rows are tested. Mirrored, it passes 5 AA wins.
@@ -13,8 +13,8 @@
   STRICT VARIANT (not recommended, for reference): BH on the Nadeau-Bengio corrected t keeps 14 rows (spaa 2, wide 1, cc18 6, multiclass 0, regression 5).
     It loses Another-Dataset-on-used-Fiat-500[regression], Bioresponse[cc18], climate-model-simulation-crashes[cc18], concrete_compressive_strength[regression], credit-g[cc18], hazelnut-spread-contaminant-detection[spaa], pc3[cc18], pc4[cc18], qsar-biodeg[cc18], qsar-biodeg[spaa], QSAR-TID-11[regression].
     The plain k-fold paired t is known to be liberal because training folds overlap (Dietterich 1998, Nadeau and Bengio 2003). Its size on these data is not measured here.
-  Why 1 % for regression: 0.005 AUC is 3.7 x the median seed SD of the edge and 1.8 x the median fold SE on the 75 five-seed AUC rows.
-    The same multiples of the regression medians are 0.0106 and 0.0088. A reseed of SPO alone moves the fold-mean AUC by more than 0.005 in 11.5% of seed pairs,
+  Why 1 % for regression: 0.005 AUC is 3.5 x the median seed SD of the edge and 1.8 x the median fold SE on the 75 five-seed AUC rows.
+    The same multiples of the regression medians are 0.0099 and 0.0086. A reseed of SPO alone moves the fold-mean AUC by more than 0.005 in 11.7% of seed pairs,
     and moves the relative RMSE by more than 1 % in 10.0% of seed pairs. Floors from 0.75 % to 1.5 % select the same regression sets.
   Rows the rule cannot test or that need a footnote:
     epsilon (kdd28_ydf): 1 shipped split and 1 seed, so no p-value. Edge +0.0107 = 9.7 x the Hanley-McNeil unpaired SE bound. Needs seeds 2-5 to enter by the rule.
@@ -22,7 +22,7 @@
     Datasets evaluated twice (SPAA eval 5 folds and CC18 10 folds) that pass in only one: Bioresponse (spaa +0.0026, p 0.139. cc18 +0.0052, p 0.006), churn (spaa +0.0094, p 0.053. cc18 +0.0100, p 0.000), credit-g (spaa +0.0073, p 0.099. cc18 +0.0163, p 0.011).
     Bioresponse is the weakest pass: its SPAA-eval edge is below the floor and 3/5 CC18 seeds are above it. Suggest dropping it or showing the CC18 number only.
   Anomalies: hiva_agnostic is excluded (AUC < 0.5 in both arms, and its edge is 1.0 SE). sberbank-housing stays in the universe as an AA win (SPO RMSE 3.1 to 4.3 x AA).
-  kdd28_hao (secondary): 26 rows pass the recommended rule (spaa 7, wide 2, cc18 11, multiclass 0, regression 6), 29 the alternative. Lists in section 5.
+  kdd28_hao (secondary): 26 rows pass the recommended rule (spaa 7, wide 2, cc18 11, multiclass 0, regression 6), 30 the alternative. Lists in section 5.
 
 1. Inputs and fold-file consistency (data_sha per dataset x fold, every seed vs the first seed, and SPO vs AA cells)
   kdd28_ydf spaa       seeds 5  datasets 33  dataset-folds 153  data_sha mismatches 0
@@ -41,10 +41,10 @@
   Hao seed-1 single:SPO rows of the SPAA and wide sets are the adopted harness_exact300 rows (exponent 1, max 1000, density 1.5, the kdd28_hao values)
 
 2. Calibrating the regression floor against the AUC floor of 0.005 (kdd28_ydf, 5-seed sets)
-  AUC sets n=75: median seed SD of the edge 0.0013, median fold SE 0.0028, median NB SE 0.0042
+  AUC sets n=75: median seed SD of the edge 0.0014, median fold SE 0.0028, median NB SE 0.0043
   regression n=17 (sberbank-housing left out, see 6): median seed SD of the relative reduction 0.0028, median fold SE 0.0049, median NB SE 0.0073. With sberbank-housing (n=18): seed SD 0.0031
-  0.005 AUC = 3.7 x median seed SD = 1.8 x median fold SE. The same multiples on regression: 0.0106 (seed SD), 0.0088 (fold SE)
-  same-method null |SPO seed s - SPO seed s'| of the fold-mean metric: AUC 750 seed pairs, 88.5% are <= 0.005. The same quantile of the relative RMSE null (170 pairs) is 0.0094. Share of RMSE null pairs <= 0.01: 90.0%
+  0.005 AUC = 3.5 x median seed SD = 1.8 x median fold SE. The same multiples on regression: 0.0099 (seed SD), 0.0086 (fold SE)
+  same-method null |SPO seed s - SPO seed s'| of the fold-mean metric: AUC 750 seed pairs, 88.3% are <= 0.005. The same quantile of the relative RMSE null (170 pairs) is 0.0094. Share of RMSE null pairs <= 0.01: 90.0%
   relative-error view (not matched): 0.005 AUC = 5.1% of the median AUC error (1 - AA AUC). 1 % RMSE = about 2 % MSE. The floors are matched on noise, not on relative error
   regression floor sweep (floor only, 5-seed mean, of 17): > 0.0000: 13, > 0.0025: 12, > 0.0050: 12, > 0.0075: 9, > 0.0100: 9, > 0.0150: 9, > 0.0200: 7, > 0.0250: 6, > 0.0300: 4, > 0.0500: 1
   chosen: relative RMSE reduction > 0.01 (1 %). Any floor from 0.0075 to 0.015 selects the same regression sets
@@ -73,7 +73,7 @@
   Bank_Customer_Churn                     5 5    0.8493    0.8492 -0.0002 -0.0006 0.0019   -0.1 0.0029 0.5295 0.0013 [-0.0012,+0.0017] 0/5 2/5 13/25        
   NATICUSdroid                            5 5    0.9850    0.9846 -0.0004 -0.0004 0.0005   -0.9 0.0007 0.7817 0.0001 [-0.0006,-0.0002] 0/5 0/5 11/25        
   Fitness_Club                            5 5    0.7651    0.7641 -0.0011 -0.0027 0.0037   -0.3 0.0056 0.6056 0.0034 [-0.0039,+0.0049] 0/5 1/5 11/25        
-  HR_Analytics_Job_Change_of_Data_Scient  5 5    0.7948    0.7937 -0.0011 -0.0013 0.0014   -0.8 0.0022 0.7622 0.0010 [-0.0021,+0.0006] 0/5 1/5  9/25        
+  HR_Analytics_Job_Change_of_Data_Scient  5 5    0.7948    0.7936 -0.0011 -0.0000 0.0005   -2.1 0.0008 0.9471 0.0010 [-0.0023,-0.0000] 0/5 0/5 10/25        
   homesite-insurance                      1 5    0.9554    0.9540 -0.0014 -0.0021 0.0002~  -6.0    -   0.9981 0.0005 [-0.0021,-0.0007] 0/5 0/5  0/ 5        
   coil2000_insurance_policies             5 5    0.7141    0.7117 -0.0023 -0.0050 0.0024   -1.0 0.0036 0.8081 0.0026 [-0.0050,+0.0010] 0/5 1/5  7/25        
   E-CommereShippingData                   5 5    0.7358    0.7332 -0.0026 -0.0020 0.0028   -0.9 0.0043 0.7918 0.0016 [-0.0048,-0.0005] 0/5 0/5  9/25        
@@ -82,8 +82,8 @@
   bank-marketing                          5 5    0.7558    0.7522 -0.0035 -0.0048 0.0015   -2.3 0.0023 0.9599 0.0008 [-0.0048,-0.0027] 0/5 0/5  5/25        
   ecom-offers                             1 5    0.6194    0.6144 -0.0050 -0.0071 0.0013~  -3.8    -   0.9906 0.0029 [-0.0086,-0.0009] 0/5 0/5  0/ 5        
   blood-transfusion-service-center        5 5    0.6855    0.6791 -0.0064 -0.0088 0.0130   -0.5 0.0195 0.6754 0.0046 [-0.0104,+0.0005] 0/5 1/5 10/25        
+  Diabetes130US                           5 5    0.6557    0.6488 -0.0070 -0.0061 0.0031   -2.2 0.0047 0.9544 0.0014 [-0.0086,-0.0053] 0/5 0/5  3/25        
   Is-this-a-good-customer                 5 5    0.6972    0.6898 -0.0073 -0.0098 0.0059   -1.2 0.0089 0.8582 0.0038 [-0.0100,-0.0008] 0/5 0/5  7/25        
-  Diabetes130US                           5 5    0.6589    0.6501 -0.0088 -0.0061 0.0024   -3.7 0.0036 0.9894 0.0027 [-0.0126,-0.0061] 0/5 0/5  2/25        
   homecredit-default                      1 5    0.8058    0.7924 -0.0134 +0.0031 0.0063~  -2.1    -   0.9496 0.0141 [-0.0334,+0.0031] 0/5 1/5  1/ 5        
  [wide]
   dataset                                k  s        AA       SPO  effect   seed1      SE eff/SE  SE_NB      p seedSD        seed range >fl >0  cells REC ALT
@@ -93,7 +93,7 @@
   vehicle_sensIT                          5 1    0.9253    0.9289 +0.0036 +0.0036 0.0004    8.7 0.0006 0.0005    -   [+0.0036,+0.0036] 0/1 1/1  5/ 5        
   santander_transaction                   5 1    0.8806    0.8823 +0.0017 +0.0017 0.0005    3.2 0.0008 0.0160    -   [+0.0017,+0.0017] 0/1 1/1  5/ 5        
   dota2                                   5 1    0.6285    0.6283 -0.0002 -0.0002 0.0006   -0.3 0.0010 0.6095    -   [-0.0002,-0.0002] 0/1 0/1  1/ 5        
-  hcdr_main                               5 1    0.7579    0.7558 -0.0022 -0.0022 0.0005   -4.0 0.0008 0.9917    -   [-0.0022,-0.0022] 0/1 0/1  0/ 5        
+  hcdr_main                               5 1    0.7578    0.7558 -0.0020 -0.0020 0.0004   -5.7 0.0005 0.9976    -   [-0.0020,-0.0020] 0/1 0/1  0/ 5        
   guillermo                               5 1    0.9027    0.8998 -0.0028 -0.0028 0.0015   -1.8 0.0023 0.9300    -   [-0.0028,-0.0028] 0/1 0/1  1/ 5        
  [cc18]
   dataset                                k  s        AA       SPO  effect   seed1      SE eff/SE  SE_NB      p seedSD        seed range >fl >0  cells REC ALT
@@ -111,8 +111,8 @@
   wilt                                   10 5    0.9858    0.9933 +0.0075 +0.0071 0.0041    1.8 0.0060 0.0504 0.0009 [+0.0067,+0.0088] 5/5 5/5 44/50        
   kc2                                    10 5    0.7566    0.7630 +0.0065 +0.0049 0.0149    0.4 0.0216 0.3373 0.0092 [-0.0036,+0.0190] 2/5 3/5 32/50        
   Bioresponse                            10 5    0.8758    0.8810 +0.0052 +0.0051 0.0017    3.1 0.0024 0.0062 0.0017 [+0.0025,+0.0070] 3/5 5/5 37/50 YES YES
+  credit-approval                        10 5    0.9270    0.9321 +0.0051 +0.0033 0.0039    1.3 0.0057 0.1126 0.0029 [+0.0013,+0.0085] 3/5 5/5 33/50        
   ilpd                                   10 5    0.7281    0.7323 +0.0042 +0.0061 0.0124    0.3 0.0180 0.3704 0.0021 [+0.0008,+0.0061] 2/5 5/5 27/50        
-  credit-approval                        10 5    0.9282    0.9316 +0.0034 +0.0040 0.0033    1.1 0.0047 0.1590 0.0011 [+0.0018,+0.0044] 0/5 5/5 32/50        
   Internet-Advertisements                10 5    0.9781    0.9812 +0.0031 +0.0048 0.0008    4.1 0.0011 0.0014 0.0011 [+0.0020,+0.0048] 0/5 5/5 42/50        
   pc1                                    10 5    0.8642    0.8671 +0.0029 +0.0099 0.0088    0.3 0.0129 0.3765 0.0053 [-0.0040,+0.0099] 1/5 3/5 26/50        
   numerai28.6                            10 5    0.5182    0.5205 +0.0024 +0.0011 0.0019    1.3 0.0027 0.1205 0.0015 [+0.0007,+0.0044] 0/5 5/5 30/50        
@@ -125,12 +125,12 @@
   tic-tac-toe                            10 5    1.0000    1.0000 +0.0000 +0.0000 0.0000     -  0.0000 1.0000 0.0000 [+0.0000,+0.0000] 0/5 0/5  0/50        
   bank-marketing                         10 5    0.9345    0.9343 -0.0002 -0.0006 0.0003   -1.0 0.0004 0.8173 0.0003 [-0.0006,+0.0001] 0/5 1/5 18/50        
   nomao                                  10 5    0.9957    0.9952 -0.0004 -0.0004 0.0001   -5.6 0.0001 0.9998 0.0001 [-0.0005,-0.0003] 0/5 0/5  3/50        
+  adult                                  10 5    0.9290    0.9274 -0.0016 -0.0014 0.0002   -7.9 0.0003 1.0000 0.0001 [-0.0017,-0.0014] 0/5 0/5  3/50        
   electricity                            10 5    0.9685    0.9669 -0.0016 -0.0013 0.0004   -4.0 0.0006 0.9984 0.0003 [-0.0020,-0.0013] 0/5 0/5  7/50        
-  adult                                  10 5    0.9294    0.9277 -0.0017 -0.0016 0.0003   -4.9 0.0005 0.9996 0.0002 [-0.0018,-0.0013] 0/5 0/5  5/50        
   diabetes                               10 5    0.8134    0.8113 -0.0022 +0.0018 0.0057   -0.4 0.0082 0.6447 0.0026 [-0.0049,+0.0018] 0/5 1/5 25/50        
-  cylinder-bands                         10 5    0.9201    0.9171 -0.0029 -0.0038 0.0076   -0.4 0.0111 0.6454 0.0019 [-0.0051,-0.0000] 0/5 0/5 22/50        
+  cylinder-bands                         10 5    0.9248    0.9192 -0.0056 -0.0087 0.0082   -0.7 0.0119 0.7442 0.0041 [-0.0091,+0.0008] 0/5 1/5 18/50        
   blood-transfusion-service-center       10 5    0.6796    0.6701 -0.0095 -0.0094 0.0131   -0.7 0.0191 0.7569 0.0050 [-0.0146,-0.0014] 0/5 0/5 22/50        
-  dresses-sales                          10 5    0.5536    0.5209 -0.0327 -0.0236 0.0284   -1.2 0.0413 0.8606 0.0090 [-0.0476,-0.0236] 0/5 0/5 11/50        
+  dresses-sales                          10 5    0.5905    0.5573 -0.0332 -0.0443 0.0228   -1.5 0.0331 0.9103 0.0113 [-0.0456,-0.0209] 0/5 0/5 18/50        
  [multiclass]
   dataset                                k  s        AA       SPO  effect   seed1      SE eff/SE  SE_NB      p seedSD        seed range >fl >0  cells REC ALT
   hiva_agnostic                           5 5    0.4708    0.4870 +0.0162 +0.0180 0.0168    1.0 0.0252 0.1941 0.0245 [-0.0241,+0.0420] 4/5 4/5 16/25          INVALID (AUC <= .5)
@@ -180,13 +180,13 @@
   Bioresponse                             5 5    0.8704    0.8739 +0.0035 +0.0026 0.0019    1.8 0.0029 0.0731 0.0021 [+0.0015,+0.0068] 1/5 5/5 19/25        
   Bank_Customer_Churn                     5 5    0.8493    0.8525 +0.0032 +0.0048 0.0013    2.4 0.0020 0.0360 0.0012 [+0.0019,+0.0048] 0/5 5/5 21/25        
   coil2000_insurance_policies             5 5    0.7141    0.7171 +0.0030 -0.0039 0.0023    1.3 0.0035 0.1362 0.0050 [-0.0039,+0.0093] 2/5 4/5 15/25        
-  HR_Analytics_Job_Change_of_Data_Scient  5 5    0.7948    0.7976 +0.0028 +0.0027 0.0015    1.9 0.0022 0.0665 0.0005 [+0.0025,+0.0036] 0/5 5/5 20/25        
   Is-this-a-good-customer                 5 5    0.6972    0.6998 +0.0027 +0.0028 0.0055    0.5 0.0082 0.3266 0.0061 [-0.0027,+0.0125] 1/5 3/5 17/25        
   online_shoppers_intention               5 5    0.9234    0.9257 +0.0023 +0.0024 0.0008    3.0 0.0012 0.0207 0.0011 [+0.0012,+0.0036] 0/5 5/5 20/25        
   diabetes                                5 5    0.7987    0.8010 +0.0023 +0.0098 0.0055    0.4 0.0082 0.3465 0.0046 [-0.0020,+0.0098] 1/5 3/5 14/25        
   Fitness_Club                            5 5    0.7651    0.7674 +0.0023 +0.0042 0.0036    0.6 0.0054 0.2830 0.0036 [-0.0038,+0.0056] 1/5 4/5 16/25        
   Amazon_employee_access                  5 5    0.8408    0.8431 +0.0022 +0.0017 0.0028    0.8 0.0043 0.2366 0.0004 [+0.0017,+0.0026] 0/5 5/5 14/25        
   APSFailure                              5 5    0.9900    0.9914 +0.0014 +0.0012 0.0004    4.0 0.0005 0.0081 0.0002 [+0.0012,+0.0017] 0/5 5/5 22/25        
+  HR_Analytics_Job_Change_of_Data_Scient  5 5    0.7948    0.7957 +0.0009 +0.0020 0.0006    1.5 0.0009 0.1068 0.0009 [-0.0002,+0.0020] 0/5 4/5 19/25        
   NATICUSdroid                            5 5    0.9850    0.9859 +0.0009 +0.0010 0.0003    3.4 0.0004 0.0132 0.0001 [+0.0008,+0.0010] 0/5 5/5 22/25        
   GiveMeSomeCredit                        5 5    0.8641    0.8649 +0.0009 +0.0006 0.0003    2.7 0.0005 0.0266 0.0004 [+0.0003,+0.0012] 0/5 5/5 20/25        
   kddcup09_appetency                      5 5    0.8033    0.8041 +0.0008 +0.0018 0.0029    0.3 0.0044 0.4028 0.0029 [-0.0043,+0.0029] 0/5 4/5 12/25        
@@ -196,8 +196,8 @@
   bank-marketing                          5 5    0.7558    0.7551 -0.0006 -0.0001 0.0013   -0.5 0.0019 0.6785 0.0006 [-0.0015,+0.0001] 0/5 1/5  9/25        
   E-CommereShippingData                   5 5    0.7358    0.7351 -0.0007 +0.0017 0.0017   -0.4 0.0025 0.6456 0.0028 [-0.0046,+0.0023] 0/5 2/5 10/25        
   homesite-insurance                      1 5    0.9554    0.9546 -0.0008 -0.0008 0.0001~  -6.7    -   0.9987 0.0003 [-0.0011,-0.0004] 0/5 0/5  0/ 5        
+  Diabetes130US                           5 5    0.6557    0.6545 -0.0012 -0.0007 0.0032   -0.4 0.0048 0.6385 0.0026 [-0.0050,+0.0018] 0/5 2/5 11/25        
   ecom-offers                             1 5    0.6194    0.6178 -0.0016 -0.0056 0.0014~  -1.2    -   0.8450 0.0031 [-0.0056,+0.0028] 0/5 1/5  1/ 5        
-  Diabetes130US                           5 5    0.6589    0.6548 -0.0041 -0.0033 0.0017   -2.4 0.0026 0.9624 0.0013 [-0.0059,-0.0027] 0/5 0/5  5/25        
  [wide]
   dataset                                k  s        AA       SPO  effect   seed1      SE eff/SE  SE_NB      p seedSD        seed range >fl >0  cells REC ALT
   philippine                              5 5    0.8521    0.8645 +0.0124 +0.0099 0.0015    8.2 0.0023 0.0006 0.0030 [+0.0086,+0.0153] 5/5 5/5 24/25 YES YES
@@ -206,7 +206,7 @@
   vehicle_sensIT                          5 5    0.9253    0.9287 +0.0034 +0.0033 0.0004    9.5 0.0005 0.0003 0.0003 [+0.0030,+0.0038] 0/5 5/5 25/25        
   christine                               5 5    0.8156    0.8188 +0.0032 +0.0043 0.0013    2.4 0.0020 0.0384 0.0025 [-0.0007,+0.0061] 1/5 4/5 16/25        
   dota2                                   5 5    0.6285    0.6315 +0.0030 +0.0022 0.0004    7.0 0.0006 0.0011 0.0006 [+0.0022,+0.0036] 0/5 5/5 25/25        
-  hcdr_main                               5 5    0.7579    0.7576 -0.0004 -0.0004 0.0006   -0.6 0.0008 0.7226 0.0005 [-0.0012,+0.0001] 0/5 2/5  9/25        
+  hcdr_main                               5 5    0.7577    0.7575 -0.0002 -0.0007 0.0005   -0.4 0.0007 0.6501 0.0005 [-0.0007,+0.0006] 0/5 1/5 12/25        
   guillermo                               5 5    0.9020    0.8979 -0.0041 -0.0045 0.0009   -4.5 0.0014 0.9947 0.0009 [-0.0049,-0.0026] 0/5 0/5  1/25        
  [cc18]
   dataset                                k  s        AA       SPO  effect   seed1      SE eff/SE  SE_NB      p seedSD        seed range >fl >0  cells REC ALT
@@ -223,14 +223,14 @@
   pc4                                    10 5    0.9479    0.9553 +0.0075 +0.0068 0.0029    2.5 0.0043 0.0157 0.0010 [+0.0067,+0.0091] 5/5 5/5 36/50 YES YES
   churn                                  10 5    0.9201    0.9267 +0.0065 +0.0034 0.0008    8.7 0.0011 0.0000 0.0023 [+0.0034,+0.0093] 4/5 5/5 39/50 YES YES
   pc1                                    10 5    0.8642    0.8705 +0.0063 +0.0154 0.0071    0.9 0.0103 0.1989 0.0076 [-0.0053,+0.0154] 3/5 4/5 30/50        
-  cylinder-bands                         10 5    0.9201    0.9258 +0.0058 +0.0041 0.0053    1.1 0.0078 0.1548 0.0022 [+0.0039,+0.0093] 3/5 5/5 30/50        
+  credit-approval                        10 5    0.9270    0.9328 +0.0058 +0.0045 0.0028    2.1 0.0040 0.0337 0.0018 [+0.0041,+0.0083] 2/5 5/5 36/50     YES
   wilt                                   10 5    0.9858    0.9909 +0.0051 +0.0037 0.0041    1.2 0.0060 0.1255 0.0011 [+0.0037,+0.0067] 2/5 5/5 42/50        
-  credit-approval                        10 5    0.9282    0.9329 +0.0047 +0.0041 0.0027    1.7 0.0040 0.0577 0.0022 [+0.0028,+0.0083] 2/5 5/5 32/50        
   Bioresponse                            10 5    0.8758    0.8803 +0.0045 +0.0042 0.0016    2.8 0.0023 0.0096 0.0012 [+0.0034,+0.0064] 1/5 5/5 38/50        
   Internet-Advertisements                10 5    0.9781    0.9827 +0.0045 +0.0066 0.0011    4.0 0.0017 0.0016 0.0017 [+0.0023,+0.0066] 3/5 5/5 43/50        
   numerai28.6                            10 5    0.5182    0.5225 +0.0044 +0.0047 0.0019    2.3 0.0028 0.0239 0.0012 [+0.0025,+0.0056] 2/5 5/5 37/50        
   kc2                                    10 5    0.7566    0.7609 +0.0044 +0.0093 0.0089    0.5 0.0129 0.3180 0.0042 [-0.0003,+0.0093] 2/5 4/5 30/50        
   wdbc                                   10 5    0.9936    0.9952 +0.0016 +0.0016 0.0012    1.4 0.0018 0.1047 0.0008 [+0.0007,+0.0028] 0/5 5/5 26/50        
+  cylinder-bands                         10 5    0.9248    0.9259 +0.0011 -0.0011 0.0042    0.3 0.0061 0.4005 0.0024 [-0.0016,+0.0043] 0/5 3/5 27/50        
   spambase                               10 5    0.9890    0.9900 +0.0010 +0.0009 0.0003    3.0 0.0005 0.0073 0.0001 [+0.0009,+0.0012] 0/5 5/5 41/50        
   breast-w                               10 5    0.9929    0.9937 +0.0008 +0.0003 0.0012    0.7 0.0017 0.2623 0.0005 [+0.0003,+0.0014] 0/5 5/5 34/50        
   bank-marketing                         10 5    0.9345    0.9350 +0.0004 +0.0002 0.0003    1.6 0.0004 0.0708 0.0002 [+0.0002,+0.0008] 0/5 5/5 35/50        
@@ -240,10 +240,10 @@
   tic-tac-toe                            10 5    1.0000    1.0000 +0.0000 +0.0000 0.0000     -  0.0000 1.0000 0.0000 [+0.0000,+0.0000] 0/5 0/5  0/50        
   nomao                                  10 5    0.9957    0.9955 -0.0001 -0.0001 0.0001   -1.9 0.0001 0.9552 0.0000 [-0.0002,-0.0001] 0/5 0/5 16/50        
   blood-transfusion-service-center       10 5    0.6796    0.6793 -0.0004 -0.0013 0.0118   -0.0 0.0172 0.5119 0.0057 [-0.0083,+0.0074] 1/5 2/5 24/50        
-  adult                                  10 5    0.9294    0.9288 -0.0006 -0.0002 0.0003   -2.2 0.0004 0.9714 0.0003 [-0.0010,-0.0002] 0/5 0/5 13/50        
+  adult                                  10 5    0.9290    0.9283 -0.0006 -0.0007 0.0002   -3.2 0.0003 0.9942 0.0001 [-0.0008,-0.0005] 0/5 0/5 12/50        
   diabetes                               10 5    0.8134    0.8125 -0.0010 +0.0001 0.0052   -0.2 0.0075 0.5723 0.0026 [-0.0054,+0.0008] 0/5 3/5 24/50        
   electricity                            10 5    0.9685    0.9638 -0.0046 -0.0047 0.0004  -13.2 0.0005 1.0000 0.0002 [-0.0048,-0.0044] 0/5 0/5  0/50        
-  dresses-sales                          10 5    0.5536    0.5293 -0.0243 -0.0235 0.0249   -1.0 0.0362 0.8225 0.0066 [-0.0323,-0.0171] 0/5 0/5 15/50        
+  dresses-sales                          10 5    0.5905    0.5618 -0.0287 -0.0187 0.0186   -1.5 0.0270 0.9216 0.0107 [-0.0440,-0.0187] 0/5 0/5 16/50        
  [multiclass]
   dataset                                k  s        AA       SPO  effect   seed1      SE eff/SE  SE_NB      p seedSD        seed range >fl >0  cells REC ALT
   hiva_agnostic                           5 5    0.4708    0.4818 +0.0110 +0.0218 0.0169    0.6 0.0254 0.2760 0.0085 [-0.0016,+0.0218] 4/5 4/5 15/25          INVALID (AUC <= .5)
@@ -278,7 +278,7 @@
 4. Rule comparison, kdd28_ydf (101 dataset rows)
   BH q=0.05 family: 100 rows with a p-value, 33 rejected, largest rejected p 0.0160 (before the floor). Nadeau-Bengio family: 92 multi-fold rows, 17 rejected, largest rejected p 0.0089
   rule                                                               tot  spaa  wide  cc18 multi regre
-  A  floor only (5-seed mean)                                         35     9     2    14     1     9
+  A  floor only (5-seed mean)                                         36     9     2    15     1     9
   B  floor AND > 2 SE (folds, or seeds on 1-split sets)               28     7     1    12     0     8
   C  B AND effect > 0 in every seed                                   28     7     1    12     0     8   <- alternative
   D  C AND effect > floor in >= 4/5 seeds (needs 5 seeds)             26     7     0    11     0     8
@@ -288,7 +288,7 @@
   G  floor AND BH q=0.05 on Nadeau-Bengio t (multi-fold only)         14     2     1     6     0     5
   H  floor AND one-sided p < 0.05 (uncorrected)                       27     6     1    12     0     8
   I  effect > floor in every seed (no fold test)                      28     6     0    12     1     9
-  vs recommended, A: gains anneal[multiclass], churn[spaa], credit-g[spaa], epsilon[wide], healthcare_insurance_expenses[regression], kc2[cc18], Marketing_Campaign[spaa], seismic-bumps[spaa], taiwanese_bankruptcy_prediction[spaa], wilt[cc18]. Loses -
+  vs recommended, A: gains anneal[multiclass], churn[spaa], credit-approval[cc18], credit-g[spaa], epsilon[wide], healthcare_insurance_expenses[regression], kc2[cc18], Marketing_Campaign[spaa], seismic-bumps[spaa], taiwanese_bankruptcy_prediction[spaa], wilt[cc18]. Loses -
   vs recommended, B: gains churn[spaa], Marketing_Campaign[spaa], taiwanese_bankruptcy_prediction[spaa]. Loses -
   vs recommended, C: gains churn[spaa], Marketing_Campaign[spaa], taiwanese_bankruptcy_prediction[spaa]. Loses -
   vs recommended, D: gains churn[spaa], Marketing_Campaign[spaa], taiwanese_bankruptcy_prediction[spaa]. Loses Bioresponse[cc18], philippine[wide]
@@ -300,7 +300,7 @@
   mirror of the recommended rule (AA beats SPO): 2 rows: sberbank-housing[regression], weather[regression]
   mirror of the alternative rule (AA beats SPO): 5 rows: airfoil_self_noise[regression], Diabetes130US[spaa], ecom-offers[spaa], sberbank-housing[regression], weather[regression]
   BH over the 92 multi-fold rows only (seed-only p-values of 1-split sets left out of the family): 25 rows pass. Differences to the recommended rule: -
-  sign of the effect over all rows: > 0 in 67, < 0 in 33, = 0 in 1. Beyond the floor: SPO 35, AA 10
+  sign of the effect over all rows: > 0 in 67, < 0 in 33, = 0 in 1. Beyond the floor: SPO 36, AA 11
   floor sweep under the recommended guards (AUC floor / regression floor -> rows passing): 0.0/0.0: 33, 0.0025/0.005: 29, 0.004/0.0075: 26, 0.005/0.01: 25, 0.0075/0.015: 24, 0.01/0.02: 21
   seed-1-only selection (floor on the seed-1 effect, the paper's current rule extended to all suites): 38 rows. Of these, fail the recommended rule: anneal[multiclass], churn[spaa], credit-g[spaa], epsilon[wide], healthcare_insurance_expenses[regression], ilpd[cc18], in_vehicle_coupon_recommendation[spaa], Marketing_Campaign[spaa], maternal_health_risk[multiclass], pc1[cc18], QSAR_fish_toxicity[regression], taiwanese_bankruptcy_prediction[spaa], wilt[cc18]
     seed-1-selected rows that pass the recommended rule (n=24): mean effect in floor units, seed 1 4.08, seeds 2-5 3.86
@@ -310,23 +310,23 @@
   BH q=0.05 family: 101 rows with a p-value, 43 rejected, largest rejected p 0.0207 (before the floor). Nadeau-Bengio family: 92 multi-fold rows, 16 rejected, largest rejected p 0.0076
   rule                                                               tot  spaa  wide  cc18 multi regre
   A  floor only (5-seed mean)                                         38    10     2    15     1    10
-  B  floor AND > 2 SE (folds, or seeds on 1-split sets)               29     8     2    11     0     8
-  C  B AND effect > 0 in every seed                                   29     8     2    11     0     8   <- alternative
+  B  floor AND > 2 SE (folds, or seeds on 1-split sets)               30     8     2    12     0     8
+  C  B AND effect > 0 in every seed                                   30     8     2    12     0     8   <- alternative
   D  C AND effect > floor in >= 4/5 seeds (needs 5 seeds)             29     8     2    11     0     8
   E  floor AND > 2 SE Nadeau-Bengio (multi-fold only)                 23     6     1    10     0     6
   F  floor AND BH q=0.05 on paired t AND effect > 0 in every seed     26     7     2    11     0     6   <- recommended
-  F' as F with BH q=0.10                                              29     8     2    11     0     8
+  F' as F with BH q=0.10                                              30     8     2    12     0     8
   G  floor AND BH q=0.05 on Nadeau-Bengio t (multi-fold only)         11     2     1     4     0     4
-  H  floor AND one-sided p < 0.05 (uncorrected)                       29     8     2    11     0     8
+  H  floor AND one-sided p < 0.05 (uncorrected)                       30     8     2    12     0     8
   I  effect > floor in every seed (no fold test)                      26     7     2    10     0     7
-  vs recommended, A: gains churn[spaa], cylinder-bands[cc18], healthcare_insurance_expenses[regression], ilpd[cc18], miami_housing[regression], MIC[multiclass], pc1[cc18], QSAR-TID-11[regression], QSAR_fish_toxicity[regression], seismic-bumps[spaa], taiwanese_bankruptcy_prediction[spaa], wilt[cc18]. Loses -
-  vs recommended, B: gains churn[spaa], miami_housing[regression], QSAR-TID-11[regression]. Loses -
-  vs recommended, C: gains churn[spaa], miami_housing[regression], QSAR-TID-11[regression]. Loses -
+  vs recommended, A: gains churn[spaa], credit-approval[cc18], healthcare_insurance_expenses[regression], ilpd[cc18], miami_housing[regression], MIC[multiclass], pc1[cc18], QSAR-TID-11[regression], QSAR_fish_toxicity[regression], seismic-bumps[spaa], taiwanese_bankruptcy_prediction[spaa], wilt[cc18]. Loses -
+  vs recommended, B: gains churn[spaa], credit-approval[cc18], miami_housing[regression], QSAR-TID-11[regression]. Loses -
+  vs recommended, C: gains churn[spaa], credit-approval[cc18], miami_housing[regression], QSAR-TID-11[regression]. Loses -
   vs recommended, D: gains churn[spaa], miami_housing[regression], QSAR-TID-11[regression]. Loses -
   vs recommended, E: gains -. Loses epsilon[wide], homecredit-default[spaa], pc4[cc18]
-  vs recommended, F': gains churn[spaa], miami_housing[regression], QSAR-TID-11[regression]. Loses -
+  vs recommended, F': gains churn[spaa], credit-approval[cc18], miami_housing[regression], QSAR-TID-11[regression]. Loses -
   vs recommended, G: gains -. Loses climate-model-simulation-crashes[cc18], concrete_compressive_strength[regression], credit-g[cc18], credit-g[spaa], epsilon[wide], hazelnut-spread-contaminant-detection[spaa], homecredit-default[spaa], jm1[cc18], kc1[cc18], Marketing_Campaign[spaa], pc3[cc18], pc4[cc18], qsar-biodeg[cc18], qsar-biodeg[spaa], wine_quality[regression]
-  vs recommended, H: gains churn[spaa], miami_housing[regression], QSAR-TID-11[regression]. Loses -
+  vs recommended, H: gains churn[spaa], credit-approval[cc18], miami_housing[regression], QSAR-TID-11[regression]. Loses -
   vs recommended, I: gains healthcare_insurance_expenses[regression], miami_housing[regression], taiwanese_bankruptcy_prediction[spaa]. Loses churn[cc18], homecredit-default[spaa], physiochemical_protein[regression]
   mirror of the recommended rule (AA beats SPO): 1 rows: sberbank-housing[regression]
   mirror of the alternative rule (AA beats SPO): 3 rows: airfoil_self_noise[regression], sberbank-housing[regression], weather[regression]
@@ -390,7 +390,7 @@
  [wide] recommended 2, alternative 2, of 8
        philippine                             effect +0.0124  SE 0.0015  (  8.2 SE, p 0.0006)  seeds > floor 5/5, > 0 5/5  cells won 24/25  [in current list]
        epsilon                                effect +0.0061  SE 0.0000~ (180.3 SE, p 0.0000)  seeds > floor 5/5, > 0 5/5  cells won 5/5  [in current list]
- [cc18] recommended 11, alternative 11, of 34
+ [cc18] recommended 11, alternative 12, of 34
        climate-model-simulation-crashes       effect +0.0449  SE 0.0137  (  3.3 SE, p 0.0047)  seeds > floor 5/5, > 0 5/5  cells won 45/50
        ozone-level-8hr                        effect +0.0286  SE 0.0039  (  7.4 SE, p 0.0000)  seeds > floor 5/5, > 0 5/5  cells won 50/50
        pc3                                    effect +0.0242  SE 0.0078  (  3.1 SE, p 0.0062)  seeds > floor 5/5, > 0 5/5  cells won 39/50
@@ -402,6 +402,7 @@
        phoneme                                effect +0.0105  SE 0.0012  (  8.6 SE, p 0.0000)  seeds > floor 5/5, > 0 5/5  cells won 50/50
        pc4                                    effect +0.0075  SE 0.0029  (  2.5 SE, p 0.0157)  seeds > floor 5/5, > 0 5/5  cells won 36/50
        churn                                  effect +0.0065  SE 0.0008  (  8.7 SE, p 0.0000)  seeds > floor 4/5, > 0 5/5  cells won 39/50  [also in spaa]
+  +alt credit-approval                        effect +0.0058  SE 0.0028  (  2.1 SE, p 0.0337)  seeds > floor 2/5, > 0 5/5  cells won 36/50
  [multiclass] recommended 0, alternative 0, of 8
  [regression] recommended 6, alternative 8, of 18
        concrete_compressive_strength          effect +0.0537  SE 0.0163  (  3.3 SE, p 0.0151)  seeds > floor 5/5, > 0 5/5  cells won 23/25
@@ -413,7 +414,7 @@
   +alt miami_housing                          effect +0.0202  SE 0.0074  (  2.7 SE, p 0.0263)  seeds > floor 5/5, > 0 5/5  cells won 22/25
   +alt QSAR-TID-11                            effect +0.0113  SE 0.0039  (  2.9 SE, p 0.0222)  seeds > floor 4/5, > 0 5/5  cells won 21/25
  unique dataset names passing the recommended rule: 23 (26 rows): Another-Dataset-on-used-Fiat-500, churn, climate-model-simulation-crashes, concrete_compressive_strength, credit-g, epsilon, Food_Delivery_Time, hazelnut-spread-contaminant-detection, homecredit-default, jm1, kc1, madelon, Marketing_Campaign, ozone-level-8hr, pc3, pc4, philippine, phoneme, physiochemical_protein, polish_companies_bankruptcy, qsar-biodeg, superconductivity, wine_quality
- unique dataset names passing the alternative rule: 25 (29 rows): Another-Dataset-on-used-Fiat-500, churn, climate-model-simulation-crashes, concrete_compressive_strength, credit-g, epsilon, Food_Delivery_Time, hazelnut-spread-contaminant-detection, homecredit-default, jm1, kc1, madelon, Marketing_Campaign, miami_housing, ozone-level-8hr, pc3, pc4, philippine, phoneme, physiochemical_protein, polish_companies_bankruptcy, qsar-biodeg, QSAR-TID-11, superconductivity, wine_quality
+ unique dataset names passing the alternative rule: 26 (30 rows): Another-Dataset-on-used-Fiat-500, churn, climate-model-simulation-crashes, concrete_compressive_strength, credit-approval, credit-g, epsilon, Food_Delivery_Time, hazelnut-spread-contaminant-detection, homecredit-default, jm1, kc1, madelon, Marketing_Campaign, miami_housing, ozone-level-8hr, pc3, pc4, philippine, phoneme, physiochemical_protein, polish_companies_bankruptcy, qsar-biodeg, QSAR-TID-11, superconductivity, wine_quality
  SPAA/CC18 overlap, both evaluations: Bioresponse spaa +0.0035 / cc18 +0.0045, bank-marketing spaa -0.0006 / cc18 +0.0004, blood-transfusion-service-center spaa -0.0001 / cc18 -0.0004, churn spaa +0.0068 / cc18 +0.0065*, credit-g spaa +0.0170* / cc18 +0.0117*, diabetes spaa +0.0023 / cc18 -0.0010, jm1 spaa +0.0137* / cc18 +0.0124*, qsar-biodeg spaa +0.0108* / cc18 +0.0126*  (* = passes the recommended rule)
 
 6. Anomalies
@@ -422,10 +423,10 @@
   kdd28_hao hiva_agnostic: AA per seed 0.4577 0.4699 0.4804 0.4754 0.4705 | SPO per seed 0.4795 0.4838 0.4895 0.4872 0.4689 | effect +0.0110, seed SD 0.0085, effect/SE 0.6, folds 5
   kdd28_hao sberbank-housing: AA per seed 0.2557 0.2569 0.2569 0.2578 0.2549 | SPO per seed 0.6328 0.5118 0.6491 0.4470 0.5839 | effect -1.2037, seed SD 0.3361, effect/SE -8.0, folds 1
   rows with a mean AUC <= 0.5 in either arm (an AUC edge is not interpretable there): kdd28_ydf hiva_agnostic[multiclass], kdd28_hao hiva_agnostic[multiclass]
-  kdd28_ydf valid AUC rows with an arm below 0.56 (near chance): dresses-sales[cc18] AA 0.554, numerai28.6[cc18] AA 0.518
+  kdd28_ydf valid AUC rows with an arm below 0.56 (near chance): dresses-sales[cc18] AA 0.591, numerai28.6[cc18] AA 0.518
   kdd28_ydf regression, SPO seed SD of the mean RMSE relative to the AA RMSE, top 3: sberbank-housing 0.434, weather 0.016, concrete_compressive_strength 0.009. Median over the 18: 0.0028. SPO/AA RMSE ratio of sberbank-housing: 3.72 3.38 3.08 4.23 3.61
   kdd28_ydf 1-split sets (no fold SE): ecom-offers[spaa] -0.0050 (5 seeds), homecredit-default[spaa] -0.0134 (5 seeds), homesite-insurance[spaa] -0.0014 (5 seeds), epsilon[wide] +0.0107 (1 seed), cooking-time[regression] +0.0050 (5 seeds), delivery-eta[regression] -0.0047 (5 seeds), maps-routing[regression] +0.0013 (5 seeds), sberbank-housing[regression] -2.6058 (5 seeds), weather[regression] -0.1076 (5 seeds)
   kdd28_hao regression, SPO seed SD of the mean RMSE relative to the AA RMSE, top 3: sberbank-housing 0.331, airfoil_self_noise 0.012, weather 0.008. Median over the 18: 0.0029. SPO/AA RMSE ratio of sberbank-housing: 2.48 1.99 2.53 1.73 2.29
   kdd28_hao 1-split sets (no fold SE): ecom-offers[spaa] -0.0016 (5 seeds), homecredit-default[spaa] +0.0094 (5 seeds), homesite-insurance[spaa] -0.0008 (5 seeds), epsilon[wide] +0.0061 (5 seeds), cooking-time[regression] +0.0033 (5 seeds), delivery-eta[regression] +0.0001 (5 seeds), maps-routing[regression] +0.0020 (5 seeds), sberbank-housing[regression] -1.2037 (5 seeds), weather[regression] -0.0134 (5 seeds)
-  kdd28_ydf largest seed SD of the effect, in floor units: sberbank-housing[regression] 42.9, hiva_agnostic[multiclass] 4.9, homecredit-default[spaa] 2.8, seismic-bumps[spaa] 1.9, kc2[cc18] 1.8, dresses-sales[cc18] 1.8
+  kdd28_ydf largest seed SD of the effect, in floor units: sberbank-housing[regression] 42.9, hiva_agnostic[multiclass] 4.9, homecredit-default[spaa] 2.8, dresses-sales[cc18] 2.3, seismic-bumps[spaa] 1.9, kc2[cc18] 1.8
   epsilon, kdd28_ydf: edge +0.0107 on 1 split and 1 seed. SPO-AA by worker count (other partitions, same test set): single +0.0107, 1 +0.0106, 4 +0.0103, 8 +0.0099, 16 +0.0094, 32 +0.0088. Hanley-McNeil unpaired SE of an AUC difference at 0.9403 with 50k/50k rows: 0.00110 (upper bound for the paired SE), so the edge is 9.7 x that bound. kdd28_hao 5 seeds: +0.0061, seed SD 0.00008

@@ -32,9 +32,12 @@ sys.path.insert(0, os.path.join(HERE, "..", "colrep_strategies"))
 import placement as colrep_placement  # noqa: E402  (column placement files: sha256, manifest)
 
 # cathandling arm suffix -> transforms.py transform (ordinal / native arms read the suite's fold files as they are)
-CAT_TRANSFORM = {"dropped": "drop_categoricals", "meanlabel": "mean_label", "meanlabel_oof": "mean_label_oof"}
+CAT_TRANSFORM = {"dropped": "drop_categoricals", "meanlabel": "mean_label", "meanlabel_oof": "mean_label_oof",
+                 "trainstd": "train_std_scale"}
 CAT_ARMS = [f"{x}_{h}" for x in ("aa", "spo") for h in ("dropped", "ordinal", "meanlabel", "meanlabel_oof")] + [
     "aa_native", "spo_native_cat"]
+# opt-in (not in the default --cat_arms): SPO on train-std scaled folds, tab:spo-ordinal-feature-scaling (2026-12-05)
+CAT_ARMS_KNOWN = CAT_ARMS + ["spo_trainstd"]
 # cathandling tables (tab:ordinal-vs-native): table -> (eval suite, task). Datasets and folds come from the suite,
 # columns from params/cat_columns.json (benchmarks/data/build_cat_columns.py). One table per (suite, task).
 CAT_TABLES = {"cathandling": ("kdd28_tabarena33", "classification"),
@@ -137,6 +140,26 @@ def parse_log(path, dist):
         out["train_s"] = g(r"Training block took: ([0-9.e+-]+)")
         out["num_trees"] = g(r"model-num-trees:(\d+)") or g(r"Final model num-trees:(\d+)")  # first: harness >= 2026-11-04
     return out
+
+
+def code_pairs(cells, eval_suite=""):
+    """{(train, test): categorical columns} to check (2026-12-05): params/cat_columns.json columns of each cell's own
+    suite (fold-0 CC18 copies: the 10-fold section, task_<id>_ prefix dropped), on the SOURCE fold (derived arms: their
+    input). Every table, whatever --cat_columns a run passes."""
+    reg, tables_db = load_cat_columns(CAT_REGISTRY), evalsuite.load_db()["_driver_tables"]
+    pairs = {}
+    for c in cells:
+        suite = eval_suite or tables_db.get(c.table, "")
+        d = dict(zip(KEYS[c.table], c.key)).get("dataset", "")
+        sec = reg.get(suite) or reg.get("kdd28_cc18_10fold" if suite == "kdd28_cc18_fold0" else "", {})
+        cols = (sec.get(d) or sec.get(re.sub(r"^task_\d+_", "", d)) or {}).get("columns")
+        if c.derived:
+            tr, te = c.derived["train"], c.derived["test"]
+        else:
+            tr, te = evalsuite._flag(c.argv, "--train_csv"), evalsuite._flag(c.argv, "--test_csv")
+        if cols and tr and te:
+            pairs[(tr, te)] = cols
+    return pairs
 
 
 class Cell:
@@ -649,8 +672,8 @@ def main():
             ap.error(f"--tables {','.join(cat_t)} needs --profile kdd28_hao")
         if miss := [t for t in cat_t if t not in cat_folds(a, ap)]:
             ap.error(f"--tables {','.join(miss)}: no fold root (--cat_folds table=root, cathandling also --tab_folds)")
-        if set(a.cat_arms.split(",")) - set(CAT_ARMS):
-            ap.error(f"--cat_arms: unknown arm in {a.cat_arms!r} (known: {', '.join(CAT_ARMS)})")
+        if set(a.cat_arms.split(",")) - set(CAT_ARMS_KNOWN):
+            ap.error(f"--cat_arms: unknown arm in {a.cat_arms!r} (known: {', '.join(CAT_ARMS_KNOWN)})")
         if not a.derived_root:
             ap.error("--tables cathandling* needs --derived_root (transforms.py check-codes, and apply for dropped / meanlabel)")
     if set(a.reg_arms.split(",")) - {"SPO", "AA", "AA+SPO"}:
@@ -734,6 +757,15 @@ def main():
     stub = evalsuite.stub_mode(os.path.join(a.bin_dir, "train_oblique_forest"))
     ev = evalsuite.driver_preflight([(c.table, dict(zip(KEYS[c.table], c.key)), c.argv, c.derived) for c in cells],
                                     os.path.join(a.out, "eval_sha_cache.json"), a.eval_suite or None, stub=stub)
+    if not stub:  # every table (2026-12-05): no categorical NaN as a mean code may reach a model, whatever prep built the folds
+        pairs = code_pairs(cells, a.eval_suite)
+        if pairs:
+            sha = evalsuite.ShaCache(os.path.join(a.out, "eval_sha_cache.json")).get_many([f for pr in pairs for f in pr])
+            if bad := transforms.codes_guard(pairs, sha):
+                stop(f"STOP {len(bad)} folds hold non-integer categorical codes (categorical NaN filled with a mean? "
+                     "rebuild the folds: the training-fold most frequent category), e.g.\n  "
+                     + "\n  ".join(f"{tr}: {b}" for (tr, _), b in list(bad.items())[:10]))
+            print(f"OK categorical codes: {len(pairs)} folds integer-coded (params/cat_columns.json)")
     left = {t: sum(1 for c in todo if c.table == t) for t in csvs}
     fails = {t: 0 for t in csvs}
     cv, state = threading.Condition(), {"free": a.cpus, "stop": False, "running": 0, "mem": a.mem_budget_gb or 1e18}

@@ -40,8 +40,9 @@ ARMS = [a for _, g in GROUPS for a, _ in g if a]
 PART_STARTS = ["CC18"]
 
 
-def load(csvs, profile):
-    """rc = 0 rows of seed SEED from the inputs' results.csv files, checked against the profile and the eval suite."""
+def load(csvs, profile, aliases):
+    """rc = 0 rows of seed SEED from the inputs' results.csv files, checked against the profile and the eval suite.
+    aliases: (eval suite, dataset) -> table row name, for a set another block already shows under that name."""
     frames = []
     for p in csvs:
         df = pd.read_csv(p, keep_default_na=False, dtype=str)
@@ -49,6 +50,8 @@ def load(csvs, profile):
         kdd28.check_frame(df, profile, ALLOWED, str(p.relative_to(ROOT)))
         frames.append(df)
     r = pd.concat(frames, ignore_index=True)
+    base = r.eval_suite.str.split("~").str[0]
+    r["dataset"] = [aliases.get((b, d), d) for b, d in zip(base, r.dataset)]
     r = r[r.seed.astype(int) == SEED].astype({"fold": int, "test_auc": float})
     dup = r[r.duplicated(["dataset", "fold", "arm"], keep=False)]
     if len(dup):
@@ -90,7 +93,7 @@ def main():
         groups.append((g, sorted((d for d, e in planned.items() if e["group"] == g), key=str.lower)))
     nf.update({d: e["folds"] for d, e in planned.items()})
     datasets = measured + [d for _, dss in groups[len(groups) - len(set(e["group"] for e in planned.values())):] for d in dss]
-    r = load(csvs, args.profile)
+    r = load(csvs, args.profile, {(e["eval_suite"], e["dataset"]): d for d, e in planned.items() if "dataset" in e})
     src = ", ".join(str(p.relative_to(ROOT)) for p in csvs)
     if bad := set(r.dataset) - set(datasets):
         sys.exit(f"ERROR: datasets not in cat_columns.json: {sorted(bad)}")

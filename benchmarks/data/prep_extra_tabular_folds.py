@@ -14,7 +14,7 @@ REPO = os.path.dirname(os.path.dirname(D))
 sys.path.insert(0, D)
 sys.path.insert(0, os.path.join(REPO, "benchmarks/src/spaa27_experiments"))
 from tabular_suite_prep import encode_binary_label  # noqa: E402
-from make_train_nan import encode_features_keep_nan  # noqa: E402
+from make_train_nan import encode_features_keep_nan, write_categorical_columns_by_dtype  # noqa: E402
 from run_suite import make_folds  # noqa: E402
 
 TABRED_REG = ["cooking-time", "delivery-eta", "maps-routing", "sberbank-housing", "weather"]
@@ -72,6 +72,7 @@ def main():
         src = os.path.join(a.folds_dir, "_src", n)
         os.makedirs(src, exist_ok=True)
         feats.to_csv(os.path.join(src, "train_nan.csv"), index=False, float_format="%.9g", na_rep="")
+        write_categorical_columns_by_dtype(n, X, feats, src)  # categorical NaN -> train-fold mode (2026-12-05)
         make_folds(n, os.path.join(src, "train.csv"), "label", 5, 0, a.folds_dir, chrono=s == "tabred",
                    holdout_frac=0.2, regression=kind == "regression")
         meta = {"dataset": n, "suite": s, "problem_type": kind, "rows": len(feats), "features": feats.shape[1] - 1,

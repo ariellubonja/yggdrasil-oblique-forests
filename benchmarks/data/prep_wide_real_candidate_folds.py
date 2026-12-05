@@ -16,7 +16,7 @@ REPO = os.path.dirname(os.path.dirname(D))
 sys.path.insert(0, D)
 sys.path.insert(0, os.path.join(REPO, "benchmarks/src/spaa27_experiments"))
 from tabular_suite_prep import encode_binary_label  # noqa: E402
-from make_train_nan import encode_features_keep_nan  # noqa: E402
+from make_train_nan import encode_features_keep_nan, write_categorical_columns_by_dtype  # noqa: E402
 from run_suite import make_folds  # noqa: E402
 
 MANIFEST = os.path.join(D, "kdd28_wide_real_candidates_manifest.json")
@@ -167,6 +167,7 @@ def build(e, out):
             sys.exit(f"{name}: manifest task {e['task']} but label has classes {lmeta}")
     feats["label"] = lab.to_numpy()
     feats.to_csv(os.path.join(src, "train_nan.csv"), index=False, float_format="%.9g", na_rep="")
+    write_categorical_columns_by_dtype(name, X, feats, src)  # categorical NaN -> train-fold mode (2026-12-05)
     n = len(feats)
     if n_train is None:
         make_folds(name, os.path.join(src, "train.csv"), "label", 5, 0, os.path.join(out, "folds"), regression=reg)

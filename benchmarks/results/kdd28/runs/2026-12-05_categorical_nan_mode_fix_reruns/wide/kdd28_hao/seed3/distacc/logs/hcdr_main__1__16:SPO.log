@@ -1,0 +1,2098 @@
+# bazel-bin/examples/train_distributed_gbt --alsologtostderr --train_csv /home/ubuntu/spo_vs_gbt/wide_folds/hcdr_main/fold1_train.csv --test_csv /home/ubuntu/spo_vs_gbt/wide_folds/hcdr_main/fold1_test.csv --label label --force_numerical_features --work_dir /dev/shm/catfix/wide_kdd28_hao_3/distacc/hcdr_main__f1__16_SPO --num_workers 16 --num_threads 2 --num_trees 300 --max_depth 6 --split_axis SPARSE_OBLIQUE --sparse_oblique_num_projections_exponent 1 --sparse_oblique_max_num_projections 1000 --sparse_oblique_projection_density_factor 1.5 --sparse_oblique_local_projection_count=false --sparse_oblique_split_budget=true --sparse_oblique_weights BINARY --max_unique_values_for_discretized_numerical=1 --seed 3 --worker_logs=false --model_out_dir /home/ubuntu/results/2026-12-05_categorical_nan_mode_fix_reruns/wide/kdd28_hao/seed3/distacc/models/hcdr_main__f1__16_SPO
+I1205 16:32:24.352448  755224 train_distributed_gbt.cc:280] effective-params: num_trees=300 max_depth=6 min_examples=5 num_candidate_attributes=-1 split=EXACT spo_exponent=1 spo_max=1000 spo_density=1.5 spo_min=1 seed=3 split_budget=true local_projection_count=false column_replication=0 column_shipping=false spo_weights=BINARY max_unique_discretized=1 force_numerical=true num_workers=16 task=CLASSIFICATION column_placement=- column_placement_file=-
+I1205 16:32:24.357625  755224 csv_example_reader.cc:216] 0 row(s) processed
+I1205 16:32:24.390137  755224 csv_example_reader.cc:225] Stop scanning the csv file to infer the type. Some records were not considered.
+I1205 16:32:24.390356  755224 data_spec_inference.cc:518] 121 column(s) found
+I1205 16:32:24.390532  755224 csv_example_reader.cc:320] 0 row(s) processed
+I1205 16:32:27.098467  755224 data_spec_inference.cc:557] Finalizing [246009 row(s) found]
+I1205 16:32:27.098607  755224 train_distributed_gbt.cc:331] Dataspec:
+Number of records: 246009
+Number of columns: 121
+
+Number of columns by type:
+	NUMERICAL: 120 (99.1736%)
+	CATEGORICAL: 1 (0.826446%)
+
+Columns:
+
+NUMERICAL: 120 (99.1736%)
+	0: "NAME_CONTRACT_TYPE" NUMERICAL mean:0.0947201 min:0 max:1 sd:0.292828
+	1: "CODE_GENDER" NUMERICAL mean:0.342422 min:0 max:2 sd:0.474554
+	2: "FLAG_OWN_CAR" NUMERICAL mean:0.340423 min:0 max:1 sd:0.473851
+	3: "FLAG_OWN_REALTY" NUMERICAL mean:0.69393 min:0 max:1 sd:0.460859
+	4: "CNT_CHILDREN" NUMERICAL mean:0.41707 min:0 max:19 sd:0.721402
+	5: "AMT_INCOME_TOTAL" NUMERICAL mean:169004 min:25650 max:1.17e+08 sd:260394
+	6: "AMT_CREDIT" NUMERICAL mean:599689 min:45000 max:4.05e+06 sd:402453
+	7: "AMT_ANNUITY" NUMERICAL mean:27119.4 min:1980 max:258026 sd:14473.4
+	8: "AMT_GOODS_PRICE" NUMERICAL mean:538929 min:45000 max:4.05e+06 sd:369247
+	9: "NAME_TYPE_SUITE" NUMERICAL mean:5.22374 min:0 max:6 sd:1.77151
+	10: "NAME_INCOME_TYPE" NUMERICAL mean:4.66857 min:0 max:7 sd:2.54578
+	11: "NAME_EDUCATION_TYPE" NUMERICAL mean:3.18678 min:0 max:4 sd:1.29955
+	12: "NAME_FAMILY_STATUS" NUMERICAL mean:1.47325 min:0 max:5 sd:1.16982
+	13: "NAME_HOUSING_TYPE" NUMERICAL mean:1.29092 min:0 max:5 sd:0.951414
+	14: "REGION_POPULATION_RELATIVE" NUMERICAL mean:0.020882 min:0.00029 max:0.072508 sd:0.0138446
+	15: "DAYS_BIRTH" NUMERICAL mean:-16035.6 min:-25201 max:-7489 sd:4366.81
+	16: "DAYS_EMPLOYED" NUMERICAL mean:63804.1 min:-17583 max:365243 sd:141261
+	17: "DAYS_REGISTRATION" NUMERICAL mean:-4983.93 min:-23416 max:0 sd:3522.41
+	18: "DAYS_ID_PUBLISH" NUMERICAL mean:-2993.58 min:-7197 max:0 sd:1509.76
+	19: "OWN_CAR_AGE" NUMERICAL mean:12.0947 min:0 max:91 sd:6.9866
+	20: "FLAG_MOBIL" NUMERICAL mean:0.999996 min:0 max:1 sd:0.00201615
+	21: "FLAG_EMP_PHONE" NUMERICAL mean:0.819925 min:0 max:1 sd:0.38425
+	22: "FLAG_WORK_PHONE" NUMERICAL mean:0.199216 min:0 max:1 sd:0.399411
+	23: "FLAG_CONT_MOBILE" NUMERICAL mean:0.998114 min:0 max:1 sd:0.0433884
+	24: "FLAG_PHONE" NUMERICAL mean:0.280669 min:0 max:1 sd:0.449326
+	25: "FLAG_EMAIL" NUMERICAL mean:0.0568313 min:0 max:1 sd:0.23152
+	26: "OCCUPATION_TYPE" NUMERICAL mean:7.90035 min:0 max:17 sd:3.64335
+	27: "CNT_FAM_MEMBERS" NUMERICAL mean:2.15228 min:1 max:20 sd:0.910515
+	28: "REGION_RATING_CLIENT" NUMERICAL mean:2.05259 min:1 max:3 sd:0.509481
+	29: "REGION_RATING_CLIENT_W_CITY" NUMERICAL mean:2.03169 min:1 max:3 sd:0.503382
+	30: "WEEKDAY_APPR_PROCESS_START" NUMERICAL mean:3.0948 min:0 max:6 sd:2.1494
+	31: "HOUR_APPR_PROCESS_START" NUMERICAL mean:12.0587 min:0 max:23 sd:3.26683
+	32: "REG_REGION_NOT_LIVE_REGION" NUMERICAL mean:0.015158 min:0 max:1 sd:0.122181
+	33: "REG_REGION_NOT_WORK_REGION" NUMERICAL mean:0.0509697 min:0 max:1 sd:0.219936
+	34: "LIVE_REGION_NOT_WORK_REGION" NUMERICAL mean:0.0408522 min:0 max:1 sd:0.197948
+	35: "REG_CITY_NOT_LIVE_CITY" NUMERICAL mean:0.0781435 min:0 max:1 sd:0.268397
+	36: "REG_CITY_NOT_WORK_CITY" NUMERICAL mean:0.230829 min:0 max:1 sd:0.421363
+	37: "LIVE_CITY_NOT_WORK_CITY" NUMERICAL mean:0.180042 min:0 max:1 sd:0.384223
+	38: "ORGANIZATION_TYPE" NUMERICAL mean:29.4269 min:0 max:57 sd:20.4677
+	39: "EXT_SOURCE_1" NUMERICAL mean:0.501669 min:0.0145681 max:0.951624 sd:0.139388
+	40: "EXT_SOURCE_2" NUMERICAL mean:0.513969 min:5.00211e-06 max:0.855 sd:0.190801
+	41: "EXT_SOURCE_3" NUMERICAL mean:0.510882 min:0.000527265 max:0.893976 sd:0.174559
+	42: "APARTMENTS_AVG" NUMERICAL mean:0.117609 min:0 max:1 sd:0.0760682
+	43: "BASEMENTAREA_AVG" NUMERICAL mean:0.0887078 min:0 max:1 sd:0.0533621
+	44: "YEARS_BEGINEXPLUATATION_AVG" NUMERICAL mean:0.977783 min:0 max:1 sd:0.0421202
+	45: "YEARS_BUILD_AVG" NUMERICAL mean:0.752596 min:0 max:1 sd:0.0658216
+	46: "COMMONAREA_AVG" NUMERICAL mean:0.0448154 min:0 max:1 sd:0.0418242
+	47: "ELEVATORS_AVG" NUMERICAL mean:0.0791701 min:0 max:1 sd:0.0921675
+	48: "ENTRANCES_AVG" NUMERICAL mean:0.150007 min:0 max:1 sd:0.070594
+	49: "FLOORSMAX_AVG" NUMERICAL mean:0.226482 min:0 max:1 sd:0.102615
+	50: "FLOORSMIN_AVG" NUMERICAL mean:0.232084 min:0 max:1 sd:0.0915584
+	51: "LANDAREA_AVG" NUMERICAL mean:0.0663846 min:0 max:1 sd:0.0517808
+	52: "LIVINGAPARTMENTS_AVG" NUMERICAL mean:0.101066 min:0 max:1 sd:0.0523836
+	53: "LIVINGAREA_AVG" NUMERICAL mean:0.107678 min:0 max:1 sd:0.0780616
+	54: "NONLIVINGAPARTMENTS_AVG" NUMERICAL mean:0.00889673 min:0 max:1 sd:0.0267356
+	55: "NONLIVINGAREA_AVG" NUMERICAL mean:0.0284852 min:0 max:1 sd:0.0466146
+	56: "APARTMENTS_MODE" NUMERICAL mean:0.114356 min:0 max:1 sd:0.0758278
+	57: "BASEMENTAREA_MODE" NUMERICAL mean:0.0877551 min:0 max:1 sd:0.0545035
+	58: "YEARS_BEGINEXPLUATATION_MODE" NUMERICAL mean:0.977104 min:0 max:1 sd:0.0460376
+	59: "YEARS_BUILD_MODE" NUMERICAL mean:0.759726 min:0 max:1 sd:0.0640077
+	60: "COMMONAREA_MODE" NUMERICAL mean:0.0427063 min:0 max:1 sd:0.0409234
+	61: "ELEVATORS_MODE" NUMERICAL mean:0.0746971 min:0 max:1 sd:0.0905855
+	62: "ENTRANCES_MODE" NUMERICAL mean:0.145452 min:0 max:1 sd:0.0712354
+	63: "FLOORSMAX_MODE" NUMERICAL mean:0.222488 min:0 max:1 sd:0.10195
+	64: "FLOORSMIN_MODE" NUMERICAL mean:0.228232 min:0 max:1 sd:0.091427
+	65: "LANDAREA_MODE" NUMERICAL mean:0.0650112 min:0 max:1 sd:0.0522258
+	66: "LIVINGAPARTMENTS_MODE" NUMERICAL mean:0.105907 min:0 max:1 sd:0.0553337
+	67: "LIVINGAREA_MODE" NUMERICAL mean:0.106211 min:0 max:1 sd:0.0789813
+	68: "NONLIVINGAPARTMENTS_MODE" NUMERICAL mean:0.00813327 min:0 max:1 sd:0.0258341
+	69: "NONLIVINGAREA_MODE" NUMERICAL mean:0.0271226 min:0 max:1 sd:0.0470983
+	70: "APARTMENTS_MEDI" NUMERICAL mean:0.118018 min:0 max:1 sd:0.0766611
+	71: "BASEMENTAREA_MEDI" NUMERICAL mean:0.0882055 min:0 max:1 sd:0.0531424
+	72: "YEARS_BEGINEXPLUATATION_MEDI" NUMERICAL mean:0.97779 min:0 max:1 sd:0.0426849
+	73: "YEARS_BUILD_MEDI" NUMERICAL mean:0.755865 min:0 max:1 sd:0.0651271
+	74: "COMMONAREA_MEDI" NUMERICAL mean:0.0447723 min:0 max:1 sd:0.0418437
+	75: "ELEVATORS_MEDI" NUMERICAL mean:0.0783264 min:0 max:1 sd:0.0921137
+	76: "ENTRANCES_MEDI" NUMERICAL mean:0.149512 min:0 max:1 sd:0.0708123
+	77: "FLOORSMAX_MEDI" NUMERICAL mean:0.226103 min:0 max:1 sd:0.102909
+	78: "FLOORSMIN_MEDI" NUMERICAL mean:0.231839 min:0 max:1 sd:0.0918697
+	79: "LANDAREA_MEDI" NUMERICAL mean:0.0672302 min:0 max:1 sd:0.0524711
+	80: "LIVINGAPARTMENTS_MEDI" NUMERICAL mean:0.102263 min:0 max:1 sd:0.0530158
+	81: "LIVINGAREA_MEDI" NUMERICAL mean:0.10892 min:0 max:1 sd:0.0793253
+	82: "NONLIVINGAPARTMENTS_MEDI" NUMERICAL mean:0.00873369 min:0 max:1 sd:0.0265259
+	83: "NONLIVINGAREA_MEDI" NUMERICAL mean:0.0283501 min:0 max:1 sd:0.0470534
+	84: "FONDKAPREMONT_MODE" NUMERICAL mean:1.98411 min:0 max:3 sd:0.36326
+	85: "HOUSETYPE_MODE" NUMERICAL mean:0.0127109 min:0 max:2 sd:0.143122
+	86: "TOTALAREA_MODE" NUMERICAL mean:0.102844 min:0 max:1 sd:0.0774921
+	87: "WALLSMATERIAL_MODE" NUMERICAL mean:4.08719 min:0 max:6 sd:0.92043
+	88: "EMERGENCYSTATE_MODE" NUMERICAL mean:0.00748347 min:0 max:1 sd:0.0861827
+	89: "OBS_30_CNT_SOCIAL_CIRCLE" NUMERICAL mean:1.42203 min:0 max:348 sd:2.4134
+	90: "DEF_30_CNT_SOCIAL_CIRCLE" NUMERICAL mean:0.143627 min:0 max:34 sd:0.446891
+	91: "OBS_60_CNT_SOCIAL_CIRCLE" NUMERICAL mean:1.40502 min:0 max:344 sd:2.39158
+	92: "DEF_60_CNT_SOCIAL_CIRCLE" NUMERICAL mean:0.100115 min:0 max:24 sd:0.362114
+	93: "DAYS_LAST_PHONE_CHANGE" NUMERICAL mean:-961.015 min:-4292 max:0 sd:826.533
+	94: "FLAG_DOCUMENT_2" NUMERICAL mean:4.47138e-05 min:0 max:1 sd:0.00668669
+	95: "FLAG_DOCUMENT_3" NUMERICAL mean:0.710149 min:0 max:1 sd:0.453693
+	96: "FLAG_DOCUMENT_4" NUMERICAL mean:7.72329e-05 min:0 max:1 sd:0.00878789
+	97: "FLAG_DOCUMENT_5" NUMERICAL mean:0.0150238 min:0 max:1 sd:0.121648
+	98: "FLAG_DOCUMENT_6" NUMERICAL mean:0.0882 min:0 max:1 sd:0.283586
+	99: "FLAG_DOCUMENT_7" NUMERICAL mean:0.000170725 min:0 max:1 sd:0.0130651
+	100: "FLAG_DOCUMENT_8" NUMERICAL mean:0.0814848 min:0 max:1 sd:0.273578
+	101: "FLAG_DOCUMENT_9" NUMERICAL mean:0.00393482 min:0 max:1 sd:0.0626046
+	102: "FLAG_DOCUMENT_10" NUMERICAL mean:2.03245e-05 min:0 max:1 sd:0.00450822
+	103: "FLAG_DOCUMENT_11" NUMERICAL mean:0.00396327 min:0 max:1 sd:0.0628296
+	104: "FLAG_DOCUMENT_12" NUMERICAL mean:4.06489e-06 min:0 max:1 sd:0.00201615
+	105: "FLAG_DOCUMENT_13" NUMERICAL mean:0.00365027 min:0 max:1 sd:0.0603071
+	106: "FLAG_DOCUMENT_14" NUMERICAL mean:0.00294705 min:0 max:1 sd:0.0542067
+	107: "FLAG_DOCUMENT_15" NUMERICAL mean:0.00118695 min:0 max:1 sd:0.0344317
+	108: "FLAG_DOCUMENT_16" NUMERICAL mean:0.00991834 min:0 max:1 sd:0.0990957
+	109: "FLAG_DOCUMENT_17" NUMERICAL mean:0.000268283 min:0 max:1 sd:0.0163771
+	110: "FLAG_DOCUMENT_18" NUMERICAL mean:0.00813791 min:0 max:1 sd:0.0898426
+	111: "FLAG_DOCUMENT_19" NUMERICAL mean:0.000621928 min:0 max:1 sd:0.0249307
+	112: "FLAG_DOCUMENT_20" NUMERICAL mean:0.000516241 min:0 max:1 sd:0.0227151
+	113: "FLAG_DOCUMENT_21" NUMERICAL mean:0.000361775 min:0 max:1 sd:0.019017
+	114: "AMT_REQ_CREDIT_BUREAU_HOUR" NUMERICAL mean:0.00635155 min:0 max:4 sd:0.0773642
+	115: "AMT_REQ_CREDIT_BUREAU_DAY" NUMERICAL mean:0.00695803 min:0 max:9 sd:0.102521
+	116: "AMT_REQ_CREDIT_BUREAU_WEEK" NUMERICAL mean:0.0345128 min:0 max:8 sd:0.19186
+	117: "AMT_REQ_CREDIT_BUREAU_MON" NUMERICAL mean:0.267348 min:0 max:27 sd:0.851795
+	118: "AMT_REQ_CREDIT_BUREAU_QRT" NUMERICAL mean:0.265637 min:0 max:261 sd:0.775372
+	119: "AMT_REQ_CREDIT_BUREAU_YEAR" NUMERICAL mean:1.8993 min:0 max:25 sd:1.73869
+
+CATEGORICAL: 1 (0.826446%)
+	120: "label" CATEGORICAL manually-defined has-dict vocab-size:3 zero-ood-items most-frequent:"0" 226149 (91.9271%)
+
+Terminology:
+	nas: Number of non-available (i.e. missing) values.
+	ood: Out of dictionary.
+	manually-defined: Attribute whose type is manually defined by the user, i.e., the type was not automatically inferred.
+	tokenized: The attribute value is obtained through tokenization.
+	has-dict: The attribute is attached to a string dictionary e.g. a categorical attribute stored as a string.
+	vocab-size: Number of unique values.
+
+I1205 16:32:27.099594  755224 train_distributed_gbt.cc:359] Dataset cache signature changed: cache rebuilt
+I1205 16:32:27.099971  755224 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I1205 16:32:27.099981  755224 abstract_learner.cc:185] The label "label" was removed from the input feature set.
+I1205 16:32:27.100009  755224 distributed_gradient_boosted_trees.cc:346] Default loss set to BINOMIAL_LOG_LIKELIHOOD
+I1205 16:32:27.100231  755224 distributed_gradient_boosted_trees.cc:366] Sparse oblique splits: dynamic load balancing disabled
+I1205 16:32:27.100235  755224 distributed_gradient_boosted_trees.cc:379] Sparse oblique splits: numerical discretization disabled
+I1205 16:32:27.100260  755224 dataset_cache.cc:236] Create dataset cache in /dev/shm/catfix/wide_kdd28_hao_3/distacc/hcdr_main__f1__16_SPO/cache/dataset_cache for dataset csv:/home/ubuntu/spo_vs_gbt/wide_folds/hcdr_main/fold1_train.csv
+I1205 16:32:27.100416  755224 multi_thread.cc:189] Initialize manager with 0 bytes welcome blob and 16 workers
+I1205 16:32:27.128124  755224 dataset_cache.cc:272] Found 121 column(s)
+I1205 16:32:27.128776  755224 dataset_cache.cc:282] Found 1 shard(s)
+I1205 16:32:27.128804  755224 dataset_cache.cc:424] Start separating dataset by columns
+I1205 16:32:27.128853  755224 multi_thread.cc:153] Change the number of parallel execution per worker to 1
+I1205 16:32:27.161515  755224 dataset_cache.cc:453] Create 1 shards in the dataset cache from the 1 shards of the original dataset i.e. ~1 shards to prepare for each of the 16 workers
+I1205 16:32:27.161837  755224 dataset_cache.cc:497] 	Split dataset by columns 1/1
+I1205 16:32:27.161907  756251 dataset_cache_worker.cc:280] Separate dataset columns on csv:/home/ubuntu/spo_vs_gbt/wide_folds/hcdr_main/fold1_train.csv
+I1205 16:32:27.161937  756251 dataset_cache_worker.cc:284] Reading dataset
+I1205 16:32:27.163606  756251 vertical_dataset_io.cc:82] 100 examples scanned.
+I1205 16:32:30.443042  756251 vertical_dataset_io.cc:91] 246009 examples read. Memory: usage:119MB allocated:119MB. 0 (0%) examples have been skipped.
+I1205 16:32:30.444552  761273 dataset_cache_worker.cc:324] Exporting columns 1/121
+I1205 16:32:30.458848  755224 multi_thread.cc:153] Change the number of parallel execution per worker to 20
+I1205 16:32:30.563124  755224 dataset_cache.cc:522] Column separation done. 246009 example(s) found
+I1205 16:32:30.563256  755224 dataset_cache.cc:605] Start sorting numerical columns
+I1205 16:32:30.568555  761274 dataset_cache_worker.cc:352] Sort numerical column #0 with 246009 examples
+I1205 16:32:30.568625  761274 dataset_cache_worker.cc:356] Allocate buffer [column #0]
+I1205 16:32:30.568800  755224 dataset_cache.cc:705] 	Sorting numerical columns 1/120
+I1205 16:32:30.569465  761274 dataset_cache_worker.cc:360] Load data [column #0]
+I1205 16:32:30.570396  761274 dataset_cache_worker.cc:384] Sort data [column #0]
+I1205 16:32:30.571091  761275 dataset_cache_worker.cc:352] Sort numerical column #1 with 246009 examples
+I1205 16:32:30.571115  761275 dataset_cache_worker.cc:356] Allocate buffer [column #1]
+I1205 16:32:30.571108  761276 dataset_cache_worker.cc:352] Sort numerical column #2 with 246009 examples
+I1205 16:32:30.571126  761276 dataset_cache_worker.cc:356] Allocate buffer [column #2]
+I1205 16:32:30.571130  761277 dataset_cache_worker.cc:352] Sort numerical column #3 with 246009 examples
+I1205 16:32:30.571147  761277 dataset_cache_worker.cc:356] Allocate buffer [column #3]
+I1205 16:32:30.571143  761278 dataset_cache_worker.cc:352] Sort numerical column #4 with 246009 examples
+I1205 16:32:30.571162  761278 dataset_cache_worker.cc:356] Allocate buffer [column #4]
+I1205 16:32:30.571161  761279 dataset_cache_worker.cc:352] Sort numerical column #5 with 246009 examples
+I1205 16:32:30.571173  761280 dataset_cache_worker.cc:352] Sort numerical column #6 with 246009 examples
+I1205 16:32:30.571192  761280 dataset_cache_worker.cc:356] Allocate buffer [column #6]
+I1205 16:32:30.571181  761279 dataset_cache_worker.cc:356] Allocate buffer [column #5]
+I1205 16:32:30.571203  761281 dataset_cache_worker.cc:352] Sort numerical column #7 with 246009 examples
+I1205 16:32:30.571222  761281 dataset_cache_worker.cc:356] Allocate buffer [column #7]
+I1205 16:32:30.571226  761282 dataset_cache_worker.cc:352] Sort numerical column #8 with 246009 examples
+I1205 16:32:30.571235  761283 dataset_cache_worker.cc:352] Sort numerical column #9 with 246009 examples
+I1205 16:32:30.571238  761282 dataset_cache_worker.cc:356] Allocate buffer [column #8]
+I1205 16:32:30.571240  761283 dataset_cache_worker.cc:356] Allocate buffer [column #9]
+I1205 16:32:30.571252  761284 dataset_cache_worker.cc:352] Sort numerical column #10 with 246009 examples
+I1205 16:32:30.571287  761284 dataset_cache_worker.cc:356] Allocate buffer [column #10]
+I1205 16:32:30.571271  761285 dataset_cache_worker.cc:352] Sort numerical column #11 with 246009 examples
+I1205 16:32:30.571299  761285 dataset_cache_worker.cc:356] Allocate buffer [column #11]
+I1205 16:32:30.571296  761286 dataset_cache_worker.cc:352] Sort numerical column #12 with 246009 examples
+I1205 16:32:30.571312  761286 dataset_cache_worker.cc:356] Allocate buffer [column #12]
+I1205 16:32:30.571336  761288 dataset_cache_worker.cc:352] Sort numerical column #14 with 246009 examples
+I1205 16:32:30.571365  761288 dataset_cache_worker.cc:356] Allocate buffer [column #14]
+I1205 16:32:30.571391  761291 dataset_cache_worker.cc:352] Sort numerical column #17 with 246009 examples
+I1205 16:32:30.571308  761287 dataset_cache_worker.cc:352] Sort numerical column #13 with 246009 examples
+I1205 16:32:30.571346  761289 dataset_cache_worker.cc:352] Sort numerical column #15 with 246009 examples
+I1205 16:32:30.571402  761291 dataset_cache_worker.cc:356] Allocate buffer [column #17]
+I1205 16:32:30.571448  761340 dataset_cache_worker.cc:352] Sort numerical column #20 with 246009 examples
+I1205 16:32:30.571438  761293 dataset_cache_worker.cc:352] Sort numerical column #19 with 246009 examples
+I1205 16:32:30.571469  761293 dataset_cache_worker.cc:356] Allocate buffer [column #19]
+I1205 16:32:30.571384  761290 dataset_cache_worker.cc:352] Sort numerical column #16 with 246009 examples
+I1205 16:32:30.571482  761342 dataset_cache_worker.cc:352] Sort numerical column #22 with 246009 examples
+I1205 16:32:30.571491  761342 dataset_cache_worker.cc:356] Allocate buffer [column #22]
+I1205 16:32:30.571489  761290 dataset_cache_worker.cc:356] Allocate buffer [column #16]
+I1205 16:32:30.571479  761341 dataset_cache_worker.cc:352] Sort numerical column #21 with 246009 examples
+I1205 16:32:30.571440  761289 dataset_cache_worker.cc:356] Allocate buffer [column #15]
+I1205 16:32:30.571459  761340 dataset_cache_worker.cc:356] Allocate buffer [column #20]
+I1205 16:32:30.571413  761292 dataset_cache_worker.cc:352] Sort numerical column #18 with 246009 examples
+I1205 16:32:30.571533  761292 dataset_cache_worker.cc:356] Allocate buffer [column #18]
+I1205 16:32:30.571418  761287 dataset_cache_worker.cc:356] Allocate buffer [column #13]
+I1205 16:32:30.571507  761341 dataset_cache_worker.cc:356] Allocate buffer [column #21]
+I1205 16:32:30.571522  761343 dataset_cache_worker.cc:352] Sort numerical column #23 with 246009 examples
+I1205 16:32:30.571570  761343 dataset_cache_worker.cc:356] Allocate buffer [column #23]
+I1205 16:32:30.571554  761344 dataset_cache_worker.cc:352] Sort numerical column #24 with 246009 examples
+I1205 16:32:30.571575  761344 dataset_cache_worker.cc:356] Allocate buffer [column #24]
+I1205 16:32:30.571583  761345 dataset_cache_worker.cc:352] Sort numerical column #25 with 246009 examples
+I1205 16:32:30.571607  761345 dataset_cache_worker.cc:356] Allocate buffer [column #25]
+I1205 16:32:30.571635  761346 dataset_cache_worker.cc:352] Sort numerical column #26 with 246009 examples
+I1205 16:32:30.571661  761346 dataset_cache_worker.cc:356] Allocate buffer [column #26]
+I1205 16:32:30.572415  761283 dataset_cache_worker.cc:360] Load data [column #9]
+I1205 16:32:30.572440  761276 dataset_cache_worker.cc:360] Load data [column #2]
+I1205 16:32:30.572468  761284 dataset_cache_worker.cc:360] Load data [column #10]
+I1205 16:32:30.572519  761277 dataset_cache_worker.cc:360] Load data [column #3]
+I1205 16:32:30.572537  761275 dataset_cache_worker.cc:360] Load data [column #1]
+I1205 16:32:30.572614  761347 dataset_cache_worker.cc:352] Sort numerical column #27 with 246009 examples
+I1205 16:32:30.572639  761347 dataset_cache_worker.cc:356] Allocate buffer [column #27]
+I1205 16:32:30.572686  761280 dataset_cache_worker.cc:360] Load data [column #6]
+I1205 16:32:30.572698  761281 dataset_cache_worker.cc:360] Load data [column #7]
+I1205 16:32:30.572706  761292 dataset_cache_worker.cc:360] Load data [column #18]
+I1205 16:32:30.572707  761348 dataset_cache_worker.cc:352] Sort numerical column #28 with 246009 examples
+I1205 16:32:30.572762  761348 dataset_cache_worker.cc:356] Allocate buffer [column #28]
+I1205 16:32:30.572702  761279 dataset_cache_worker.cc:360] Load data [column #5]
+I1205 16:32:30.572788  761349 dataset_cache_worker.cc:352] Sort numerical column #29 with 246009 examples
+I1205 16:32:30.572815  761349 dataset_cache_worker.cc:356] Allocate buffer [column #29]
+I1205 16:32:30.572826  761282 dataset_cache_worker.cc:360] Load data [column #8]
+I1205 16:32:30.572866  761350 dataset_cache_worker.cc:352] Sort numerical column #30 with 246009 examples
+I1205 16:32:30.572910  761350 dataset_cache_worker.cc:356] Allocate buffer [column #30]
+I1205 16:32:30.572919  761351 dataset_cache_worker.cc:352] Sort numerical column #31 with 246009 examples
+I1205 16:32:30.572939  761351 dataset_cache_worker.cc:356] Allocate buffer [column #31]
+I1205 16:32:30.572964  761345 dataset_cache_worker.cc:360] Load data [column #25]
+I1205 16:32:30.572940  761352 dataset_cache_worker.cc:352] Sort numerical column #32 with 246009 examples
+I1205 16:32:30.572990  761352 dataset_cache_worker.cc:356] Allocate buffer [column #32]
+I1205 16:32:30.573013  761353 dataset_cache_worker.cc:352] Sort numerical column #33 with 246009 examples
+I1205 16:32:30.573043  761353 dataset_cache_worker.cc:356] Allocate buffer [column #33]
+I1205 16:32:30.573037  761355 dataset_cache_worker.cc:352] Sort numerical column #35 with 246009 examples
+I1205 16:32:30.573054  761355 dataset_cache_worker.cc:356] Allocate buffer [column #35]
+I1205 16:32:30.573039  761356 dataset_cache_worker.cc:352] Sort numerical column #36 with 246009 examples
+I1205 16:32:30.573062  761356 dataset_cache_worker.cc:356] Allocate buffer [column #36]
+I1205 16:32:30.573061  761354 dataset_cache_worker.cc:352] Sort numerical column #34 with 246009 examples
+I1205 16:32:30.573082  761354 dataset_cache_worker.cc:356] Allocate buffer [column #34]
+I1205 16:32:30.573083  761276 dataset_cache_worker.cc:384] Sort data [column #2]
+I1205 16:32:30.573112  761357 dataset_cache_worker.cc:352] Sort numerical column #37 with 246009 examples
+I1205 16:32:30.573123  761357 dataset_cache_worker.cc:356] Allocate buffer [column #37]
+I1205 16:32:30.573087  761283 dataset_cache_worker.cc:384] Sort data [column #9]
+I1205 16:32:30.573113  761284 dataset_cache_worker.cc:384] Sort data [column #10]
+I1205 16:32:30.573129  761358 dataset_cache_worker.cc:352] Sort numerical column #38 with 246009 examples
+I1205 16:32:30.573145  761358 dataset_cache_worker.cc:356] Allocate buffer [column #38]
+I1205 16:32:30.573151  761359 dataset_cache_worker.cc:352] Sort numerical column #39 with 246009 examples
+I1205 16:32:30.573158  761359 dataset_cache_worker.cc:356] Allocate buffer [column #39]
+I1205 16:32:30.573174  761400 dataset_cache_worker.cc:352] Sort numerical column #40 with 246009 examples
+I1205 16:32:30.573185  761400 dataset_cache_worker.cc:356] Allocate buffer [column #40]
+I1205 16:32:30.573168  761277 dataset_cache_worker.cc:384] Sort data [column #3]
+I1205 16:32:30.573190  761402 dataset_cache_worker.cc:352] Sort numerical column #42 with 246009 examples
+I1205 16:32:30.573199  761402 dataset_cache_worker.cc:356] Allocate buffer [column #42]
+I1205 16:32:30.573187  761401 dataset_cache_worker.cc:352] Sort numerical column #41 with 246009 examples
+I1205 16:32:30.573212  761401 dataset_cache_worker.cc:356] Allocate buffer [column #41]
+I1205 16:32:30.573220  761403 dataset_cache_worker.cc:352] Sort numerical column #43 with 246009 examples
+I1205 16:32:30.573259  761403 dataset_cache_worker.cc:356] Allocate buffer [column #43]
+I1205 16:32:30.573297  761404 dataset_cache_worker.cc:352] Sort numerical column #44 with 246009 examples
+I1205 16:32:30.573309  761404 dataset_cache_worker.cc:356] Allocate buffer [column #44]
+I1205 16:32:30.573358  761405 dataset_cache_worker.cc:352] Sort numerical column #45 with 246009 examples
+I1205 16:32:30.573387  761405 dataset_cache_worker.cc:356] Allocate buffer [column #45]
+I1205 16:32:30.573385  761406 dataset_cache_worker.cc:352] Sort numerical column #46 with 246009 examples
+I1205 16:32:30.573433  761406 dataset_cache_worker.cc:356] Allocate buffer [column #46]
+I1205 16:32:30.573428  761408 dataset_cache_worker.cc:352] Sort numerical column #48 with 246009 examples
+I1205 16:32:30.573446  761408 dataset_cache_worker.cc:356] Allocate buffer [column #48]
+I1205 16:32:30.573466  761409 dataset_cache_worker.cc:352] Sort numerical column #49 with 246009 examples
+I1205 16:32:30.573475  761409 dataset_cache_worker.cc:356] Allocate buffer [column #49]
+I1205 16:32:30.573400  761407 dataset_cache_worker.cc:352] Sort numerical column #47 with 246009 examples
+I1205 16:32:30.573482  761407 dataset_cache_worker.cc:356] Allocate buffer [column #47]
+I1205 16:32:30.573980  761349 dataset_cache_worker.cc:360] Load data [column #29]
+I1205 16:32:30.574237  761353 dataset_cache_worker.cc:360] Load data [column #33]
+I1205 16:32:30.574287  761410 dataset_cache_worker.cc:352] Sort numerical column #50 with 246009 examples
+I1205 16:32:30.574300  761410 dataset_cache_worker.cc:356] Allocate buffer [column #50]
+I1205 16:32:30.574332  761411 dataset_cache_worker.cc:352] Sort numerical column #51 with 246009 examples
+I1205 16:32:30.574367  761411 dataset_cache_worker.cc:356] Allocate buffer [column #51]
+I1205 16:32:30.574347  761412 dataset_cache_worker.cc:352] Sort numerical column #52 with 246009 examples
+I1205 16:32:30.574378  761413 dataset_cache_worker.cc:352] Sort numerical column #53 with 246009 examples
+I1205 16:32:30.574389  761413 dataset_cache_worker.cc:356] Allocate buffer [column #53]
+I1205 16:32:30.574389  761412 dataset_cache_worker.cc:356] Allocate buffer [column #52]
+I1205 16:32:30.574425  761415 dataset_cache_worker.cc:352] Sort numerical column #55 with 246009 examples
+I1205 16:32:30.574434  761415 dataset_cache_worker.cc:356] Allocate buffer [column #55]
+I1205 16:32:30.574420  761414 dataset_cache_worker.cc:352] Sort numerical column #54 with 246009 examples
+I1205 16:32:30.574445  761414 dataset_cache_worker.cc:356] Allocate buffer [column #54]
+I1205 16:32:30.574449  761416 dataset_cache_worker.cc:352] Sort numerical column #56 with 246009 examples
+I1205 16:32:30.574459  761416 dataset_cache_worker.cc:356] Allocate buffer [column #56]
+I1205 16:32:30.574466  761402 dataset_cache_worker.cc:360] Load data [column #42]
+I1205 16:32:30.574482  761293 dataset_cache_worker.cc:360] Load data [column #19]
+I1205 16:32:30.574495  761291 dataset_cache_worker.cc:360] Load data [column #17]
+I1205 16:32:30.574601  761342 dataset_cache_worker.cc:360] Load data [column #22]
+I1205 16:32:30.574630  761359 dataset_cache_worker.cc:360] Load data [column #39]
+I1205 16:32:30.574668  761355 dataset_cache_worker.cc:360] Load data [column #35]
+I1205 16:32:30.574673  761357 dataset_cache_worker.cc:360] Load data [column #37]
+I1205 16:32:30.574681  761347 dataset_cache_worker.cc:360] Load data [column #27]
+I1205 16:32:30.574749  761400 dataset_cache_worker.cc:360] Load data [column #40]
+I1205 16:32:30.574737  761417 dataset_cache_worker.cc:352] Sort numerical column #57 with 246009 examples
+I1205 16:32:30.574832  761417 dataset_cache_worker.cc:356] Allocate buffer [column #57]
+I1205 16:32:30.574862  761403 dataset_cache_worker.cc:360] Load data [column #43]
+I1205 16:32:30.574920  761418 dataset_cache_worker.cc:352] Sort numerical column #58 with 246009 examples
+I1205 16:32:30.574962  761418 dataset_cache_worker.cc:356] Allocate buffer [column #58]
+I1205 16:32:30.575065  761419 dataset_cache_worker.cc:352] Sort numerical column #59 with 246009 examples
+I1205 16:32:30.575105  761419 dataset_cache_worker.cc:356] Allocate buffer [column #59]
+I1205 16:32:30.575256  761460 dataset_cache_worker.cc:352] Sort numerical column #60 with 246009 examples
+I1205 16:32:30.575287  761460 dataset_cache_worker.cc:356] Allocate buffer [column #60]
+I1205 16:32:30.575386  761401 dataset_cache_worker.cc:360] Load data [column #41]
+I1205 16:32:30.575585  761461 dataset_cache_worker.cc:352] Sort numerical column #61 with 246009 examples
+I1205 16:32:30.575623  761461 dataset_cache_worker.cc:356] Allocate buffer [column #61]
+I1205 16:32:30.575844  761286 dataset_cache_worker.cc:360] Load data [column #12]
+I1205 16:32:30.575876  761462 dataset_cache_worker.cc:352] Sort numerical column #62 with 246009 examples
+I1205 16:32:30.575913  761462 dataset_cache_worker.cc:356] Allocate buffer [column #62]
+I1205 16:32:30.575889  761463 dataset_cache_worker.cc:352] Sort numerical column #63 with 246009 examples
+I1205 16:32:30.575929  761463 dataset_cache_worker.cc:356] Allocate buffer [column #63]
+I1205 16:32:30.575919  761464 dataset_cache_worker.cc:352] Sort numerical column #64 with 246009 examples
+I1205 16:32:30.575936  761464 dataset_cache_worker.cc:356] Allocate buffer [column #64]
+I1205 16:32:30.575933  761465 dataset_cache_worker.cc:352] Sort numerical column #65 with 246009 examples
+I1205 16:32:30.575944  761465 dataset_cache_worker.cc:356] Allocate buffer [column #65]
+I1205 16:32:30.575946  761466 dataset_cache_worker.cc:352] Sort numerical column #66 with 246009 examples
+I1205 16:32:30.575959  761466 dataset_cache_worker.cc:356] Allocate buffer [column #66]
+I1205 16:32:30.575981  761356 dataset_cache_worker.cc:360] Load data [column #36]
+I1205 16:32:30.575980  761467 dataset_cache_worker.cc:352] Sort numerical column #67 with 246009 examples
+I1205 16:32:30.576020  761467 dataset_cache_worker.cc:356] Allocate buffer [column #67]
+I1205 16:32:30.576412  761278 dataset_cache_worker.cc:360] Load data [column #4]
+I1205 16:32:30.576961  761287 dataset_cache_worker.cc:360] Load data [column #13]
+I1205 16:32:30.576978  761285 dataset_cache_worker.cc:360] Load data [column #11]
+I1205 16:32:30.576998  761278 dataset_cache_worker.cc:384] Sort data [column #4]
+I1205 16:32:30.577572  761341 dataset_cache_worker.cc:360] Load data [column #21]
+I1205 16:32:30.577985  761352 dataset_cache_worker.cc:360] Load data [column #32]
+I1205 16:32:30.578609  761343 dataset_cache_worker.cc:360] Load data [column #23]
+I1205 16:32:30.578821  761346 dataset_cache_worker.cc:360] Load data [column #26]
+I1205 16:32:30.579277  761354 dataset_cache_worker.cc:360] Load data [column #34]
+I1205 16:32:30.579945  761348 dataset_cache_worker.cc:360] Load data [column #28]
+I1205 16:32:30.580282  761358 dataset_cache_worker.cc:360] Load data [column #38]
+I1205 16:32:30.574795  761288 dataset_cache_worker.cc:360] Load data [column #14]
+I1205 16:32:30.580839  761350 dataset_cache_worker.cc:360] Load data [column #30]
+I1205 16:32:30.573276  761281 dataset_cache_worker.cc:384] Sort data [column #7]
+I1205 16:32:30.573385  761275 dataset_cache_worker.cc:384] Sort data [column #1]
+I1205 16:32:30.573431  761279 dataset_cache_worker.cc:384] Sort data [column #5]
+I1205 16:32:30.573475  761280 dataset_cache_worker.cc:384] Sort data [column #6]
+I1205 16:32:30.581612  761274 dataset_cache_worker.cc:388] Save sorted numerical values [column #0]
+I1205 16:32:30.573499  761282 dataset_cache_worker.cc:384] Sort data [column #8]
+I1205 16:32:30.581740  761351 dataset_cache_worker.cc:360] Load data [column #31]
+I1205 16:32:30.581895  761274 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #0]
+I1205 16:32:30.581907  761274 dataset_cache_worker.cc:433] Exported column column #0 as pre-sorted
+I1205 16:32:30.581955  761290 dataset_cache_worker.cc:360] Load data [column #16]
+I1205 16:32:30.582082  761292 dataset_cache_worker.cc:384] Sort data [column #18]
+I1205 16:32:30.582168  761345 dataset_cache_worker.cc:384] Sort data [column #25]
+I1205 16:32:30.582450  761404 dataset_cache_worker.cc:360] Load data [column #44]
+I1205 16:32:30.582695  761409 dataset_cache_worker.cc:360] Load data [column #49]
+I1205 16:32:30.582725  761349 dataset_cache_worker.cc:384] Sort data [column #29]
+I1205 16:32:30.582825  761353 dataset_cache_worker.cc:384] Sort data [column #33]
+I1205 16:32:30.582915  761416 dataset_cache_worker.cc:360] Load data [column #56]
+I1205 16:32:30.582991  761413 dataset_cache_worker.cc:360] Load data [column #53]
+I1205 16:32:30.582988  761290 dataset_cache_worker.cc:384] Sort data [column #16]
+I1205 16:32:30.583072  761402 dataset_cache_worker.cc:384] Sort data [column #42]
+I1205 16:32:30.583727  761404 dataset_cache_worker.cc:384] Sort data [column #44]
+I1205 16:32:30.583843  761416 dataset_cache_worker.cc:384] Sort data [column #56]
+I1205 16:32:30.583915  761409 dataset_cache_worker.cc:384] Sort data [column #49]
+I1205 16:32:30.584108  761413 dataset_cache_worker.cc:384] Sort data [column #53]
+I1205 16:32:30.585952  761293 dataset_cache_worker.cc:384] Sort data [column #19]
+I1205 16:32:30.586051  761291 dataset_cache_worker.cc:384] Sort data [column #17]
+I1205 16:32:30.586066  761342 dataset_cache_worker.cc:384] Sort data [column #22]
+I1205 16:32:30.586076  761355 dataset_cache_worker.cc:384] Sort data [column #35]
+I1205 16:32:30.586105  761359 dataset_cache_worker.cc:384] Sort data [column #39]
+I1205 16:32:30.586111  761400 dataset_cache_worker.cc:384] Sort data [column #40]
+I1205 16:32:30.586128  761357 dataset_cache_worker.cc:384] Sort data [column #37]
+I1205 16:32:30.586137  761347 dataset_cache_worker.cc:384] Sort data [column #27]
+I1205 16:32:30.586314  761403 dataset_cache_worker.cc:384] Sort data [column #43]
+I1205 16:32:30.586498  761419 dataset_cache_worker.cc:360] Load data [column #59]
+I1205 16:32:30.586718  761276 dataset_cache_worker.cc:388] Save sorted numerical values [column #2]
+I1205 16:32:30.586952  761276 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #2]
+I1205 16:32:30.586964  761276 dataset_cache_worker.cc:433] Exported column column #2 as pre-sorted
+I1205 16:32:30.587993  761419 dataset_cache_worker.cc:384] Sort data [column #59]
+I1205 16:32:30.588986  761277 dataset_cache_worker.cc:388] Save sorted numerical values [column #3]
+I1205 16:32:30.589042  761283 dataset_cache_worker.cc:388] Save sorted numerical values [column #9]
+I1205 16:32:30.589248  761277 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #3]
+I1205 16:32:30.589267  761277 dataset_cache_worker.cc:433] Exported column column #3 as pre-sorted
+I1205 16:32:30.589275  761283 dataset_cache_worker.cc:416] Found 6/246009 unique values on numerical [column #9]
+I1205 16:32:30.589289  761283 dataset_cache_worker.cc:433] Exported column column #9 as pre-sorted
+I1205 16:32:30.589629  761460 dataset_cache_worker.cc:360] Load data [column #60]
+I1205 16:32:30.592415  761401 dataset_cache_worker.cc:384] Sort data [column #41]
+I1205 16:32:30.592686  761461 dataset_cache_worker.cc:360] Load data [column #61]
+I1205 16:32:30.593106  761278 dataset_cache_worker.cc:388] Save sorted numerical values [column #4]
+I1205 16:32:30.593400  761278 dataset_cache_worker.cc:416] Found 12/246009 unique values on numerical [column #4]
+I1205 16:32:30.593424  761278 dataset_cache_worker.cc:433] Exported column column #4 as pre-sorted
+I1205 16:32:30.595016  761284 dataset_cache_worker.cc:388] Save sorted numerical values [column #10]
+I1205 16:32:30.595276  761284 dataset_cache_worker.cc:416] Found 7/246009 unique values on numerical [column #10]
+I1205 16:32:30.595294  761284 dataset_cache_worker.cc:433] Exported column column #10 as pre-sorted
+I1205 16:32:30.595751  761345 dataset_cache_worker.cc:388] Save sorted numerical values [column #25]
+I1205 16:32:30.596089  761345 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #25]
+I1205 16:32:30.596102  761345 dataset_cache_worker.cc:433] Exported column column #25 as pre-sorted
+I1205 16:32:30.596452  761353 dataset_cache_worker.cc:388] Save sorted numerical values [column #33]
+I1205 16:32:30.596418  761286 dataset_cache_worker.cc:384] Sort data [column #12]
+I1205 16:32:30.596697  761353 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #33]
+I1205 16:32:30.596710  761353 dataset_cache_worker.cc:433] Exported column column #33 as pre-sorted
+I1205 16:32:30.594284  761461 dataset_cache_worker.cc:384] Sort data [column #61]
+I1205 16:32:30.597822  761275 dataset_cache_worker.cc:388] Save sorted numerical values [column #1]
+I1205 16:32:30.598089  761355 dataset_cache_worker.cc:388] Save sorted numerical values [column #35]
+I1205 16:32:30.598115  761275 dataset_cache_worker.cc:416] Found 2/246009 unique values on numerical [column #1]
+I1205 16:32:30.598158  761275 dataset_cache_worker.cc:433] Exported column column #1 as pre-sorted
+I1205 16:32:30.598305  761355 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #35]
+I1205 16:32:30.598369  761355 dataset_cache_worker.cc:433] Exported column column #35 as pre-sorted
+I1205 16:32:30.598485  761464 dataset_cache_worker.cc:360] Load data [column #64]
+I1205 16:32:30.599744  761464 dataset_cache_worker.cc:384] Sort data [column #64]
+I1205 16:32:30.600170  761342 dataset_cache_worker.cc:388] Save sorted numerical values [column #22]
+I1205 16:32:30.600427  761466 dataset_cache_worker.cc:360] Load data [column #66]
+I1205 16:32:30.600451  761342 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #22]
+I1205 16:32:30.600466  761342 dataset_cache_worker.cc:433] Exported column column #22 as pre-sorted
+I1205 16:32:30.601554  761466 dataset_cache_worker.cc:384] Sort data [column #66]
+I1205 16:32:30.601613  761349 dataset_cache_worker.cc:388] Save sorted numerical values [column #29]
+I1205 16:32:30.601882  761349 dataset_cache_worker.cc:416] Found 2/246009 unique values on numerical [column #29]
+I1205 16:32:30.601895  761349 dataset_cache_worker.cc:433] Exported column column #29 as pre-sorted
+I1205 16:32:30.602188  761357 dataset_cache_worker.cc:388] Save sorted numerical values [column #37]
+I1205 16:32:30.602501  761357 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #37]
+I1205 16:32:30.602527  761357 dataset_cache_worker.cc:433] Exported column column #37 as pre-sorted
+I1205 16:32:30.602971  761356 dataset_cache_worker.cc:384] Sort data [column #36]
+I1205 16:32:30.603264  761287 dataset_cache_worker.cc:384] Sort data [column #13]
+I1205 16:32:30.603418  761285 dataset_cache_worker.cc:384] Sort data [column #11]
+I1205 16:32:30.603520  761352 dataset_cache_worker.cc:384] Sort data [column #32]
+I1205 16:32:30.603554  761341 dataset_cache_worker.cc:384] Sort data [column #21]
+I1205 16:32:30.603707  761343 dataset_cache_worker.cc:384] Sort data [column #23]
+I1205 16:32:30.603785  761346 dataset_cache_worker.cc:384] Sort data [column #26]
+I1205 16:32:30.603792  761354 dataset_cache_worker.cc:384] Sort data [column #34]
+I1205 16:32:30.603932  761348 dataset_cache_worker.cc:384] Sort data [column #28]
+I1205 16:32:30.603965  761358 dataset_cache_worker.cc:384] Sort data [column #38]
+I1205 16:32:30.604515  761288 dataset_cache_worker.cc:384] Sort data [column #14]
+I1205 16:32:30.606072  761473 dataset_cache_worker.cc:352] Sort numerical column #73 with 246009 examples
+I1205 16:32:30.606107  761473 dataset_cache_worker.cc:356] Allocate buffer [column #73]
+I1205 16:32:30.606352  761468 dataset_cache_worker.cc:352] Sort numerical column #68 with 246009 examples
+I1205 16:32:30.606378  761468 dataset_cache_worker.cc:356] Allocate buffer [column #68]
+I1205 16:32:30.606486  761359 dataset_cache_worker.cc:388] Save sorted numerical values [column #39]
+I1205 16:32:30.606665  761476 dataset_cache_worker.cc:352] Sort numerical column #76 with 246009 examples
+I1205 16:32:30.606694  761476 dataset_cache_worker.cc:356] Allocate buffer [column #76]
+I1205 16:32:30.606856  761359 dataset_cache_worker.cc:416] Found 94437/246009 unique values on numerical [column #39]
+I1205 16:32:30.606870  761359 dataset_cache_worker.cc:433] Exported column column #39 as pre-sorted
+I1205 16:32:30.606941  761409 dataset_cache_worker.cc:388] Save sorted numerical values [column #49]
+I1205 16:32:30.607072  761412 dataset_cache_worker.cc:360] Load data [column #52]
+I1205 16:32:30.607083  761462 dataset_cache_worker.cc:360] Load data [column #62]
+I1205 16:32:30.607123  761407 dataset_cache_worker.cc:360] Load data [column #47]
+I1205 16:32:30.607102  761411 dataset_cache_worker.cc:360] Load data [column #51]
+I1205 16:32:30.607179  761289 dataset_cache_worker.cc:360] Load data [column #15]
+I1205 16:32:30.607209  761344 dataset_cache_worker.cc:360] Load data [column #24]
+I1205 16:32:30.607058  761471 dataset_cache_worker.cc:352] Sort numerical column #70 with 246009 examples
+I1205 16:32:30.607282  761410 dataset_cache_worker.cc:360] Load data [column #50]
+I1205 16:32:30.607289  761471 dataset_cache_worker.cc:356] Allocate buffer [column #70]
+I1205 16:32:30.607287  761409 dataset_cache_worker.cc:416] Found 385/246009 unique values on numerical [column #49]
+I1205 16:32:30.607311  761409 dataset_cache_worker.cc:433] Exported column column #49 as pre-sorted
+I1205 16:32:30.607289  761417 dataset_cache_worker.cc:360] Load data [column #57]
+I1205 16:32:30.607232  761474 dataset_cache_worker.cc:352] Sort numerical column #74 with 246009 examples
+I1205 16:32:30.607370  761474 dataset_cache_worker.cc:356] Allocate buffer [column #74]
+I1205 16:32:30.607430  761282 dataset_cache_worker.cc:388] Save sorted numerical values [column #8]
+I1205 16:32:30.607456  761467 dataset_cache_worker.cc:360] Load data [column #67]
+I1205 16:32:30.607588  761340 dataset_cache_worker.cc:360] Load data [column #20]
+I1205 16:32:30.607598  761415 dataset_cache_worker.cc:360] Load data [column #55]
+I1205 16:32:30.607638  761402 dataset_cache_worker.cc:388] Save sorted numerical values [column #42]
+I1205 16:32:30.607671  761408 dataset_cache_worker.cc:360] Load data [column #48]
+I1205 16:32:30.607682  761465 dataset_cache_worker.cc:360] Load data [column #65]
+I1205 16:32:30.607773  761282 dataset_cache_worker.cc:416] Found 906/246009 unique values on numerical [column #8]
+I1205 16:32:30.607794  761282 dataset_cache_worker.cc:433] Exported column column #8 as pre-sorted
+I1205 16:32:30.607821  761404 dataset_cache_worker.cc:388] Save sorted numerical values [column #44]
+I1205 16:32:30.607944  761463 dataset_cache_worker.cc:360] Load data [column #63]
+I1205 16:32:30.607949  761478 dataset_cache_worker.cc:352] Sort numerical column #78 with 246009 examples
+I1205 16:32:30.607999  761478 dataset_cache_worker.cc:356] Allocate buffer [column #78]
+I1205 16:32:30.607952  761347 dataset_cache_worker.cc:388] Save sorted numerical values [column #27]
+I1205 16:32:30.607967  761402 dataset_cache_worker.cc:416] Found 2252/246009 unique values on numerical [column #42]
+I1205 16:32:30.608024  761402 dataset_cache_worker.cc:433] Exported column column #42 as pre-sorted
+I1205 16:32:30.607130  761405 dataset_cache_worker.cc:360] Load data [column #45]
+I1205 16:32:30.608153  761404 dataset_cache_worker.cc:416] Found 272/246009 unique values on numerical [column #44]
+I1205 16:32:30.608170  761404 dataset_cache_worker.cc:433] Exported column column #44 as pre-sorted
+I1205 16:32:30.608307  761347 dataset_cache_worker.cc:416] Found 14/246009 unique values on numerical [column #27]
+I1205 16:32:30.608365  761347 dataset_cache_worker.cc:433] Exported column column #27 as pre-sorted
+I1205 16:32:30.608566  761413 dataset_cache_worker.cc:388] Save sorted numerical values [column #53]
+I1205 16:32:30.608652  761416 dataset_cache_worker.cc:388] Save sorted numerical values [column #56]
+I1205 16:32:30.608737  761293 dataset_cache_worker.cc:388] Save sorted numerical values [column #19]
+I1205 16:32:30.608804  761413 dataset_cache_worker.cc:416] Found 5064/246009 unique values on numerical [column #53]
+I1205 16:32:30.608822  761413 dataset_cache_worker.cc:433] Exported column column #53 as pre-sorted
+I1205 16:32:30.608897  761416 dataset_cache_worker.cc:416] Found 746/246009 unique values on numerical [column #56]
+I1205 16:32:30.608908  761416 dataset_cache_worker.cc:433] Exported column column #56 as pre-sorted
+I1205 16:32:30.609001  761293 dataset_cache_worker.cc:416] Found 62/246009 unique values on numerical [column #19]
+I1205 16:32:30.609013  761293 dataset_cache_worker.cc:433] Exported column column #19 as pre-sorted
+I1205 16:32:30.609049  761279 dataset_cache_worker.cc:388] Save sorted numerical values [column #5]
+I1205 16:32:30.609303  761279 dataset_cache_worker.cc:416] Found 2181/246009 unique values on numerical [column #5]
+I1205 16:32:30.609365  761279 dataset_cache_worker.cc:433] Exported column column #5 as pre-sorted
+I1205 16:32:30.609484  761418 dataset_cache_worker.cc:360] Load data [column #58]
+I1205 16:32:30.609872  761403 dataset_cache_worker.cc:388] Save sorted numerical values [column #43]
+I1205 16:32:30.610026  761280 dataset_cache_worker.cc:388] Save sorted numerical values [column #6]
+I1205 16:32:30.610047  761290 dataset_cache_worker.cc:388] Save sorted numerical values [column #16]
+I1205 16:32:30.610074  761460 dataset_cache_worker.cc:384] Sort data [column #60]
+I1205 16:32:30.610259  761403 dataset_cache_worker.cc:416] Found 3699/246009 unique values on numerical [column #43]
+I1205 16:32:30.610281  761403 dataset_cache_worker.cc:433] Exported column column #43 as pre-sorted
+I1205 16:32:30.610351  761280 dataset_cache_worker.cc:416] Found 5297/246009 unique values on numerical [column #6]
+I1205 16:32:30.610372  761280 dataset_cache_worker.cc:433] Exported column column #6 as pre-sorted
+I1205 16:32:30.610358  761290 dataset_cache_worker.cc:416] Found 12078/246009 unique values on numerical [column #16]
+I1205 16:32:30.610386  761290 dataset_cache_worker.cc:433] Exported column column #16 as pre-sorted
+I1205 16:32:30.610423  761414 dataset_cache_worker.cc:360] Load data [column #54]
+I1205 16:32:30.610468  761351 dataset_cache_worker.cc:384] Sort data [column #31]
+I1205 16:32:30.610810  761418 dataset_cache_worker.cc:384] Sort data [column #58]
+I1205 16:32:30.610963  761281 dataset_cache_worker.cc:388] Save sorted numerical values [column #7]
+I1205 16:32:30.609882  761292 dataset_cache_worker.cc:388] Save sorted numerical values [column #18]
+I1205 16:32:30.611192  761281 dataset_cache_worker.cc:416] Found 13116/246009 unique values on numerical [column #7]
+I1205 16:32:30.611210  761281 dataset_cache_worker.cc:433] Exported column column #7 as pre-sorted
+I1205 16:32:30.607231  761406 dataset_cache_worker.cc:360] Load data [column #46]
+I1205 16:32:30.611384  761292 dataset_cache_worker.cc:416] Found 6141/246009 unique values on numerical [column #18]
+I1205 16:32:30.611405  761292 dataset_cache_worker.cc:433] Exported column column #18 as pre-sorted
+I1205 16:32:30.611493  761400 dataset_cache_worker.cc:388] Save sorted numerical values [column #40]
+I1205 16:32:30.611672  761414 dataset_cache_worker.cc:384] Sort data [column #54]
+I1205 16:32:30.611755  761400 dataset_cache_worker.cc:416] Found 108837/246009 unique values on numerical [column #40]
+I1205 16:32:30.611767  761400 dataset_cache_worker.cc:433] Exported column column #40 as pre-sorted
+I1205 16:32:30.612535  761469 dataset_cache_worker.cc:352] Sort numerical column #69 with 246009 examples
+I1205 16:32:30.612582  761469 dataset_cache_worker.cc:356] Allocate buffer [column #69]
+I1205 16:32:30.612590  761406 dataset_cache_worker.cc:384] Sort data [column #46]
+I1205 16:32:30.613304  761475 dataset_cache_worker.cc:352] Sort numerical column #75 with 246009 examples
+I1205 16:32:30.613362  761475 dataset_cache_worker.cc:356] Allocate buffer [column #75]
+I1205 16:32:30.613576  761470 dataset_cache_worker.cc:352] Sort numerical column #71 with 246009 examples
+I1205 16:32:30.613595  761470 dataset_cache_worker.cc:356] Allocate buffer [column #71]
+I1205 16:32:30.614632  761469 dataset_cache_worker.cc:360] Load data [column #69]
+I1205 16:32:30.614739  761472 dataset_cache_worker.cc:352] Sort numerical column #72 with 246009 examples
+I1205 16:32:30.614754  761472 dataset_cache_worker.cc:356] Allocate buffer [column #72]
+I1205 16:32:30.615033  761419 dataset_cache_worker.cc:388] Save sorted numerical values [column #59]
+I1205 16:32:30.615485  761419 dataset_cache_worker.cc:416] Found 153/246009 unique values on numerical [column #59]
+I1205 16:32:30.615509  761419 dataset_cache_worker.cc:433] Exported column column #59 as pre-sorted
+I1205 16:32:30.615827  761472 dataset_cache_worker.cc:360] Load data [column #72]
+I1205 16:32:30.616783  761291 dataset_cache_worker.cc:388] Save sorted numerical values [column #17]
+I1205 16:32:30.617035  761472 dataset_cache_worker.cc:384] Sort data [column #72]
+I1205 16:32:30.617054  761291 dataset_cache_worker.cc:416] Found 15408/246009 unique values on numerical [column #17]
+I1205 16:32:30.617101  761291 dataset_cache_worker.cc:433] Exported column column #17 as pre-sorted
+I1205 16:32:30.617390  761354 dataset_cache_worker.cc:388] Save sorted numerical values [column #34]
+I1205 16:32:30.617689  761354 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #34]
+I1205 16:32:30.617702  761354 dataset_cache_worker.cc:433] Exported column column #34 as pre-sorted
+I1205 16:32:30.619609  761356 dataset_cache_worker.cc:388] Save sorted numerical values [column #36]
+I1205 16:32:30.619656  761287 dataset_cache_worker.cc:388] Save sorted numerical values [column #13]
+I1205 16:32:30.619858  761464 dataset_cache_worker.cc:388] Save sorted numerical values [column #64]
+I1205 16:32:30.619961  761287 dataset_cache_worker.cc:416] Found 5/246009 unique values on numerical [column #13]
+I1205 16:32:30.619978  761287 dataset_cache_worker.cc:433] Exported column column #13 as pre-sorted
+I1205 16:32:30.619970  761356 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #36]
+I1205 16:32:30.619986  761356 dataset_cache_worker.cc:433] Exported column column #36 as pre-sorted
+I1205 16:32:30.620142  761464 dataset_cache_worker.cc:416] Found 25/246009 unique values on numerical [column #64]
+I1205 16:32:30.620155  761464 dataset_cache_worker.cc:433] Exported column column #64 as pre-sorted
+I1205 16:32:30.620310  761286 dataset_cache_worker.cc:388] Save sorted numerical values [column #12]
+I1205 16:32:30.620818  761286 dataset_cache_worker.cc:416] Found 5/246009 unique values on numerical [column #12]
+I1205 16:32:30.620843  761286 dataset_cache_worker.cc:433] Exported column column #12 as pre-sorted
+I1205 16:32:30.620997  761343 dataset_cache_worker.cc:388] Save sorted numerical values [column #23]
+I1205 16:32:30.621261  761343 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #23]
+I1205 16:32:30.621278  761343 dataset_cache_worker.cc:433] Exported column column #23 as pre-sorted
+I1205 16:32:30.622007  761341 dataset_cache_worker.cc:388] Save sorted numerical values [column #21]
+I1205 16:32:30.622018  761350 dataset_cache_worker.cc:384] Sort data [column #30]
+I1205 16:32:30.622267  761341 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #21]
+I1205 16:32:30.622283  761341 dataset_cache_worker.cc:433] Exported column column #21 as pre-sorted
+I1205 16:32:30.622430  761473 dataset_cache_worker.cc:360] Load data [column #73]
+I1205 16:32:30.622547  761468 dataset_cache_worker.cc:360] Load data [column #68]
+I1205 16:32:30.622889  761285 dataset_cache_worker.cc:388] Save sorted numerical values [column #11]
+I1205 16:32:30.623225  761285 dataset_cache_worker.cc:416] Found 4/246009 unique values on numerical [column #11]
+I1205 16:32:30.623248  761285 dataset_cache_worker.cc:433] Exported column column #11 as pre-sorted
+I1205 16:32:30.623397  761352 dataset_cache_worker.cc:388] Save sorted numerical values [column #32]
+I1205 16:32:30.623635  761352 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #32]
+I1205 16:32:30.623659  761352 dataset_cache_worker.cc:433] Exported column column #32 as pre-sorted
+I1205 16:32:30.623813  761473 dataset_cache_worker.cc:384] Sort data [column #73]
+I1205 16:32:30.623869  761412 dataset_cache_worker.cc:384] Sort data [column #52]
+I1205 16:32:30.623909  761407 dataset_cache_worker.cc:384] Sort data [column #47]
+I1205 16:32:30.623987  761468 dataset_cache_worker.cc:384] Sort data [column #68]
+I1205 16:32:30.624184  761462 dataset_cache_worker.cc:384] Sort data [column #62]
+I1205 16:32:30.625156  761466 dataset_cache_worker.cc:388] Save sorted numerical values [column #66]
+I1205 16:32:30.625424  761348 dataset_cache_worker.cc:388] Save sorted numerical values [column #28]
+I1205 16:32:30.625426  761466 dataset_cache_worker.cc:416] Found 719/246009 unique values on numerical [column #66]
+I1205 16:32:30.625463  761466 dataset_cache_worker.cc:433] Exported column column #66 as pre-sorted
+I1205 16:32:30.625573  761289 dataset_cache_worker.cc:384] Sort data [column #15]
+I1205 16:32:30.625627  761411 dataset_cache_worker.cc:384] Sort data [column #51]
+I1205 16:32:30.625675  761348 dataset_cache_worker.cc:416] Found 2/246009 unique values on numerical [column #28]
+I1205 16:32:30.625720  761348 dataset_cache_worker.cc:433] Exported column column #28 as pre-sorted
+I1205 16:32:30.625876  761410 dataset_cache_worker.cc:384] Sort data [column #50]
+I1205 16:32:30.627426  761401 dataset_cache_worker.cc:388] Save sorted numerical values [column #41]
+I1205 16:32:30.627696  761401 dataset_cache_worker.cc:416] Found 805/246009 unique values on numerical [column #41]
+I1205 16:32:30.627711  761401 dataset_cache_worker.cc:433] Exported column column #41 as pre-sorted
+I1205 16:32:30.627840  761461 dataset_cache_worker.cc:388] Save sorted numerical values [column #61]
+I1205 16:32:30.628195  761461 dataset_cache_worker.cc:416] Found 26/246009 unique values on numerical [column #61]
+I1205 16:32:30.628229  761461 dataset_cache_worker.cc:433] Exported column column #61 as pre-sorted
+I1205 16:32:30.628545  761474 dataset_cache_worker.cc:360] Load data [column #74]
+I1205 16:32:30.628585  761277 dataset_cache_worker.cc:445] Done exporting column #3 with 1/246009 unique values.
+I1205 16:32:30.628819  761288 dataset_cache_worker.cc:388] Save sorted numerical values [column #14]
+I1205 16:32:30.629049  761288 dataset_cache_worker.cc:416] Found 80/246009 unique values on numerical [column #14]
+I1205 16:32:30.629068  761288 dataset_cache_worker.cc:433] Exported column column #14 as pre-sorted
+I1205 16:32:30.629579  761474 dataset_cache_worker.cc:384] Sort data [column #74]
+I1205 16:32:30.630950  761358 dataset_cache_worker.cc:388] Save sorted numerical values [column #38]
+I1205 16:32:30.630966  761276 dataset_cache_worker.cc:445] Done exporting column #2 with 1/246009 unique values.
+I1205 16:32:30.631204  761358 dataset_cache_worker.cc:416] Found 57/246009 unique values on numerical [column #38]
+I1205 16:32:30.631215  761358 dataset_cache_worker.cc:433] Exported column column #38 as pre-sorted
+I1205 16:32:30.632229  761478 dataset_cache_worker.cc:360] Load data [column #78]
+I1205 16:32:30.632717  761463 dataset_cache_worker.cc:384] Sort data [column #63]
+I1205 16:32:30.633231  761406 dataset_cache_worker.cc:388] Save sorted numerical values [column #46]
+I1205 16:32:30.633502  761406 dataset_cache_worker.cc:416] Found 3042/246009 unique values on numerical [column #46]
+I1205 16:32:30.633523  761406 dataset_cache_worker.cc:433] Exported column column #46 as pre-sorted
+I1205 16:32:30.634135  761478 dataset_cache_worker.cc:384] Sort data [column #78]
+I1205 16:32:30.634582  761346 dataset_cache_worker.cc:388] Save sorted numerical values [column #26]
+I1205 16:32:30.634655  761477 dataset_cache_worker.cc:352] Sort numerical column #77 with 246009 examples
+I1205 16:32:30.634681  761477 dataset_cache_worker.cc:356] Allocate buffer [column #77]
+I1205 16:32:30.634736  761274 dataset_cache_worker.cc:445] Done exporting column #0 with 1/246009 unique values.
+I1205 16:32:30.634847  761346 dataset_cache_worker.cc:416] Found 17/246009 unique values on numerical [column #26]
+I1205 16:32:30.634860  761346 dataset_cache_worker.cc:433] Exported column column #26 as pre-sorted
+I1205 16:32:30.634915  761414 dataset_cache_worker.cc:388] Save sorted numerical values [column #54]
+I1205 16:32:30.635155  761414 dataset_cache_worker.cc:416] Found 373/246009 unique values on numerical [column #54]
+I1205 16:32:30.635168  761414 dataset_cache_worker.cc:433] Exported column column #54 as pre-sorted
+I1205 16:32:30.635636  761471 dataset_cache_worker.cc:360] Load data [column #70]
+I1205 16:32:30.635909  761476 dataset_cache_worker.cc:360] Load data [column #76]
+I1205 16:32:30.636498  761479 dataset_cache_worker.cc:352] Sort numerical column #79 with 246009 examples
+I1205 16:32:30.636513  761520 dataset_cache_worker.cc:352] Sort numerical column #80 with 246009 examples
+I1205 16:32:30.636525  761521 dataset_cache_worker.cc:352] Sort numerical column #81 with 246009 examples
+I1205 16:32:30.636541  761521 dataset_cache_worker.cc:356] Allocate buffer [column #81]
+I1205 16:32:30.636528  761479 dataset_cache_worker.cc:356] Allocate buffer [column #79]
+I1205 16:32:30.636615  761520 dataset_cache_worker.cc:356] Allocate buffer [column #80]
+I1205 16:32:30.636633  761471 dataset_cache_worker.cc:384] Sort data [column #70]
+I1205 16:32:30.636864  761529 dataset_cache_worker.cc:352] Sort numerical column #88 with 246009 examples
+I1205 16:32:30.636896  761529 dataset_cache_worker.cc:356] Allocate buffer [column #88]
+I1205 16:32:30.636967  761351 dataset_cache_worker.cc:388] Save sorted numerical values [column #31]
+I1205 16:32:30.637006  761526 dataset_cache_worker.cc:352] Sort numerical column #94 with 246009 examples
+I1205 16:32:30.637027  761526 dataset_cache_worker.cc:356] Allocate buffer [column #94]
+I1205 16:32:30.637227  761351 dataset_cache_worker.cc:416] Found 23/246009 unique values on numerical [column #31]
+I1205 16:32:30.637241  761351 dataset_cache_worker.cc:433] Exported column column #31 as pre-sorted
+I1205 16:32:30.637234  761417 dataset_cache_worker.cc:384] Sort data [column #57]
+I1205 16:32:30.637407  761467 dataset_cache_worker.cc:384] Sort data [column #67]
+I1205 16:32:30.637431  761344 dataset_cache_worker.cc:384] Sort data [column #24]
+I1205 16:32:30.637682  761521 dataset_cache_worker.cc:360] Load data [column #81]
+I1205 16:32:30.637705  761276 dataset_cache_worker.cc:352] Sort numerical column #95 with 246009 examples
+I1205 16:32:30.637723  761276 dataset_cache_worker.cc:356] Allocate buffer [column #95]
+I1205 16:32:30.637806  761470 dataset_cache_worker.cc:360] Load data [column #71]
+I1205 16:32:30.637826  761520 dataset_cache_worker.cc:360] Load data [column #80]
+I1205 16:32:30.637899  761529 dataset_cache_worker.cc:360] Load data [column #88]
+I1205 16:32:30.637942  761469 dataset_cache_worker.cc:384] Sort data [column #69]
+I1205 16:32:30.638115  761526 dataset_cache_worker.cc:360] Load data [column #94]
+I1205 16:32:30.634579  761405 dataset_cache_worker.cc:384] Sort data [column #45]
+I1205 16:32:30.638242  761525 dataset_cache_worker.cc:352] Sort numerical column #83 with 246009 examples
+I1205 16:32:30.638250  761528 dataset_cache_worker.cc:352] Sort numerical column #87 with 246009 examples
+I1205 16:32:30.638255  761531 dataset_cache_worker.cc:352] Sort numerical column #90 with 246009 examples
+I1205 16:32:30.638267  761534 dataset_cache_worker.cc:352] Sort numerical column #93 with 246009 examples
+I1205 16:32:30.638293  761534 dataset_cache_worker.cc:356] Allocate buffer [column #93]
+I1205 16:32:30.638247  761522 dataset_cache_worker.cc:352] Sort numerical column #85 with 246009 examples
+I1205 16:32:30.638353  761522 dataset_cache_worker.cc:356] Allocate buffer [column #85]
+I1205 16:32:30.638246  761523 dataset_cache_worker.cc:352] Sort numerical column #84 with 246009 examples
+I1205 16:32:30.638283  761531 dataset_cache_worker.cc:356] Allocate buffer [column #90]
+I1205 16:32:30.638395  761523 dataset_cache_worker.cc:356] Allocate buffer [column #84]
+I1205 16:32:30.638268  761525 dataset_cache_worker.cc:356] Allocate buffer [column #83]
+I1205 16:32:30.638272  761533 dataset_cache_worker.cc:352] Sort numerical column #92 with 246009 examples
+I1205 16:32:30.638427  761533 dataset_cache_worker.cc:356] Allocate buffer [column #92]
+I1205 16:32:30.638257  761527 dataset_cache_worker.cc:352] Sort numerical column #86 with 246009 examples
+I1205 16:32:30.638441  761532 dataset_cache_worker.cc:352] Sort numerical column #91 with 246009 examples
+I1205 16:32:30.638462  761532 dataset_cache_worker.cc:356] Allocate buffer [column #91]
+I1205 16:32:30.638415  761276 dataset_cache_worker.cc:360] Load data [column #95]
+I1205 16:32:30.638262  761530 dataset_cache_worker.cc:352] Sort numerical column #89 with 246009 examples
+I1205 16:32:30.638277  761528 dataset_cache_worker.cc:356] Allocate buffer [column #87]
+I1205 16:32:30.638451  761527 dataset_cache_worker.cc:356] Allocate buffer [column #86]
+I1205 16:32:30.638491  761530 dataset_cache_worker.cc:356] Allocate buffer [column #89]
+I1205 16:32:30.638683  761418 dataset_cache_worker.cc:388] Save sorted numerical values [column #58]
+I1205 16:32:30.638887  761524 dataset_cache_worker.cc:352] Sort numerical column #82 with 246009 examples
+I1205 16:32:30.638920  761524 dataset_cache_worker.cc:356] Allocate buffer [column #82]
+I1205 16:32:30.638998  761418 dataset_cache_worker.cc:416] Found 212/246009 unique values on numerical [column #58]
+I1205 16:32:30.639019  761418 dataset_cache_worker.cc:433] Exported column column #58 as pre-sorted
+I1205 16:32:30.639171  761276 dataset_cache_worker.cc:384] Sort data [column #95]
+I1205 16:32:30.639236  761585 dataset_cache_worker.cc:352] Sort numerical column #106 with 246009 examples
+I1205 16:32:30.639252  761585 dataset_cache_worker.cc:356] Allocate buffer [column #106]
+I1205 16:32:30.639259  761587 dataset_cache_worker.cc:352] Sort numerical column #108 with 246009 examples
+I1205 16:32:30.639277  761587 dataset_cache_worker.cc:356] Allocate buffer [column #108]
+I1205 16:32:30.639275  761477 dataset_cache_worker.cc:360] Load data [column #77]
+I1205 16:32:30.639371  761589 dataset_cache_worker.cc:352] Sort numerical column #110 with 246009 examples
+I1205 16:32:30.639417  761589 dataset_cache_worker.cc:356] Allocate buffer [column #110]
+I1205 16:32:30.639390  761475 dataset_cache_worker.cc:360] Load data [column #75]
+I1205 16:32:30.639985  761524 dataset_cache_worker.cc:360] Load data [column #82]
+I1205 16:32:30.640401  761585 dataset_cache_worker.cc:360] Load data [column #106]
+I1205 16:32:30.640434  761587 dataset_cache_worker.cc:360] Load data [column #108]
+I1205 16:32:30.640583  761477 dataset_cache_worker.cc:384] Sort data [column #77]
+I1205 16:32:30.640605  761475 dataset_cache_worker.cc:384] Sort data [column #75]
+I1205 16:32:30.640609  761589 dataset_cache_worker.cc:360] Load data [column #110]
+I1205 16:32:30.640649  761460 dataset_cache_worker.cc:388] Save sorted numerical values [column #60]
+I1205 16:32:30.640980  761524 dataset_cache_worker.cc:384] Sort data [column #82]
+I1205 16:32:30.641045  761460 dataset_cache_worker.cc:416] Found 2996/246009 unique values on numerical [column #60]
+I1205 16:32:30.641059  761460 dataset_cache_worker.cc:433] Exported column column #60 as pre-sorted
+I1205 16:32:30.641542  761587 dataset_cache_worker.cc:384] Sort data [column #108]
+I1205 16:32:30.641651  761585 dataset_cache_worker.cc:384] Sort data [column #106]
+I1205 16:32:30.641835  761589 dataset_cache_worker.cc:384] Sort data [column #110]
+I1205 16:32:30.643747  761472 dataset_cache_worker.cc:388] Save sorted numerical values [column #72]
+I1205 16:32:30.644134  761472 dataset_cache_worker.cc:416] Found 238/246009 unique values on numerical [column #72]
+I1205 16:32:30.644147  761472 dataset_cache_worker.cc:433] Exported column column #72 as pre-sorted
+I1205 16:32:30.644220  761350 dataset_cache_worker.cc:388] Save sorted numerical values [column #30]
+I1205 16:32:30.644470  761350 dataset_cache_worker.cc:416] Found 6/246009 unique values on numerical [column #30]
+I1205 16:32:30.644490  761350 dataset_cache_worker.cc:433] Exported column column #30 as pre-sorted
+I1205 16:32:30.645582  761412 dataset_cache_worker.cc:388] Save sorted numerical values [column #52]
+I1205 16:32:30.645864  761412 dataset_cache_worker.cc:416] Found 1797/246009 unique values on numerical [column #52]
+I1205 16:32:30.645879  761412 dataset_cache_worker.cc:433] Exported column column #52 as pre-sorted
+I1205 16:32:30.647206  761407 dataset_cache_worker.cc:388] Save sorted numerical values [column #47]
+I1205 16:32:30.647489  761407 dataset_cache_worker.cc:416] Found 251/246009 unique values on numerical [column #47]
+I1205 16:32:30.647520  761407 dataset_cache_worker.cc:433] Exported column column #47 as pre-sorted
+I1205 16:32:30.648820  761410 dataset_cache_worker.cc:388] Save sorted numerical values [column #50]
+I1205 16:32:30.649096  761410 dataset_cache_worker.cc:416] Found 288/246009 unique values on numerical [column #50]
+I1205 16:32:30.649110  761410 dataset_cache_worker.cc:433] Exported column column #50 as pre-sorted
+I1205 16:32:30.649270  761474 dataset_cache_worker.cc:388] Save sorted numerical values [column #74]
+I1205 16:32:30.649516  761474 dataset_cache_worker.cc:416] Found 3069/246009 unique values on numerical [column #74]
+I1205 16:32:30.649564  761474 dataset_cache_worker.cc:433] Exported column column #74 as pre-sorted
+I1205 16:32:30.651556  761473 dataset_cache_worker.cc:388] Save sorted numerical values [column #73]
+I1205 16:32:30.651713  761462 dataset_cache_worker.cc:388] Save sorted numerical values [column #62]
+I1205 16:32:30.652025  761473 dataset_cache_worker.cc:416] Found 150/246009 unique values on numerical [column #73]
+I1205 16:32:30.652039  761473 dataset_cache_worker.cc:433] Exported column column #73 as pre-sorted
+I1205 16:32:30.652234  761462 dataset_cache_worker.cc:416] Found 30/246009 unique values on numerical [column #62]
+I1205 16:32:30.652253  761462 dataset_cache_worker.cc:433] Exported column column #62 as pre-sorted
+I1205 16:32:30.652862  761289 dataset_cache_worker.cc:388] Save sorted numerical values [column #15]
+I1205 16:32:30.653075  761289 dataset_cache_worker.cc:416] Found 17418/246009 unique values on numerical [column #15]
+I1205 16:32:30.653075  761411 dataset_cache_worker.cc:388] Save sorted numerical values [column #51]
+I1205 16:32:30.653084  761289 dataset_cache_worker.cc:433] Exported column column #15 as pre-sorted
+I1205 16:32:30.653373  761411 dataset_cache_worker.cc:416] Found 3402/246009 unique values on numerical [column #51]
+I1205 16:32:30.653402  761411 dataset_cache_worker.cc:433] Exported column column #51 as pre-sorted
+I1205 16:32:30.654545  761344 dataset_cache_worker.cc:388] Save sorted numerical values [column #24]
+I1205 16:32:30.654801  761344 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #24]
+I1205 16:32:30.654815  761344 dataset_cache_worker.cc:433] Exported column column #24 as pre-sorted
+I1205 16:32:30.655823  761478 dataset_cache_worker.cc:388] Save sorted numerical values [column #78]
+I1205 16:32:30.655847  761463 dataset_cache_worker.cc:388] Save sorted numerical values [column #63]
+I1205 16:32:30.656138  761463 dataset_cache_worker.cc:416] Found 25/246009 unique values on numerical [column #63]
+I1205 16:32:30.656158  761463 dataset_cache_worker.cc:433] Exported column column #63 as pre-sorted
+I1205 16:32:30.656235  761478 dataset_cache_worker.cc:416] Found 47/246009 unique values on numerical [column #78]
+I1205 16:32:30.656248  761478 dataset_cache_worker.cc:433] Exported column column #78 as pre-sorted
+I1205 16:32:30.656844  761524 dataset_cache_worker.cc:388] Save sorted numerical values [column #82]
+I1205 16:32:30.657010  761524 dataset_cache_worker.cc:416] Found 209/246009 unique values on numerical [column #82]
+I1205 16:32:30.657091  761524 dataset_cache_worker.cc:433] Exported column column #82 as pre-sorted
+I1205 16:32:30.657989  761417 dataset_cache_worker.cc:388] Save sorted numerical values [column #57]
+I1205 16:32:30.658184  761417 dataset_cache_worker.cc:416] Found 3759/246009 unique values on numerical [column #57]
+I1205 16:32:30.658201  761417 dataset_cache_worker.cc:433] Exported column column #57 as pre-sorted
+I1205 16:32:30.658178  761468 dataset_cache_worker.cc:388] Save sorted numerical values [column #68]
+I1205 16:32:30.658819  761471 dataset_cache_worker.cc:388] Save sorted numerical values [column #70]
+I1205 16:32:30.659102  761471 dataset_cache_worker.cc:416] Found 1123/246009 unique values on numerical [column #70]
+I1205 16:32:30.659118  761471 dataset_cache_worker.cc:433] Exported column column #70 as pre-sorted
+I1205 16:32:30.659110  761468 dataset_cache_worker.cc:416] Found 164/246009 unique values on numerical [column #68]
+I1205 16:32:30.659150  761468 dataset_cache_worker.cc:433] Exported column column #68 as pre-sorted
+I1205 16:32:30.659891  761276 dataset_cache_worker.cc:388] Save sorted numerical values [column #95]
+I1205 16:32:30.660156  761276 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #95]
+I1205 16:32:30.660179  761276 dataset_cache_worker.cc:433] Exported column column #95 as pre-sorted
+I1205 16:32:30.660234  761405 dataset_cache_worker.cc:388] Save sorted numerical values [column #45]
+I1205 16:32:30.660470  761405 dataset_cache_worker.cc:416] Found 149/246009 unique values on numerical [column #45]
+I1205 16:32:30.660513  761405 dataset_cache_worker.cc:433] Exported column column #45 as pre-sorted
+I1205 16:32:30.661889  761477 dataset_cache_worker.cc:388] Save sorted numerical values [column #77]
+I1205 16:32:30.662150  761477 dataset_cache_worker.cc:416] Found 49/246009 unique values on numerical [column #77]
+I1205 16:32:30.662212  761467 dataset_cache_worker.cc:388] Save sorted numerical values [column #67]
+I1205 16:32:30.662222  761477 dataset_cache_worker.cc:433] Exported column column #77 as pre-sorted
+I1205 16:32:30.662374  761475 dataset_cache_worker.cc:388] Save sorted numerical values [column #75]
+I1205 16:32:30.662509  761467 dataset_cache_worker.cc:416] Found 5167/246009 unique values on numerical [column #67]
+I1205 16:32:30.662534  761467 dataset_cache_worker.cc:433] Exported column column #67 as pre-sorted
+I1205 16:32:30.662684  761475 dataset_cache_worker.cc:416] Found 46/246009 unique values on numerical [column #75]
+I1205 16:32:30.662697  761475 dataset_cache_worker.cc:433] Exported column column #75 as pre-sorted
+I1205 16:32:30.664091  761587 dataset_cache_worker.cc:388] Save sorted numerical values [column #108]
+I1205 16:32:30.664065  761476 dataset_cache_worker.cc:384] Sort data [column #76]
+I1205 16:32:30.664280  761587 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #108]
+I1205 16:32:30.664356  761587 dataset_cache_worker.cc:433] Exported column column #108 as pre-sorted
+I1205 16:32:30.664539  761479 dataset_cache_worker.cc:360] Load data [column #79]
+I1205 16:32:30.665524  761479 dataset_cache_worker.cc:384] Sort data [column #79]
+I1205 16:32:30.665808  761585 dataset_cache_worker.cc:388] Save sorted numerical values [column #106]
+I1205 16:32:30.666008  761585 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #106]
+I1205 16:32:30.666054  761585 dataset_cache_worker.cc:433] Exported column column #106 as pre-sorted
+I1205 16:32:30.666419  761589 dataset_cache_worker.cc:388] Save sorted numerical values [column #110]
+I1205 16:32:30.666640  761589 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #110]
+I1205 16:32:30.666688  761589 dataset_cache_worker.cc:433] Exported column column #110 as pre-sorted
+I1205 16:32:30.667221  761469 dataset_cache_worker.cc:388] Save sorted numerical values [column #69]
+I1205 16:32:30.667736  761469 dataset_cache_worker.cc:416] Found 3173/246009 unique values on numerical [column #69]
+I1205 16:32:30.667764  761469 dataset_cache_worker.cc:433] Exported column column #69 as pre-sorted
+I1205 16:32:30.668008  761521 dataset_cache_worker.cc:384] Sort data [column #81]
+I1205 16:32:30.638424  761465 dataset_cache_worker.cc:384] Sort data [column #65]
+I1205 16:32:30.669293  761523 dataset_cache_worker.cc:360] Load data [column #84]
+I1205 16:32:30.669301  761534 dataset_cache_worker.cc:360] Load data [column #93]
+I1205 16:32:30.638459  761408 dataset_cache_worker.cc:384] Sort data [column #48]
+I1205 16:32:30.638461  761340 dataset_cache_worker.cc:384] Sort data [column #20]
+I1205 16:32:30.669469  761531 dataset_cache_worker.cc:360] Load data [column #90]
+I1205 16:32:30.669542  761522 dataset_cache_worker.cc:360] Load data [column #85]
+I1205 16:32:30.638490  761415 dataset_cache_worker.cc:384] Sort data [column #55]
+I1205 16:32:30.669584  761525 dataset_cache_worker.cc:360] Load data [column #83]
+I1205 16:32:30.669745  761533 dataset_cache_worker.cc:360] Load data [column #92]
+I1205 16:32:30.670410  761580 dataset_cache_worker.cc:352] Sort numerical column #101 with 246009 examples
+I1205 16:32:30.670412  761538 dataset_cache_worker.cc:352] Sort numerical column #99 with 246009 examples
+I1205 16:32:30.670426  761584 dataset_cache_worker.cc:352] Sort numerical column #105 with 246009 examples
+I1205 16:32:30.670446  761538 dataset_cache_worker.cc:356] Allocate buffer [column #99]
+I1205 16:32:30.670410  761581 dataset_cache_worker.cc:352] Sort numerical column #102 with 246009 examples
+I1205 16:32:30.670410  761539 dataset_cache_worker.cc:352] Sort numerical column #100 with 246009 examples
+I1205 16:32:30.670488  761590 dataset_cache_worker.cc:352] Sort numerical column #111 with 246009 examples
+I1205 16:32:30.670429  761586 dataset_cache_worker.cc:352] Sort numerical column #107 with 246009 examples
+I1205 16:32:30.670512  761590 dataset_cache_worker.cc:356] Allocate buffer [column #111]
+I1205 16:32:30.670516  761586 dataset_cache_worker.cc:356] Allocate buffer [column #107]
+I1205 16:32:30.670511  761583 dataset_cache_worker.cc:352] Sort numerical column #104 with 246009 examples
+I1205 16:32:30.670533  761583 dataset_cache_worker.cc:356] Allocate buffer [column #104]
+I1205 16:32:30.670530  761591 dataset_cache_worker.cc:352] Sort numerical column #112 with 246009 examples
+I1205 16:32:30.670541  761591 dataset_cache_worker.cc:356] Allocate buffer [column #112]
+I1205 16:32:30.670410  761536 dataset_cache_worker.cc:352] Sort numerical column #97 with 246009 examples
+I1205 16:32:30.670430  761582 dataset_cache_worker.cc:352] Sort numerical column #103 with 246009 examples
+I1205 16:32:30.670559  761536 dataset_cache_worker.cc:356] Allocate buffer [column #97]
+I1205 16:32:30.670562  761582 dataset_cache_worker.cc:356] Allocate buffer [column #103]
+I1205 16:32:30.670441  761588 dataset_cache_worker.cc:352] Sort numerical column #109 with 246009 examples
+I1205 16:32:30.670579  761592 dataset_cache_worker.cc:352] Sort numerical column #113 with 246009 examples
+I1205 16:32:30.670592  761592 dataset_cache_worker.cc:356] Allocate buffer [column #113]
+I1205 16:32:30.670609  761593 dataset_cache_worker.cc:352] Sort numerical column #114 with 246009 examples
+I1205 16:32:30.670619  761593 dataset_cache_worker.cc:356] Allocate buffer [column #114]
+I1205 16:32:30.670467  761581 dataset_cache_worker.cc:356] Allocate buffer [column #102]
+I1205 16:32:30.670647  761594 dataset_cache_worker.cc:352] Sort numerical column #115 with 246009 examples
+I1205 16:32:30.670657  761594 dataset_cache_worker.cc:356] Allocate buffer [column #115]
+I1205 16:32:30.670436  761580 dataset_cache_worker.cc:356] Allocate buffer [column #101]
+I1205 16:32:30.670411  761537 dataset_cache_worker.cc:352] Sort numerical column #98 with 246009 examples
+I1205 16:32:30.670690  761537 dataset_cache_worker.cc:356] Allocate buffer [column #98]
+I1205 16:32:30.670696  761596 dataset_cache_worker.cc:352] Sort numerical column #117 with 246009 examples
+I1205 16:32:30.670707  761596 dataset_cache_worker.cc:356] Allocate buffer [column #117]
+I1205 16:32:30.670722  761597 dataset_cache_worker.cc:352] Sort numerical column #118 with 246009 examples
+I1205 16:32:30.670730  761597 dataset_cache_worker.cc:356] Allocate buffer [column #118]
+I1205 16:32:30.670583  761588 dataset_cache_worker.cc:356] Allocate buffer [column #109]
+I1205 16:32:30.670458  761584 dataset_cache_worker.cc:356] Allocate buffer [column #105]
+I1205 16:32:30.670672  761595 dataset_cache_worker.cc:352] Sort numerical column #116 with 246009 examples
+I1205 16:32:30.670848  761595 dataset_cache_worker.cc:356] Allocate buffer [column #116]
+I1205 16:32:30.670505  761539 dataset_cache_worker.cc:356] Allocate buffer [column #100]
+I1205 16:32:30.671263  761598 dataset_cache_worker.cc:352] Sort numerical column #119 with 246009 examples
+I1205 16:32:30.671288  761598 dataset_cache_worker.cc:356] Allocate buffer [column #119]
+I1205 16:32:30.670076  761529 dataset_cache_worker.cc:384] Sort data [column #88]
+I1205 16:32:30.670183  761470 dataset_cache_worker.cc:384] Sort data [column #71]
+I1205 16:32:30.675019  761535 dataset_cache_worker.cc:352] Sort numerical column #96 with 246009 examples
+I1205 16:32:30.675040  761535 dataset_cache_worker.cc:356] Allocate buffer [column #96]
+I1205 16:32:30.670418  761520 dataset_cache_worker.cc:384] Sort data [column #80]
+I1205 16:32:30.676832  761340 dataset_cache_worker.cc:388] Save sorted numerical values [column #20]
+I1205 16:32:30.677203  761340 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #20]
+I1205 16:32:30.677216  761340 dataset_cache_worker.cc:433] Exported column column #20 as pre-sorted
+I1205 16:32:30.679650  761590 dataset_cache_worker.cc:360] Load data [column #111]
+I1205 16:32:30.670554  761532 dataset_cache_worker.cc:360] Load data [column #91]
+I1205 16:32:30.680377  761583 dataset_cache_worker.cc:360] Load data [column #104]
+I1205 16:32:30.680725  761586 dataset_cache_worker.cc:360] Load data [column #107]
+I1205 16:32:30.680817  761591 dataset_cache_worker.cc:360] Load data [column #112]
+I1205 16:32:30.680885  761532 dataset_cache_worker.cc:384] Sort data [column #91]
+I1205 16:32:30.681022  761590 dataset_cache_worker.cc:384] Sort data [column #111]
+I1205 16:32:30.681484  761583 dataset_cache_worker.cc:384] Sort data [column #104]
+I1205 16:32:30.681554  761536 dataset_cache_worker.cc:360] Load data [column #97]
+I1205 16:32:30.681898  761592 dataset_cache_worker.cc:360] Load data [column #113]
+I1205 16:32:30.681981  761582 dataset_cache_worker.cc:360] Load data [column #103]
+I1205 16:32:30.682162  761586 dataset_cache_worker.cc:384] Sort data [column #107]
+I1205 16:32:30.682168  761591 dataset_cache_worker.cc:384] Sort data [column #112]
+I1205 16:32:30.682816  761536 dataset_cache_worker.cc:384] Sort data [column #97]
+I1205 16:32:30.682953  761592 dataset_cache_worker.cc:384] Sort data [column #113]
+I1205 16:32:30.683209  761582 dataset_cache_worker.cc:384] Sort data [column #103]
+I1205 16:32:30.684601  761593 dataset_cache_worker.cc:360] Load data [column #114]
+I1205 16:32:30.685410  761476 dataset_cache_worker.cc:388] Save sorted numerical values [column #76]
+I1205 16:32:30.685724  761476 dataset_cache_worker.cc:416] Found 46/246009 unique values on numerical [column #76]
+I1205 16:32:30.685744  761476 dataset_cache_worker.cc:433] Exported column column #76 as pre-sorted
+I1205 16:32:30.685715  761593 dataset_cache_worker.cc:384] Sort data [column #114]
+I1205 16:32:30.686240  761583 dataset_cache_worker.cc:388] Save sorted numerical values [column #104]
+I1205 16:32:30.686291  761479 dataset_cache_worker.cc:388] Save sorted numerical values [column #79]
+I1205 16:32:30.686456  761583 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #104]
+I1205 16:32:30.686519  761583 dataset_cache_worker.cc:433] Exported column column #104 as pre-sorted
+I1205 16:32:30.686611  761479 dataset_cache_worker.cc:416] Found 3443/246009 unique values on numerical [column #79]
+I1205 16:32:30.686690  761479 dataset_cache_worker.cc:433] Exported column column #79 as pre-sorted
+I1205 16:32:30.687428  761581 dataset_cache_worker.cc:360] Load data [column #102]
+I1205 16:32:30.688570  761581 dataset_cache_worker.cc:384] Sort data [column #102]
+I1205 16:32:30.689103  761415 dataset_cache_worker.cc:388] Save sorted numerical values [column #55]
+I1205 16:32:30.689394  761415 dataset_cache_worker.cc:416] Found 3137/246009 unique values on numerical [column #55]
+I1205 16:32:30.689421  761415 dataset_cache_worker.cc:433] Exported column column #55 as pre-sorted
+I1205 16:32:30.690610  761465 dataset_cache_worker.cc:388] Save sorted numerical values [column #65]
+I1205 16:32:30.690895  761465 dataset_cache_worker.cc:416] Found 3445/246009 unique values on numerical [column #65]
+I1205 16:32:30.690907  761465 dataset_cache_worker.cc:433] Exported column column #65 as pre-sorted
+I1205 16:32:30.691363  761531 dataset_cache_worker.cc:384] Sort data [column #90]
+I1205 16:32:30.692219  761594 dataset_cache_worker.cc:360] Load data [column #115]
+I1205 16:32:30.692243  761580 dataset_cache_worker.cc:360] Load data [column #101]
+I1205 16:32:30.692499  761537 dataset_cache_worker.cc:360] Load data [column #98]
+I1205 16:32:30.692764  761408 dataset_cache_worker.cc:388] Save sorted numerical values [column #48]
+I1205 16:32:30.692836  761596 dataset_cache_worker.cc:360] Load data [column #117]
+I1205 16:32:30.692963  761597 dataset_cache_worker.cc:360] Load data [column #118]
+I1205 16:32:30.693076  761408 dataset_cache_worker.cc:416] Found 277/246009 unique values on numerical [column #48]
+I1205 16:32:30.693093  761408 dataset_cache_worker.cc:433] Exported column column #48 as pre-sorted
+I1205 16:32:30.693011  761522 dataset_cache_worker.cc:384] Sort data [column #85]
+I1205 16:32:30.693108  761521 dataset_cache_worker.cc:388] Save sorted numerical values [column #81]
+I1205 16:32:30.693405  761588 dataset_cache_worker.cc:360] Load data [column #109]
+I1205 16:32:30.693608  761521 dataset_cache_worker.cc:416] Found 5142/246009 unique values on numerical [column #81]
+I1205 16:32:30.693724  761521 dataset_cache_worker.cc:433] Exported column column #81 as pre-sorted
+I1205 16:32:30.693753  761594 dataset_cache_worker.cc:384] Sort data [column #115]
+I1205 16:32:30.693790  761580 dataset_cache_worker.cc:384] Sort data [column #101]
+I1205 16:32:30.693850  761537 dataset_cache_worker.cc:384] Sort data [column #98]
+I1205 16:32:30.694253  761596 dataset_cache_worker.cc:384] Sort data [column #117]
+I1205 16:32:30.694445  761597 dataset_cache_worker.cc:384] Sort data [column #118]
+I1205 16:32:30.694480  761588 dataset_cache_worker.cc:384] Sort data [column #109]
+I1205 16:32:30.695715  761525 dataset_cache_worker.cc:384] Sort data [column #83]
+I1205 16:32:30.695818  761523 dataset_cache_worker.cc:384] Sort data [column #84]
+I1205 16:32:30.670973  761528 dataset_cache_worker.cc:360] Load data [column #87]
+I1205 16:32:30.671021  761527 dataset_cache_worker.cc:360] Load data [column #86]
+I1205 16:32:30.696052  761595 dataset_cache_worker.cc:360] Load data [column #116]
+I1205 16:32:30.671234  761530 dataset_cache_worker.cc:360] Load data [column #89]
+I1205 16:32:30.697384  761539 dataset_cache_worker.cc:360] Load data [column #100]
+I1205 16:32:30.697417  761528 dataset_cache_worker.cc:384] Sort data [column #87]
+I1205 16:32:30.697523  761527 dataset_cache_worker.cc:384] Sort data [column #86]
+I1205 16:32:30.694190  761584 dataset_cache_worker.cc:360] Load data [column #105]
+I1205 16:32:30.698304  761530 dataset_cache_worker.cc:384] Sort data [column #89]
+I1205 16:32:30.698421  761539 dataset_cache_worker.cc:384] Sort data [column #100]
+I1205 16:32:30.698522  761595 dataset_cache_worker.cc:384] Sort data [column #116]
+I1205 16:32:30.698775  761470 dataset_cache_worker.cc:388] Save sorted numerical values [column #71]
+I1205 16:32:30.699029  761470 dataset_cache_worker.cc:416] Found 3690/246009 unique values on numerical [column #71]
+I1205 16:32:30.699042  761470 dataset_cache_worker.cc:433] Exported column column #71 as pre-sorted
+I1205 16:32:30.699381  761529 dataset_cache_worker.cc:388] Save sorted numerical values [column #88]
+I1205 16:32:30.699594  761529 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #88]
+I1205 16:32:30.699657  761529 dataset_cache_worker.cc:433] Exported column column #88 as pre-sorted
+I1205 16:32:30.699917  761584 dataset_cache_worker.cc:384] Sort data [column #105]
+I1205 16:32:30.701335  761532 dataset_cache_worker.cc:388] Save sorted numerical values [column #91]
+I1205 16:32:30.701897  761520 dataset_cache_worker.cc:388] Save sorted numerical values [column #80]
+I1205 16:32:30.702205  761520 dataset_cache_worker.cc:416] Found 1073/246009 unique values on numerical [column #80]
+I1205 16:32:30.702307  761520 dataset_cache_worker.cc:433] Exported column column #80 as pre-sorted
+I1205 16:32:30.702992  761531 dataset_cache_worker.cc:388] Save sorted numerical values [column #90]
+I1205 16:32:30.703162  761531 dataset_cache_worker.cc:416] Found 8/246009 unique values on numerical [column #90]
+I1205 16:32:30.703253  761531 dataset_cache_worker.cc:433] Exported column column #90 as pre-sorted
+I1205 16:32:30.704726  761593 dataset_cache_worker.cc:388] Save sorted numerical values [column #114]
+I1205 16:32:30.704898  761536 dataset_cache_worker.cc:388] Save sorted numerical values [column #97]
+I1205 16:32:30.704973  761593 dataset_cache_worker.cc:416] Found 5/246009 unique values on numerical [column #114]
+I1205 16:32:30.705104  761593 dataset_cache_worker.cc:433] Exported column column #114 as pre-sorted
+I1205 16:32:30.705122  761536 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #97]
+I1205 16:32:30.705183  761536 dataset_cache_worker.cc:433] Exported column column #97 as pre-sorted
+I1205 16:32:30.705606  761537 dataset_cache_worker.cc:388] Save sorted numerical values [column #98]
+I1205 16:32:30.705954  761537 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #98]
+I1205 16:32:30.706037  761537 dataset_cache_worker.cc:433] Exported column column #98 as pre-sorted
+I1205 16:32:30.707187  761594 dataset_cache_worker.cc:388] Save sorted numerical values [column #115]
+I1205 16:32:30.707409  761594 dataset_cache_worker.cc:416] Found 9/246009 unique values on numerical [column #115]
+I1205 16:32:30.707505  761594 dataset_cache_worker.cc:433] Exported column column #115 as pre-sorted
+I1205 16:32:30.707684  761590 dataset_cache_worker.cc:388] Save sorted numerical values [column #111]
+I1205 16:32:30.707937  761590 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #111]
+I1205 16:32:30.708007  761590 dataset_cache_worker.cc:433] Exported column column #111 as pre-sorted
+I1205 16:32:30.709715  761539 dataset_cache_worker.cc:388] Save sorted numerical values [column #100]
+I1205 16:32:30.709894  761539 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #100]
+I1205 16:32:30.709955  761539 dataset_cache_worker.cc:433] Exported column column #100 as pre-sorted
+I1205 16:32:30.710863  761592 dataset_cache_worker.cc:388] Save sorted numerical values [column #113]
+I1205 16:32:30.711061  761592 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #113]
+I1205 16:32:30.711150  761592 dataset_cache_worker.cc:433] Exported column column #113 as pre-sorted
+I1205 16:32:30.711264  761597 dataset_cache_worker.cc:388] Save sorted numerical values [column #118]
+I1205 16:32:30.675346  761534 dataset_cache_worker.cc:384] Sort data [column #93]
+I1205 16:32:30.675437  761526 dataset_cache_worker.cc:384] Sort data [column #94]
+I1205 16:32:30.712110  761596 dataset_cache_worker.cc:388] Save sorted numerical values [column #117]
+I1205 16:32:30.675991  761535 dataset_cache_worker.cc:360] Load data [column #96]
+I1205 16:32:30.676289  761538 dataset_cache_worker.cc:360] Load data [column #99]
+I1205 16:32:30.712511  761582 dataset_cache_worker.cc:388] Save sorted numerical values [column #103]
+I1205 16:32:30.712674  761416 dataset_cache_worker.cc:445] Done exporting column #56 with 746/246009 unique values.
+I1205 16:32:30.701151  761598 dataset_cache_worker.cc:360] Load data [column #119]
+I1205 16:32:30.712865  761591 dataset_cache_worker.cc:388] Save sorted numerical values [column #112]
+I1205 16:32:30.713469  761586 dataset_cache_worker.cc:388] Save sorted numerical values [column #107]
+I1205 16:32:30.713481  761523 dataset_cache_worker.cc:388] Save sorted numerical values [column #84]
+I1205 16:32:30.701587  761532 dataset_cache_worker.cc:416] Found 31/246009 unique values on numerical [column #91]
+I1205 16:32:30.713543  761532 dataset_cache_worker.cc:433] Exported column column #91 as pre-sorted
+I1205 16:32:30.713894  761528 dataset_cache_worker.cc:388] Save sorted numerical values [column #87]
+I1205 16:32:30.714690  761290 dataset_cache_worker.cc:445] Done exporting column #16 with 12078/246009 unique values.
+I1205 16:32:30.715253  761581 dataset_cache_worker.cc:388] Save sorted numerical values [column #102]
+I1205 16:32:30.715574  761525 dataset_cache_worker.cc:388] Save sorted numerical values [column #83]
+I1205 16:32:30.711496  761597 dataset_cache_worker.cc:416] Found 11/246009 unique values on numerical [column #118]
+I1205 16:32:30.715978  761597 dataset_cache_worker.cc:433] Exported column column #118 as pre-sorted
+I1205 16:32:30.712389  761596 dataset_cache_worker.cc:416] Found 23/246009 unique values on numerical [column #117]
+I1205 16:32:30.716218  761596 dataset_cache_worker.cc:433] Exported column column #117 as pre-sorted
+I1205 16:32:30.716642  761533 dataset_cache_worker.cc:384] Sort data [column #92]
+I1205 16:32:30.712774  761582 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #103]
+I1205 16:32:30.716772  761582 dataset_cache_worker.cc:433] Exported column column #103 as pre-sorted
+I1205 16:32:30.717476  761538 dataset_cache_worker.cc:384] Sort data [column #99]
+I1205 16:32:30.717781  761598 dataset_cache_worker.cc:384] Sort data [column #119]
+I1205 16:32:30.713128  761591 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #112]
+I1205 16:32:30.717892  761591 dataset_cache_worker.cc:433] Exported column column #112 as pre-sorted
+I1205 16:32:30.718045  761535 dataset_cache_worker.cc:384] Sort data [column #96]
+I1205 16:32:30.719066  761530 dataset_cache_worker.cc:388] Save sorted numerical values [column #89]
+I1205 16:32:30.719359  761527 dataset_cache_worker.cc:388] Save sorted numerical values [column #86]
+I1205 16:32:30.719342  761530 dataset_cache_worker.cc:416] Found 32/246009 unique values on numerical [column #89]
+I1205 16:32:30.719427  761530 dataset_cache_worker.cc:433] Exported column column #89 as pre-sorted
+I1205 16:32:30.719588  761527 dataset_cache_worker.cc:416] Found 4987/246009 unique values on numerical [column #86]
+I1205 16:32:30.719650  761527 dataset_cache_worker.cc:433] Exported column column #86 as pre-sorted
+I1205 16:32:30.719989  761522 dataset_cache_worker.cc:388] Save sorted numerical values [column #85]
+I1205 16:32:30.720253  761522 dataset_cache_worker.cc:416] Found 2/246009 unique values on numerical [column #85]
+I1205 16:32:30.720345  761522 dataset_cache_worker.cc:433] Exported column column #85 as pre-sorted
+I1205 16:32:30.713693  761586 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #107]
+I1205 16:32:30.720484  761586 dataset_cache_worker.cc:433] Exported column column #107 as pre-sorted
+I1205 16:32:30.720785  761595 dataset_cache_worker.cc:388] Save sorted numerical values [column #116]
+I1205 16:32:30.713716  761523 dataset_cache_worker.cc:416] Found 3/246009 unique values on numerical [column #84]
+I1205 16:32:30.720947  761523 dataset_cache_worker.cc:433] Exported column column #84 as pre-sorted
+I1205 16:32:30.721103  761580 dataset_cache_worker.cc:388] Save sorted numerical values [column #101]
+I1205 16:32:30.721217  761595 dataset_cache_worker.cc:416] Found 9/246009 unique values on numerical [column #116]
+I1205 16:32:30.721409  761595 dataset_cache_worker.cc:433] Exported column column #116 as pre-sorted
+I1205 16:32:30.721460  761580 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #101]
+I1205 16:32:30.721534  761580 dataset_cache_worker.cc:433] Exported column column #101 as pre-sorted
+I1205 16:32:30.723203  761588 dataset_cache_worker.cc:388] Save sorted numerical values [column #109]
+I1205 16:32:30.723510  761588 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #109]
+I1205 16:32:30.723575  761588 dataset_cache_worker.cc:433] Exported column column #109 as pre-sorted
+I1205 16:32:30.714165  761528 dataset_cache_worker.cc:416] Found 6/246009 unique values on numerical [column #87]
+I1205 16:32:30.723916  761528 dataset_cache_worker.cc:433] Exported column column #87 as pre-sorted
+I1205 16:32:30.715578  761581 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #102]
+I1205 16:32:30.725527  761581 dataset_cache_worker.cc:433] Exported column column #102 as pre-sorted
+I1205 16:32:30.715838  761525 dataset_cache_worker.cc:416] Found 3157/246009 unique values on numerical [column #83]
+I1205 16:32:30.726617  761525 dataset_cache_worker.cc:433] Exported column column #83 as pre-sorted
+I1205 16:32:30.727140  761357 dataset_cache_worker.cc:445] Done exporting column #37 with 1/246009 unique values.
+I1205 16:32:30.728251  761533 dataset_cache_worker.cc:388] Save sorted numerical values [column #92]
+I1205 16:32:30.728533  761533 dataset_cache_worker.cc:416] Found 8/246009 unique values on numerical [column #92]
+I1205 16:32:30.728750  761533 dataset_cache_worker.cc:433] Exported column column #92 as pre-sorted
+I1205 16:32:30.729120  761349 dataset_cache_worker.cc:445] Done exporting column #29 with 2/246009 unique values.
+I1205 16:32:30.731358  761584 dataset_cache_worker.cc:388] Save sorted numerical values [column #105]
+I1205 16:32:30.731600  761471 dataset_cache_worker.cc:445] Done exporting column #70 with 1123/246009 unique values.
+I1205 16:32:30.733056  761347 dataset_cache_worker.cc:445] Done exporting column #27 with 14/246009 unique values.
+I1205 16:32:30.731878  761584 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #105]
+I1205 16:32:30.736991  761584 dataset_cache_worker.cc:433] Exported column column #105 as pre-sorted
+I1205 16:32:30.738743  761598 dataset_cache_worker.cc:388] Save sorted numerical values [column #119]
+I1205 16:32:30.739957  761534 dataset_cache_worker.cc:388] Save sorted numerical values [column #93]
+I1205 16:32:30.740221  761534 dataset_cache_worker.cc:416] Found 3734/246009 unique values on numerical [column #93]
+I1205 16:32:30.740311  761534 dataset_cache_worker.cc:433] Exported column column #93 as pre-sorted
+I1205 16:32:30.742537  761526 dataset_cache_worker.cc:388] Save sorted numerical values [column #94]
+I1205 16:32:30.738999  761598 dataset_cache_worker.cc:416] Found 24/246009 unique values on numerical [column #119]
+I1205 16:32:30.745499  761598 dataset_cache_worker.cc:433] Exported column column #119 as pre-sorted
+I1205 16:32:30.742778  761526 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #94]
+I1205 16:32:30.745760  761526 dataset_cache_worker.cc:433] Exported column column #94 as pre-sorted
+I1205 16:32:30.746061  761280 dataset_cache_worker.cc:445] Done exporting column #6 with 5297/246009 unique values.
+I1205 16:32:30.747179  761462 dataset_cache_worker.cc:445] Done exporting column #62 with 30/246009 unique values.
+I1205 16:32:30.747621  761538 dataset_cache_worker.cc:388] Save sorted numerical values [column #99]
+I1205 16:32:30.748733  761535 dataset_cache_worker.cc:388] Save sorted numerical values [column #96]
+I1205 16:32:30.748941  761535 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #96]
+I1205 16:32:30.748992  761535 dataset_cache_worker.cc:433] Exported column column #96 as pre-sorted
+I1205 16:32:30.747862  761538 dataset_cache_worker.cc:416] Found 1/246009 unique values on numerical [column #99]
+I1205 16:32:30.751493  761538 dataset_cache_worker.cc:433] Exported column column #99 as pre-sorted
+I1205 16:32:30.751584  761414 dataset_cache_worker.cc:445] Done exporting column #54 with 373/246009 unique values.
+I1205 16:32:30.758397  761469 dataset_cache_worker.cc:445] Done exporting column #69 with 3173/246009 unique values.
+I1205 16:32:30.759879  761593 dataset_cache_worker.cc:445] Done exporting column #114 with 5/246009 unique values.
+I1205 16:32:30.760056  761278 dataset_cache_worker.cc:445] Done exporting column #4 with 12/246009 unique values.
+I1205 16:32:30.760690  761466 dataset_cache_worker.cc:445] Done exporting column #66 with 719/246009 unique values.
+I1205 16:32:30.765663  761465 dataset_cache_worker.cc:445] Done exporting column #65 with 3445/246009 unique values.
+I1205 16:32:30.769394  761532 dataset_cache_worker.cc:445] Done exporting column #91 with 31/246009 unique values.
+I1205 16:32:30.774691  761344 dataset_cache_worker.cc:445] Done exporting column #24 with 1/246009 unique values.
+I1205 16:32:30.775263  761411 dataset_cache_worker.cc:445] Done exporting column #51 with 3402/246009 unique values.
+I1205 16:32:30.777726  761275 dataset_cache_worker.cc:445] Done exporting column #1 with 2/246009 unique values.
+I1205 16:32:30.778167  761352 dataset_cache_worker.cc:445] Done exporting column #32 with 1/246009 unique values.
+I1205 16:32:30.779367  761355 dataset_cache_worker.cc:445] Done exporting column #35 with 1/246009 unique values.
+I1205 16:32:30.782251  761472 dataset_cache_worker.cc:445] Done exporting column #72 with 238/246009 unique values.
+I1205 16:32:30.783525  761402 dataset_cache_worker.cc:445] Done exporting column #42 with 2252/246009 unique values.
+I1205 16:32:30.787529  761403 dataset_cache_worker.cc:445] Done exporting column #43 with 3699/246009 unique values.
+I1205 16:32:30.792898  761284 dataset_cache_worker.cc:445] Done exporting column #10 with 7/246009 unique values.
+I1205 16:32:30.794193  761460 dataset_cache_worker.cc:445] Done exporting column #60 with 2996/246009 unique values.
+I1205 16:32:30.795366  761410 dataset_cache_worker.cc:445] Done exporting column #50 with 288/246009 unique values.
+I1205 16:32:30.796862  761293 dataset_cache_worker.cc:445] Done exporting column #19 with 62/246009 unique values.
+I1205 16:32:30.797240  761586 dataset_cache_worker.cc:445] Done exporting column #107 with 1/246009 unique values.
+I1205 16:32:30.797687  761350 dataset_cache_worker.cc:445] Done exporting column #30 with 6/246009 unique values.
+I1205 16:32:30.798662  761345 dataset_cache_worker.cc:445] Done exporting column #25 with 1/246009 unique values.
+I1205 16:32:30.799127  761356 dataset_cache_worker.cc:445] Done exporting column #36 with 1/246009 unique values.
+I1205 16:32:30.801862  761467 dataset_cache_worker.cc:445] Done exporting column #67 with 5167/246009 unique values.
+I1205 16:32:30.802727  761405 dataset_cache_worker.cc:445] Done exporting column #45 with 149/246009 unique values.
+I1205 16:32:30.802890  761536 dataset_cache_worker.cc:445] Done exporting column #97 with 1/246009 unique values.
+I1205 16:32:30.805688  761525 dataset_cache_worker.cc:445] Done exporting column #83 with 3157/246009 unique values.
+I1205 16:32:30.806566  761473 dataset_cache_worker.cc:445] Done exporting column #73 with 150/246009 unique values.
+I1205 16:32:30.807799  761412 dataset_cache_worker.cc:445] Done exporting column #52 with 1797/246009 unique values.
+I1205 16:32:30.810036  761407 dataset_cache_worker.cc:445] Done exporting column #47 with 251/246009 unique values.
+I1205 16:32:30.812308  761353 dataset_cache_worker.cc:445] Done exporting column #33 with 1/246009 unique values.
+I1205 16:32:30.814305  761279 dataset_cache_worker.cc:445] Done exporting column #5 with 2181/246009 unique values.
+I1205 16:32:30.814920  761477 dataset_cache_worker.cc:445] Done exporting column #77 with 49/246009 unique values.
+I1205 16:32:30.815285  761342 dataset_cache_worker.cc:445] Done exporting column #22 with 1/246009 unique values.
+I1205 16:32:30.815791  761285 dataset_cache_worker.cc:445] Done exporting column #11 with 4/246009 unique values.
+I1205 16:32:30.817507  761406 dataset_cache_worker.cc:445] Done exporting column #46 with 3042/246009 unique values.
+I1205 16:32:30.818595  761589 dataset_cache_worker.cc:445] Done exporting column #110 with 1/246009 unique values.
+I1205 16:32:30.818799  761592 dataset_cache_worker.cc:445] Done exporting column #113 with 1/246009 unique values.
+I1205 16:32:30.819797  761343 dataset_cache_worker.cc:445] Done exporting column #23 with 1/246009 unique values.
+I1205 16:32:30.821595  761413 dataset_cache_worker.cc:445] Done exporting column #53 with 5064/246009 unique values.
+I1205 16:32:30.822584  761419 dataset_cache_worker.cc:445] Done exporting column #59 with 153/246009 unique values.
+I1205 16:32:30.823113  761474 dataset_cache_worker.cc:445] Done exporting column #74 with 3069/246009 unique values.
+I1205 16:32:30.823700  761520 dataset_cache_worker.cc:445] Done exporting column #80 with 1073/246009 unique values.
+I1205 16:32:30.824255  761358 dataset_cache_worker.cc:445] Done exporting column #38 with 57/246009 unique values.
+I1205 16:32:30.825115  761464 dataset_cache_worker.cc:445] Done exporting column #64 with 25/246009 unique values.
+I1205 16:32:30.826017  761404 dataset_cache_worker.cc:445] Done exporting column #44 with 272/246009 unique values.
+I1205 16:32:30.827159  761401 dataset_cache_worker.cc:445] Done exporting column #41 with 805/246009 unique values.
+I1205 16:32:30.828231  761283 dataset_cache_worker.cc:445] Done exporting column #9 with 6/246009 unique values.
+I1205 16:32:30.829090  761409 dataset_cache_worker.cc:445] Done exporting column #49 with 385/246009 unique values.
+I1205 16:32:30.830011  761292 dataset_cache_worker.cc:445] Done exporting column #18 with 6141/246009 unique values.
+I1205 16:32:30.834690  761400 dataset_cache_worker.cc:445] Done exporting column #40 with 108837/246009 unique values.
+I1205 16:32:30.836873  761524 dataset_cache_worker.cc:445] Done exporting column #82 with 209/246009 unique values.
+I1205 16:32:30.837468  761289 dataset_cache_worker.cc:445] Done exporting column #15 with 17418/246009 unique values.
+I1205 16:32:30.839439  761587 dataset_cache_worker.cc:445] Done exporting column #108 with 1/246009 unique values.
+I1205 16:32:30.840233  761341 dataset_cache_worker.cc:445] Done exporting column #21 with 1/246009 unique values.
+I1205 16:32:30.840737  761582 dataset_cache_worker.cc:445] Done exporting column #103 with 1/246009 unique values.
+I1205 16:32:30.841722  761479 dataset_cache_worker.cc:445] Done exporting column #79 with 3443/246009 unique values.
+I1205 16:32:30.842523  761346 dataset_cache_worker.cc:445] Done exporting column #26 with 17/246009 unique values.
+I1205 16:32:30.843895  761470 dataset_cache_worker.cc:445] Done exporting column #71 with 3690/246009 unique values.
+I1205 16:32:30.844727  761287 dataset_cache_worker.cc:445] Done exporting column #13 with 5/246009 unique values.
+I1205 16:32:30.845485  761539 dataset_cache_worker.cc:445] Done exporting column #100 with 1/246009 unique values.
+I1205 16:32:30.845891  761354 dataset_cache_worker.cc:445] Done exporting column #34 with 1/246009 unique values.
+I1205 16:32:30.847443  761595 dataset_cache_worker.cc:445] Done exporting column #116 with 9/246009 unique values.
+I1205 16:32:30.848502  761533 dataset_cache_worker.cc:445] Done exporting column #92 with 8/246009 unique values.
+I1205 16:32:30.848974  761418 dataset_cache_worker.cc:445] Done exporting column #58 with 212/246009 unique values.
+I1205 16:32:30.851304  761594 dataset_cache_worker.cc:445] Done exporting column #115 with 9/246009 unique values.
+I1205 16:32:30.852386  761596 dataset_cache_worker.cc:445] Done exporting column #117 with 23/246009 unique values.
+I1205 16:32:30.853617  761590 dataset_cache_worker.cc:445] Done exporting column #111 with 1/246009 unique values.
+I1205 16:32:30.854445  761276 dataset_cache_worker.cc:445] Done exporting column #95 with 1/246009 unique values.
+I1205 16:32:30.854817  761417 dataset_cache_worker.cc:445] Done exporting column #57 with 3759/246009 unique values.
+I1205 16:32:30.855523  761476 dataset_cache_worker.cc:445] Done exporting column #76 with 46/246009 unique values.
+I1205 16:32:30.856213  761282 dataset_cache_worker.cc:445] Done exporting column #8 with 906/246009 unique values.
+I1205 16:32:30.858303  761583 dataset_cache_worker.cc:445] Done exporting column #104 with 1/246009 unique values.
+I1205 16:32:30.858882  761580 dataset_cache_worker.cc:445] Done exporting column #101 with 1/246009 unique values.
+I1205 16:32:30.860462  761281 dataset_cache_worker.cc:445] Done exporting column #7 with 13116/246009 unique values.
+I1205 16:32:30.862973  761531 dataset_cache_worker.cc:445] Done exporting column #90 with 8/246009 unique values.
+I1205 16:32:30.863411  761288 dataset_cache_worker.cc:445] Done exporting column #14 with 80/246009 unique values.
+I1205 16:32:30.864815  761461 dataset_cache_worker.cc:445] Done exporting column #61 with 26/246009 unique values.
+I1205 16:32:30.865463  761291 dataset_cache_worker.cc:445] Done exporting column #17 with 15408/246009 unique values.
+I1205 16:32:30.866965  761581 dataset_cache_worker.cc:445] Done exporting column #102 with 1/246009 unique values.
+I1205 16:32:30.868054  761468 dataset_cache_worker.cc:445] Done exporting column #68 with 164/246009 unique values.
+I1205 16:32:30.868504  761591 dataset_cache_worker.cc:445] Done exporting column #112 with 1/246009 unique values.
+I1205 16:32:30.869509  761286 dataset_cache_worker.cc:445] Done exporting column #12 with 5/246009 unique values.
+I1205 16:32:30.870042  761527 dataset_cache_worker.cc:445] Done exporting column #86 with 4987/246009 unique values.
+I1205 16:32:30.870515  761534 dataset_cache_worker.cc:445] Done exporting column #93 with 3734/246009 unique values.
+I1205 16:32:30.871887  761348 dataset_cache_worker.cc:445] Done exporting column #28 with 2/246009 unique values.
+I1205 16:32:30.873442  761588 dataset_cache_worker.cc:445] Done exporting column #109 with 1/246009 unique values.
+I1205 16:32:30.873793  761585 dataset_cache_worker.cc:445] Done exporting column #106 with 1/246009 unique values.
+I1205 16:32:30.873995  761526 dataset_cache_worker.cc:445] Done exporting column #94 with 1/246009 unique values.
+I1205 16:32:30.874470  761463 dataset_cache_worker.cc:445] Done exporting column #63 with 25/246009 unique values.
+I1205 16:32:30.875026  761537 dataset_cache_worker.cc:445] Done exporting column #98 with 1/246009 unique values.
+I1205 16:32:30.875523  761523 dataset_cache_worker.cc:445] Done exporting column #84 with 3/246009 unique values.
+I1205 16:32:30.875733  761521 dataset_cache_worker.cc:445] Done exporting column #81 with 5142/246009 unique values.
+I1205 16:32:30.876075  761478 dataset_cache_worker.cc:445] Done exporting column #78 with 47/246009 unique values.
+I1205 16:32:30.876802  761475 dataset_cache_worker.cc:445] Done exporting column #75 with 46/246009 unique values.
+I1205 16:32:30.877258  761522 dataset_cache_worker.cc:445] Done exporting column #85 with 2/246009 unique values.
+I1205 16:32:30.877572  761351 dataset_cache_worker.cc:445] Done exporting column #31 with 23/246009 unique values.
+I1205 16:32:30.878639  761530 dataset_cache_worker.cc:445] Done exporting column #89 with 32/246009 unique values.
+I1205 16:32:30.878973  761584 dataset_cache_worker.cc:445] Done exporting column #105 with 1/246009 unique values.
+I1205 16:32:30.879734  761340 dataset_cache_worker.cc:445] Done exporting column #20 with 1/246009 unique values.
+I1205 16:32:30.880540  761359 dataset_cache_worker.cc:445] Done exporting column #39 with 94437/246009 unique values.
+I1205 16:32:30.881016  761538 dataset_cache_worker.cc:445] Done exporting column #99 with 1/246009 unique values.
+I1205 16:32:30.881240  761528 dataset_cache_worker.cc:445] Done exporting column #87 with 6/246009 unique values.
+I1205 16:32:30.881758  761408 dataset_cache_worker.cc:445] Done exporting column #48 with 277/246009 unique values.
+I1205 16:32:30.882250  761529 dataset_cache_worker.cc:445] Done exporting column #88 with 1/246009 unique values.
+I1205 16:32:30.883078  761535 dataset_cache_worker.cc:445] Done exporting column #96 with 1/246009 unique values.
+I1205 16:32:30.883140  761415 dataset_cache_worker.cc:445] Done exporting column #55 with 3137/246009 unique values.
+I1205 16:32:30.883626  761597 dataset_cache_worker.cc:445] Done exporting column #118 with 11/246009 unique values.
+I1205 16:32:30.884057  761598 dataset_cache_worker.cc:445] Done exporting column #119 with 24/246009 unique values.
+I1205 16:32:30.885223  755224 multi_thread.cc:129] Release workers
+I1205 16:32:30.967883  755224 dataset_cache.cc:302] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 121 / 121 features
+Columns by type
+	 column-type: CATEGORICAL count: 1
+	 column-type: NUMERICAL count: 120
+Numerical columns:
+	Mean number of unique values: 2936
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.608333 (73)
+	Ratio of numerical columns with <=16k values: 0.975 (117)
+	Mean number of unique values for discretized columns: nan
+
+I1205 16:32:30.967989  755224 dataset_cache.cc:303] Dataset cache created in 3.867730562s
+I1205 16:32:30.969290  755224 load_balancer.cc:113] Create load balancer:
+Features(120):
+	#0 worker:7 score:5
+	#1 worker:6 score:5
+	#2 worker:5 score:5
+	#3 worker:4 score:5
+	#4 worker:3 score:5
+	#5 worker:2 score:5
+	#6 worker:1 score:5
+	#7 worker:0 score:5
+	#8 worker:15 score:5
+	#9 worker:14 score:5
+	#10 worker:13 score:5
+	#11 worker:12 score:5
+	#12 worker:11 score:5
+	#13 worker:10 score:5
+	#14 worker:9 score:5
+	#15 worker:8 score:5
+	#16 worker:7 score:5
+	#17 worker:6 score:5
+	#18 worker:5 score:5
+	#19 worker:4 score:5
+	#20 worker:3 score:5
+	#21 worker:2 score:5
+	#22 worker:1 score:5
+	#23 worker:0 score:5
+	#24 worker:15 score:5
+	#25 worker:14 score:5
+	#26 worker:13 score:5
+	#27 worker:12 score:5
+	#28 worker:11 score:5
+	#29 worker:10 score:5
+	#30 worker:9 score:5
+	#31 worker:8 score:5
+	#32 worker:7 score:5
+	#33 worker:6 score:5
+	#34 worker:5 score:5
+	#35 worker:4 score:5
+	#36 worker:3 score:5
+	#37 worker:2 score:5
+	#38 worker:1 score:5
+	#39 worker:0 score:5
+	#40 worker:15 score:5
+	#41 worker:14 score:5
+	#42 worker:13 score:5
+	#43 worker:12 score:5
+	#44 worker:11 score:5
+	#45 worker:10 score:5
+	#46 worker:9 score:5
+	#47 worker:8 score:5
+	#48 worker:7 score:5
+	#49 worker:6 score:5
+	#50 worker:5 score:5
+	#51 worker:4 score:5
+	#52 worker:3 score:5
+	#53 worker:2 score:5
+	#54 worker:1 score:5
+	#55 worker:0 score:5
+	#56 worker:15 score:5
+	#57 worker:14 score:5
+	#58 worker:13 score:5
+	#59 worker:12 score:5
+	#60 worker:11 score:5
+	#61 worker:10 score:5
+	#62 worker:9 score:5
+	#63 worker:8 score:5
+	#64 worker:7 score:5
+	#65 worker:6 score:5
+	#66 worker:5 score:5
+	#67 worker:4 score:5
+	#68 worker:3 score:5
+	#69 worker:2 score:5
+	#70 worker:1 score:5
+	#71 worker:0 score:5
+	#72 worker:15 score:5
+	#73 worker:14 score:5
+	#74 worker:13 score:5
+	#75 worker:12 score:5
+	#76 worker:11 score:5
+	#77 worker:10 score:5
+	#78 worker:9 score:5
+	#79 worker:8 score:5
+	#80 worker:7 score:5
+	#81 worker:6 score:5
+	#82 worker:5 score:5
+	#83 worker:4 score:5
+	#84 worker:3 score:5
+	#85 worker:2 score:5
+	#86 worker:1 score:5
+	#87 worker:0 score:5
+	#88 worker:15 score:5
+	#89 worker:14 score:5
+	#90 worker:13 score:5
+	#91 worker:12 score:5
+	#92 worker:11 score:5
+	#93 worker:10 score:5
+	#94 worker:9 score:5
+	#95 worker:8 score:5
+	#96 worker:7 score:5
+	#97 worker:6 score:5
+	#98 worker:5 score:5
+	#99 worker:4 score:5
+	#100 worker:3 score:5
+	#101 worker:2 score:5
+	#102 worker:1 score:5
+	#103 worker:0 score:5
+	#104 worker:15 score:5
+	#105 worker:14 score:5
+	#106 worker:13 score:5
+	#107 worker:12 score:5
+	#108 worker:11 score:5
+	#109 worker:10 score:5
+	#110 worker:9 score:5
+	#111 worker:8 score:5
+	#112 worker:7 score:5
+	#113 worker:6 score:5
+	#114 worker:5 score:5
+	#115 worker:4 score:5
+	#116 worker:3 score:5
+	#117 worker:2 score:5
+	#118 worker:1 score:5
+	#119 worker:0 score:5
+
+Workers(16):
+	#0 measure:0 features(8): 119 103 87 71 55 39 23 7
+	#1 measure:0 features(8): 118 102 86 70 54 38 22 6
+	#2 measure:0 features(8): 117 101 85 69 53 37 21 5
+	#3 measure:0 features(8): 116 100 84 68 52 36 20 4
+	#4 measure:0 features(8): 115 99 83 67 51 35 19 3
+	#5 measure:0 features(8): 114 98 82 66 50 34 18 2
+	#6 measure:0 features(8): 113 97 81 65 49 33 17 1
+	#7 measure:0 features(8): 112 96 80 64 48 32 16 0
+	#8 measure:0 features(7): 111 95 79 63 47 31 15
+	#9 measure:0 features(7): 110 94 78 62 46 30 14
+	#10 measure:0 features(7): 109 93 77 61 45 29 13
+	#11 measure:0 features(7): 108 92 76 60 44 28 12
+	#12 measure:0 features(7): 107 91 75 59 43 27 11
+	#13 measure:0 features(7): 106 90 74 58 42 26 10
+	#14 measure:0 features(7): 105 89 73 57 41 25 9
+	#15 measure:0 features(7): 104 88 72 56 40 24 8
+Maximum features per workers: 9
+
+I1205 16:32:30.969520  755224 multi_thread.cc:189] Initialize manager with 7904 bytes welcome blob and 16 workers
+I1205 16:32:30.969638  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 8 / 121 feature(s) and 246009 example(s)
+I1205 16:32:30.969644  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:30.970942  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:30.978570  755224 dataset_cache_reader.cc:753] Features loaded in memory in 7.568812ms for 15 MB
+I1205 16:32:30.978663  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 8 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 8
+Numerical columns:
+	Mean number of unique values: 14301
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.5 (4)
+	Ratio of numerical columns with <=16k values: 0.875 (7)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 8
+
+I1205 16:32:30.978683  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 9.078232ms
+I1205 16:32:30.982224  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 8 / 121 feature(s) and 246009 example(s)
+I1205 16:32:30.982261  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:30.983415  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:30.994494  755224 dataset_cache_reader.cc:753] Features loaded in memory in 11.045593ms for 15 MB
+I1205 16:32:30.994583  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 8 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 8
+Numerical columns:
+	Mean number of unique values: 1481
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.5 (4)
+	Ratio of numerical columns with <=16k values: 1 (8)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 8
+
+I1205 16:32:30.994601  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 12.503486ms
+I1205 16:32:30.998063  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 8 / 121 feature(s) and 246009 example(s)
+I1205 16:32:30.998127  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:30.999096  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.009509  755224 dataset_cache_reader.cc:753] Features loaded in memory in 10.369659ms for 15 MB
+I1205 16:32:31.009624  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 8 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 8
+Numerical columns:
+	Mean number of unique values: 1305
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.625 (5)
+	Ratio of numerical columns with <=16k values: 1 (8)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 8
+
+I1205 16:32:31.009647  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 11.732229ms
+I1205 16:32:31.013594  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 8 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.013678  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.014719  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.021746  755224 dataset_cache_reader.cc:753] Features loaded in memory in 6.980916ms for 15 MB
+I1205 16:32:31.021827  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 8 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 8
+Numerical columns:
+	Mean number of unique values: 248
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.75 (6)
+	Ratio of numerical columns with <=16k values: 1 (8)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 8
+
+I1205 16:32:31.021846  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 8.439059ms
+I1205 16:32:31.025423  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 8 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.025452  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.026392  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.036528  755224 dataset_cache_reader.cc:753] Features loaded in memory in 10.112944ms for 15 MB
+I1205 16:32:31.036560  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 8 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 8
+Numerical columns:
+	Mean number of unique values: 1475
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.625 (5)
+	Ratio of numerical columns with <=16k values: 1 (8)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 8
+
+I1205 16:32:31.036579  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 11.332935ms
+I1205 16:32:31.039988  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 8 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.040008  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.040967  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.046592  755224 dataset_cache_reader.cc:753] Features loaded in memory in 5.607432ms for 15 MB
+I1205 16:32:31.046649  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 8 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 8
+Numerical columns:
+	Mean number of unique values: 920
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.5 (4)
+	Ratio of numerical columns with <=16k values: 1 (8)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 8
+
+I1205 16:32:31.046671  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 6.759089ms
+I1205 16:32:31.050189  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 8 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.050211  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.051134  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.059472  755224 dataset_cache_reader.cc:753] Features loaded in memory in 8.317277ms for 15 MB
+I1205 16:32:31.059564  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 8 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 8
+Numerical columns:
+	Mean number of unique values: 3048
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.5 (4)
+	Ratio of numerical columns with <=16k values: 1 (8)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 8
+
+I1205 16:32:31.059587  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 9.483753ms
+I1205 16:32:31.062974  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 8 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.063032  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.063928  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.071739  755224 dataset_cache_reader.cc:753] Features loaded in memory in 7.77791ms for 15 MB
+I1205 16:32:31.071775  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 8 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 8
+Numerical columns:
+	Mean number of unique values: 1682
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.625 (5)
+	Ratio of numerical columns with <=16k values: 1 (8)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 8
+
+I1205 16:32:31.071791  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 8.943371ms
+I1205 16:32:31.075292  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 7 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.075394  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.076257  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.085077  755224 dataset_cache_reader.cc:753] Features loaded in memory in 8.805421ms for 13 MB
+I1205 16:32:31.085118  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 7 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 7
+Numerical columns:
+	Mean number of unique values: 3023
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.571429 (4)
+	Ratio of numerical columns with <=16k values: 0.857143 (6)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 7
+
+I1205 16:32:31.085137  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 9.937652ms
+I1205 16:32:31.089458  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 7 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.089505  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.090483  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.099611  755224 dataset_cache_reader.cc:753] Features loaded in memory in 9.105859ms for 13 MB
+I1205 16:32:31.099686  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 7 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 7
+Numerical columns:
+	Mean number of unique values: 458
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.857143 (6)
+	Ratio of numerical columns with <=16k values: 1 (7)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 7
+
+I1205 16:32:31.099704  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 10.419095ms
+I1205 16:32:31.103256  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 7 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.103363  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.104406  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.114993  755224 dataset_cache_reader.cc:753] Features loaded in memory in 10.553369ms for 13 MB
+I1205 16:32:31.115083  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 7 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 7
+Numerical columns:
+	Mean number of unique values: 566
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.714286 (5)
+	Ratio of numerical columns with <=16k values: 1 (7)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 7
+
+I1205 16:32:31.115104  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 12.036111ms
+I1205 16:32:31.118859  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 7 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.118909  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.119867  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.130101  755224 dataset_cache_reader.cc:753] Features loaded in memory in 10.209987ms for 13 MB
+I1205 16:32:31.130173  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 7 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 7
+Numerical columns:
+	Mean number of unique values: 475
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.714286 (5)
+	Ratio of numerical columns with <=16k values: 1 (7)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 7
+
+I1205 16:32:31.130189  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 11.489056ms
+I1205 16:32:31.133495  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 7 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.133554  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.134298  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.141241  755224 dataset_cache_reader.cc:753] Features loaded in memory in 6.934729ms for 13 MB
+I1205 16:32:31.141348  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 7 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 7
+Numerical columns:
+	Mean number of unique values: 564
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.714286 (5)
+	Ratio of numerical columns with <=16k values: 1 (7)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 7
+
+I1205 16:32:31.141369  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 7.979816ms
+I1205 16:32:31.144789  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 7 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.144839  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.145839  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.152523  755224 dataset_cache_reader.cc:753] Features loaded in memory in 6.65472ms for 13 MB
+I1205 16:32:31.152590  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 7 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 7
+Numerical columns:
+	Mean number of unique values: 795
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.571429 (4)
+	Ratio of numerical columns with <=16k values: 1 (7)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 7
+
+I1205 16:32:31.152608  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 7.932719ms
+I1205 16:32:31.156263  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 7 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.156307  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.157110  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.166022  755224 dataset_cache_reader.cc:753] Features loaded in memory in 8.88855ms for 13 MB
+I1205 16:32:31.166112  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 7 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 7
+Numerical columns:
+	Mean number of unique values: 679
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.571429 (4)
+	Ratio of numerical columns with <=16k values: 1 (7)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 7
+
+I1205 16:32:31.166131  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 9.968703ms
+I1205 16:32:31.169736  755224 dataset_cache_reader.cc:156] Create dataset cache reader on 7 / 121 feature(s) and 246009 example(s)
+I1205 16:32:31.169800  755224 dataset_cache_reader.cc:177] Loading labels in memory
+I1205 16:32:31.170840  755224 dataset_cache_reader.cc:711] Loading features in memory
+I1205 16:32:31.181470  755224 dataset_cache_reader.cc:753] Features loaded in memory in 10.600557ms for 13 MB
+I1205 16:32:31.181569  755224 dataset_cache_reader.cc:253] Dataset cache meta-data:
+Number of columns: 121
+Number of examples: 246009
+Statistics on 7 / 121 features
+Columns by type
+	 column-type: NUMERICAL count: 7
+Numerical columns:
+	Mean number of unique values: 15818
+	Ratio of discretized numerical columns: 0 (0)
+	Ratio of numerical columns with <=100 values: 0.428571 (3)
+	Ratio of numerical columns with <=16k values: 0.857143 (6)
+	Mean number of unique values for discretized columns: nan
+Number of loaded columns: 7
+
+I1205 16:32:31.181591  755224 dataset_cache_reader.cc:254] Dataset cache reader created in 11.967219ms
+I1205 16:32:31.185992  755224 distributed_gradient_boosted_trees.cc:1858] 	Loading dataset in workers 1 / 16 [duration: 154.048us]
+I1205 16:32:31.187093  755224 distributed_gradient_boosted_trees.cc:1863] All workers ready to train in 1.224317ms
+I1205 16:32:31.187474  755224 distributed_gradient_boosted_trees.cc:655] Asking one worker for the initial label statistics
+I1205 16:32:31.188312  755224 distributed_gradient_boosted_trees.cc:659] Training dataset label statistics:
+goo.gle/debugproto    
+num_examples: 246009
+classification {
+  labels {
+    counts: 0
+    counts: 226149
+    counts: 19860
+    sum: 246009
+  }
+}
+
+I1205 16:32:31.198656  755224 distributed_gradient_boosted_trees.cc:691] Start tree training
+I1205 16:32:31.572486  755224 distributed_gradient_boosted_trees.cc:969] num-trees:1/300 train-loss:0.550537 train-accuracy:0.919271 time-per-iter-{avg,last}:373.80084ms 373.80084ms last-{min,median,max}-split-time:29.751046ms 36.186587ms 56.094266ms last-{slowest,fastest}-worker:5 9 mean-{min,median,max}-split-time:30.3341495ms 45.676887ms 60.2456805ms
+		GetLabelStatistics: avg:824.245us count:1
+		SetInitialPredictions: avg:9.92574ms count:1
+		StartNewIter: avg:8.382963ms count:1
+		FindSplits: avg:60.3459155ms count:5
+		EvaluateSplits: avg:4.9744815ms count:5
+		ShareSplits: avg:7.23089ms count:5
+		EndIter: avg:2.017466ms count:1
+		StartTraining: avg:1.259248ms count:1
+Balancer: workers:16 features:120 measures:5 pending-order:false max-features-per-workers:9 rebalance-with-change:0/0 total_num_changes:0 feature-loading-time:0.00872086 feature-loading-time:0.00872086
+I1205 16:33:01.776807  755224 distributed_gradient_boosted_trees.cc:969] num-trees:86/300 train-loss:0.476144 train-accuracy:0.921023 time-per-iter-{avg,last}:355.56324325ms 634.284104ms last-{min,median,max}-split-time:28.689552ms 40.818424ms 89.960634ms last-{slowest,fastest}-worker:14 7 mean-{min,median,max}-split-time:24.68208575ms 34.79253725ms 55.67185775ms
+		GetLabelStatistics: avg:824.245us count:1
+		SetInitialPredictions: avg:9.92574ms count:1
+		StartNewIter: avg:6.92535475ms count:86
+		FindSplits: avg:55.8874565ms count:430
+		EvaluateSplits: avg:4.4833585ms count:430
+		ShareSplits: avg:8.4750065ms count:430
+		EndIter: avg:3.153798ms count:86
+		StartTraining: avg:1.259248ms count:1
+Balancer: workers:16 features:120 measures:430 pending-order:false max-features-per-workers:9 rebalance-with-change:0/0 total_num_changes:0 feature-loading-time:0.00872086 feature-loading-time:0.00872086
+I1205 16:33:32.202794  755224 distributed_gradient_boosted_trees.cc:969] num-trees:164/300 train-loss:0.464268 train-accuracy:0.921983 time-per-iter-{avg,last}:371.97775175ms 492.454523ms last-{min,median,max}-split-time:28.795245ms 64.975123ms 93.834598ms last-{slowest,fastest}-worker:7 10 mean-{min,median,max}-split-time:24.84149925ms 35.720071ms 58.86462175ms
+		GetLabelStatistics: avg:824.245us count:1
+		SetInitialPredictions: avg:9.92574ms count:1
+		StartNewIter: avg:7.179586ms count:164
+		FindSplits: avg:59.093945ms count:820
+		EvaluateSplits: avg:4.377927ms count:820
+		ShareSplits: avg:8.55805725ms count:820
+		EndIter: avg:3.353642ms count:164
+		StartTraining: avg:1.259248ms count:1
+Balancer: workers:16 features:120 measures:820 pending-order:false max-features-per-workers:9 rebalance-with-change:0/0 total_num_changes:0 feature-loading-time:0.00872086 feature-loading-time:0.00872086
+I1205 16:34:02.288463  755224 distributed_gradient_boosted_trees.cc:969] num-trees:240/300 train-loss:0.455011 train-accuracy:0.922962 time-per-iter-{avg,last}:379.541948ms 585.313086ms last-{min,median,max}-split-time:30.033158ms 43.964157ms 135.941446ms last-{slowest,fastest}-worker:1 9 mean-{min,median,max}-split-time:25.23854475ms 36.449642ms 60.25706325ms
+		GetLabelStatistics: avg:824.245us count:1
+		SetInitialPredictions: avg:9.92574ms count:1
+		StartNewIter: avg:7.17245675ms count:240
+		FindSplits: avg:60.48910625ms count:1200
+		EvaluateSplits: avg:4.36998875ms count:1200
+		ShareSplits: avg:8.65172825ms count:1200
+		EndIter: avg:3.52127375ms count:240
+		StartTraining: avg:1.259248ms count:1
+Balancer: workers:16 features:120 measures:1200 pending-order:false max-features-per-workers:9 rebalance-with-change:0/0 total_num_changes:0 feature-loading-time:0.00872086 feature-loading-time:0.00872086
+I1205 16:34:25.250237  755224 distributed_gradient_boosted_trees.cc:774] Training done. Final model: num-trees:300/300 train-loss:0.448554 train-accuracy:0.923682 time-per-iter-{avg,last}:380.172258ms 343.187729ms last-{min,median,max}-split-time:37.110618ms 45.951136ms 59.577305ms last-{slowest,fastest}-worker:9 12 mean-{min,median,max}-split-time:25.62759225ms 36.8837175ms 60.416417ms
+		GetLabelStatistics: avg:824.245us count:1
+		SetInitialPredictions: avg:9.92574ms count:1
+		StartNewIter: avg:7.13201825ms count:300
+		FindSplits: avg:60.648721ms count:1500
+		EvaluateSplits: avg:4.34868925ms count:1500
+		ShareSplits: avg:8.64860825ms count:1500
+		EndIter: avg:3.52296675ms count:300
+		StartTraining: avg:1.259248ms count:1
+Balancer: workers:16 features:120 measures:1500 pending-order:false max-features-per-workers:9 rebalance-with-change:0/0 total_num_changes:0 feature-loading-time:0.00872086 feature-loading-time:0.00872086
+I1205 16:34:25.251030  755224 multi_thread.cc:129] Release workers
+I1205 16:34:25.251542  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.257662  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.262848  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.272139  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.274884  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.279178  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.284716  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.288628  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.291725  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.294649  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.296722  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.298912  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.302599  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.316864  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.323717  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.328875  755224 worker.cc:544] Done called on the worker (0 running requests)
+I1205 16:34:25.386818  755224 train_distributed_gbt.cc:423] Training (incl. cache creation) took 1m58.2871579s split_axis=SPARSE_OBLIQUE
+I1205 16:34:25.413766  755224 train_distributed_gbt.cc:429] Model saved to /home/ubuntu/results/2026-12-05_categorical_nan_mode_fix_reruns/wide/kdd28_hao/seed3/distacc/models/hcdr_main__f1__16_SPO
+I1205 16:34:25.416184  755224 vertical_dataset_io.cc:82] 100 examples scanned.
+I1205 16:34:26.316933  755224 vertical_dataset_io.cc:91] 61502 examples read. Memory: usage:29MB allocated:29MB. 0 (0%) examples have been skipped.
+I1205 16:34:26.331607  755224 decision_forest.cc:817] Model loaded with 300 root(s), 14424 node(s), and 120 input feature(s).
+I1205 16:34:26.331711  755224 abstract_model.cc:1500] Engine "GradientBoostedTreesGeneric" built
+I1205 16:34:26.719984  755224 metric.cc:1394] Computing confidence intervals of evaluation metrics with bootstrapping for label #1.
+I1205 16:34:31.708460  755224 metric.cc:1394] Computing confidence intervals of evaluation metrics with bootstrapping for label #2.
+I1205 16:34:36.469162  755224 train_distributed_gbt.cc:440] Evaluation:
+Number of predictions (without weights): 61502
+Number of predictions (with weights): 61502
+Task: CLASSIFICATION
+Label: label
+
+Accuracy: 0.919352  CI95[W][0.917523 0.921152]
+LogLoss: : 0.248385
+ErrorRate: : 0.0806478
+
+Default Accuracy: : 0.919271
+Default LogLoss: : 0.280546
+Default ErrorRate: : 0.0807291
+
+Confusion Table:
+truth\prediction
+           0    1
+    0  56402  135
+    1   4825  140
+Total: 61502
+
+  "0" vs. the others
+    auc: 0.751594  CI95[H][0.745747 0.757441] CI95[B][0.744596 0.758197]
+    p/r-auc: 0.968135  CI95[L][0.966655 0.969552] CI95[B][0.966533 0.969635]
+    ap: 0.968134   CI95[B][0.966531 0.969634]
+
+  "1" vs. the others
+    auc: 0.751594  CI95[H][0.743562 0.759625] CI95[B][0.744818 0.758353]
+    p/r-auc: 0.233109  CI95[L][0.221556 0.245076] CI95[B][0.222619 0.244918]
+    ap: 0.232932   CI95[B][0.222255 0.244568]
+
+
+W1205 16:34:36.491141  755224 gradient_boosted_trees.cc:661] Validation evaluation not available for the Gradient Boosted Tree model as no validation dataset was provided for training (i.e. validation_set_ratio == 0).
+I1205 16:34:36.470366  755224 train_distributed_gbt.cc:442] Model:
+Type: "GRADIENT_BOOSTED_TREES"
+Task: CLASSIFICATION
+Label: "label"
+
+Input Features (120):
+	NAME_CONTRACT_TYPE
+	CODE_GENDER
+	FLAG_OWN_CAR
+	FLAG_OWN_REALTY
+	CNT_CHILDREN
+	AMT_INCOME_TOTAL
+	AMT_CREDIT
+	AMT_ANNUITY
+	AMT_GOODS_PRICE
+	NAME_TYPE_SUITE
+	NAME_INCOME_TYPE
+	NAME_EDUCATION_TYPE
+	NAME_FAMILY_STATUS
+	NAME_HOUSING_TYPE
+	REGION_POPULATION_RELATIVE
+	DAYS_BIRTH
+	DAYS_EMPLOYED
+	DAYS_REGISTRATION
+	DAYS_ID_PUBLISH
+	OWN_CAR_AGE
+	FLAG_MOBIL
+	FLAG_EMP_PHONE
+	FLAG_WORK_PHONE
+	FLAG_CONT_MOBILE
+	FLAG_PHONE
+	FLAG_EMAIL
+	OCCUPATION_TYPE
+	CNT_FAM_MEMBERS
+	REGION_RATING_CLIENT
+	REGION_RATING_CLIENT_W_CITY
+	WEEKDAY_APPR_PROCESS_START
+	HOUR_APPR_PROCESS_START
+	REG_REGION_NOT_LIVE_REGION
+	REG_REGION_NOT_WORK_REGION
+	LIVE_REGION_NOT_WORK_REGION
+	REG_CITY_NOT_LIVE_CITY
+	REG_CITY_NOT_WORK_CITY
+	LIVE_CITY_NOT_WORK_CITY
+	ORGANIZATION_TYPE
+	EXT_SOURCE_1
+	EXT_SOURCE_2
+	EXT_SOURCE_3
+	APARTMENTS_AVG
+	BASEMENTAREA_AVG
+	YEARS_BEGINEXPLUATATION_AVG
+	YEARS_BUILD_AVG
+	COMMONAREA_AVG
+	ELEVATORS_AVG
+	ENTRANCES_AVG
+	FLOORSMAX_AVG
+	FLOORSMIN_AVG
+	LANDAREA_AVG
+	LIVINGAPARTMENTS_AVG
+	LIVINGAREA_AVG
+	NONLIVINGAPARTMENTS_AVG
+	NONLIVINGAREA_AVG
+	APARTMENTS_MODE
+	BASEMENTAREA_MODE
+	YEARS_BEGINEXPLUATATION_MODE
+	YEARS_BUILD_MODE
+	COMMONAREA_MODE
+	ELEVATORS_MODE
+	ENTRANCES_MODE
+	FLOORSMAX_MODE
+	FLOORSMIN_MODE
+	LANDAREA_MODE
+	LIVINGAPARTMENTS_MODE
+	LIVINGAREA_MODE
+	NONLIVINGAPARTMENTS_MODE
+	NONLIVINGAREA_MODE
+	APARTMENTS_MEDI
+	BASEMENTAREA_MEDI
+	YEARS_BEGINEXPLUATATION_MEDI
+	YEARS_BUILD_MEDI
+	COMMONAREA_MEDI
+	ELEVATORS_MEDI
+	ENTRANCES_MEDI
+	FLOORSMAX_MEDI
+	FLOORSMIN_MEDI
+	LANDAREA_MEDI
+	LIVINGAPARTMENTS_MEDI
+	LIVINGAREA_MEDI
+	NONLIVINGAPARTMENTS_MEDI
+	NONLIVINGAREA_MEDI
+	FONDKAPREMONT_MODE
+	HOUSETYPE_MODE
+	TOTALAREA_MODE
+	WALLSMATERIAL_MODE
+	EMERGENCYSTATE_MODE
+	OBS_30_CNT_SOCIAL_CIRCLE
+	DEF_30_CNT_SOCIAL_CIRCLE
+	OBS_60_CNT_SOCIAL_CIRCLE
+	DEF_60_CNT_SOCIAL_CIRCLE
+	DAYS_LAST_PHONE_CHANGE
+	FLAG_DOCUMENT_2
+	FLAG_DOCUMENT_3
+	FLAG_DOCUMENT_4
+	FLAG_DOCUMENT_5
+	FLAG_DOCUMENT_6
+	FLAG_DOCUMENT_7
+	FLAG_DOCUMENT_8
+	FLAG_DOCUMENT_9
+	FLAG_DOCUMENT_10
+	FLAG_DOCUMENT_11
+	FLAG_DOCUMENT_12
+	FLAG_DOCUMENT_13
+	FLAG_DOCUMENT_14
+	FLAG_DOCUMENT_15
+	FLAG_DOCUMENT_16
+	FLAG_DOCUMENT_17
+	FLAG_DOCUMENT_18
+	FLAG_DOCUMENT_19
+	FLAG_DOCUMENT_20
+	FLAG_DOCUMENT_21
+	AMT_REQ_CREDIT_BUREAU_HOUR
+	AMT_REQ_CREDIT_BUREAU_DAY
+	AMT_REQ_CREDIT_BUREAU_WEEK
+	AMT_REQ_CREDIT_BUREAU_MON
+	AMT_REQ_CREDIT_BUREAU_QRT
+	AMT_REQ_CREDIT_BUREAU_YEAR
+
+No weights
+
+Variable Importance: INV_MEAN_MIN_DEPTH:
+    1.                 "EXT_SOURCE_2"  0.228259 ###############
+    2.                 "EXT_SOURCE_3"  0.222351 ##############
+    3.                 "EXT_SOURCE_1"  0.208349 ##########
+    4.  "YEARS_BEGINEXPLUATATION_AVG"  0.192217 #####
+    5.   "REGION_POPULATION_RELATIVE"  0.191562 ####
+    6.           "NAME_FAMILY_STATUS"  0.189922 ####
+    7.               "ENTRANCES_MEDI"  0.189732 ####
+    8. "YEARS_BEGINEXPLUATATION_MEDI"  0.189489 ####
+    9.          "EMERGENCYSTATE_MODE"  0.188745 ####
+   10.         "REGION_RATING_CLIENT"  0.188210 ###
+   11.    "AMT_REQ_CREDIT_BUREAU_QRT"  0.187151 ###
+   12.                   "FLAG_PHONE"  0.187068 ###
+   13.                   "DAYS_BIRTH"  0.186989 ###
+   14.                   "AMT_CREDIT"  0.186895 ###
+   15.             "NAME_INCOME_TYPE"  0.186673 ###
+   16.              "COMMONAREA_MODE"  0.186494 ###
+   17.     "DEF_60_CNT_SOCIAL_CIRCLE"  0.186375 ###
+   18.            "BASEMENTAREA_MODE"  0.186270 ###
+   19.               "TOTALAREA_MODE"  0.186267 ###
+   20.            "NONLIVINGAREA_AVG"  0.185863 ###
+   21.              "YEARS_BUILD_AVG"  0.185857 ###
+   22.                   "FLAG_EMAIL"  0.185816 ###
+   23.            "BASEMENTAREA_MEDI"  0.185623 ###
+   24.             "FLAG_DOCUMENT_16"  0.185408 ###
+   25. "YEARS_BEGINEXPLUATATION_MODE"  0.185398 ###
+   26.                "LANDAREA_MEDI"  0.184980 ##
+   27.              "APARTMENTS_MODE"  0.184977 ##
+   28.              "APARTMENTS_MEDI"  0.184935 ##
+   29.     "DEF_30_CNT_SOCIAL_CIRCLE"  0.184849 ##
+   30.             "FLAG_DOCUMENT_12"  0.184795 ##
+   31.             "FLAG_DOCUMENT_13"  0.184754 ##
+   32.              "COMMONAREA_MEDI"  0.184089 ##
+   33.           "WALLSMATERIAL_MODE"  0.184002 ##
+   34.              "LIVINGAREA_MODE"  0.183964 ##
+   35.                  "OWN_CAR_AGE"  0.183931 ##
+   36.             "YEARS_BUILD_MEDI"  0.183919 ##
+   37.                  "CODE_GENDER"  0.183915 ##
+   38.                "LANDAREA_MODE"  0.183898 ##
+   39.          "NAME_EDUCATION_TYPE"  0.183889 ##
+   40.             "FLAG_DOCUMENT_18"  0.183779 ##
+   41.            "NAME_HOUSING_TYPE"  0.183610 ##
+   42.              "OCCUPATION_TYPE"  0.183453 ##
+   43.           "NONLIVINGAREA_MEDI"  0.183405 ##
+   44.  "REGION_RATING_CLIENT_W_CITY"  0.183315 ##
+   45.            "ORGANIZATION_TYPE"  0.183284 ##
+   46.               "APARTMENTS_AVG"  0.183266 ##
+   47.              "CNT_FAM_MEMBERS"  0.182912 ##
+   48.              "FLAG_DOCUMENT_3"  0.182884 ##
+   49.       "REG_CITY_NOT_LIVE_CITY"  0.182815 ##
+   50.               "FLOORSMAX_MEDI"  0.182701 ##
+   51.       "DAYS_LAST_PHONE_CHANGE"  0.182644 ##
+   52.   "AMT_REQ_CREDIT_BUREAU_YEAR"  0.182615 ##
+   53.                "DAYS_EMPLOYED"  0.182442 ##
+   54.   "REG_REGION_NOT_WORK_REGION"  0.182422 ##
+   55.                "ELEVATORS_AVG"  0.182397 ##
+   56.        "LIVINGAPARTMENTS_MEDI"  0.182386 ##
+   57.              "LIVINGAREA_MEDI"  0.182289 ##
+   58.                 "FLAG_OWN_CAR"  0.182156 ##
+   59.               "COMMONAREA_AVG"  0.182037 ##
+   60.             "FLAG_DOCUMENT_11"  0.181977 ##
+   61.              "FLAG_WORK_PHONE"  0.181909 ##
+   62.              "AMT_GOODS_PRICE"  0.181665 ##
+   63.                  "AMT_ANNUITY"  0.181642 #
+   64.         "LIVINGAPARTMENTS_AVG"  0.181472 #
+   65.                 "LANDAREA_AVG"  0.181222 #
+   66.             "BASEMENTAREA_AVG"  0.181199 #
+   67.   "WEEKDAY_APPR_PROCESS_START"  0.181108 #
+   68.              "NAME_TYPE_SUITE"  0.181033 #
+   69.             "YEARS_BUILD_MODE"  0.180947 #
+   70.        "LIVINGAPARTMENTS_MODE"  0.180925 #
+   71.      "HOUR_APPR_PROCESS_START"  0.180910 #
+   72.              "FLAG_OWN_REALTY"  0.180883 #
+   73.              "DAYS_ID_PUBLISH"  0.180769 #
+   74.              "FLAG_DOCUMENT_2"  0.180694 #
+   75.             "FLAG_DOCUMENT_10"  0.180598 #
+   76.            "DAYS_REGISTRATION"  0.180568 #
+   77.                "ENTRANCES_AVG"  0.180553 #
+   78.     "OBS_30_CNT_SOCIAL_CIRCLE"  0.180496 #
+   79.               "ELEVATORS_MODE"  0.180407 #
+   80.      "NONLIVINGAPARTMENTS_AVG"  0.180347 #
+   81.               "FLOORSMIN_MODE"  0.180136 #
+   82.                "FLOORSMIN_AVG"  0.180026 #
+   83.               "LIVINGAREA_AVG"  0.180019 #
+   84.               "FLOORSMAX_MODE"  0.179952 #
+   85.   "AMT_REQ_CREDIT_BUREAU_HOUR"  0.179827 #
+   86.             "FLAG_CONT_MOBILE"  0.179741 #
+   87.               "ELEVATORS_MEDI"  0.179731 #
+   88.     "OBS_60_CNT_SOCIAL_CIRCLE"  0.179655 #
+   89.           "NAME_CONTRACT_TYPE"  0.179406 #
+   90.               "FLOORSMIN_MEDI"  0.179384 #
+   91.  "LIVE_REGION_NOT_WORK_REGION"  0.179241 #
+   92.             "FLAG_DOCUMENT_14"  0.179207 #
+   93.     "NONLIVINGAPARTMENTS_MEDI"  0.179060 #
+   94.     "NONLIVINGAPARTMENTS_MODE"  0.178928 #
+   95.              "FLAG_DOCUMENT_7"  0.178893 #
+   96.       "REG_CITY_NOT_WORK_CITY"  0.178836 #
+   97.   "REG_REGION_NOT_LIVE_REGION"  0.178832 #
+   98.                "FLOORSMAX_AVG"  0.178699 #
+   99.             "FLAG_DOCUMENT_21"  0.178691 #
+  100.    "AMT_REQ_CREDIT_BUREAU_DAY"  0.178438 #
+  101.               "ENTRANCES_MODE"  0.178351 #
+  102.           "FONDKAPREMONT_MODE"  0.178284 
+  103.              "FLAG_DOCUMENT_5"  0.178080 
+  104.             "FLAG_DOCUMENT_19"  0.177655 
+  105.    "AMT_REQ_CREDIT_BUREAU_MON"  0.177607 
+  106.             "FLAG_DOCUMENT_17"  0.177534 
+  107.                 "CNT_CHILDREN"  0.177495 
+  108.             "FLAG_DOCUMENT_20"  0.177345 
+  109.              "FLAG_DOCUMENT_6"  0.177232 
+  110.   "AMT_REQ_CREDIT_BUREAU_WEEK"  0.177180 
+  111.      "LIVE_CITY_NOT_WORK_CITY"  0.177092 
+  112.             "AMT_INCOME_TOTAL"  0.177056 
+  113.             "FLAG_DOCUMENT_15"  0.176599 
+  114.           "NONLIVINGAREA_MODE"  0.176541 
+  115.               "FLAG_EMP_PHONE"  0.176455 
+  116.              "FLAG_DOCUMENT_8"  0.176032 
+  117.                   "FLAG_MOBIL"  0.175744 
+  118.               "HOUSETYPE_MODE"  0.175518 
+  119.              "FLAG_DOCUMENT_4"  0.175467 
+  120.              "FLAG_DOCUMENT_9"  0.175001 
+
+Variable Importance: NUM_AS_ROOT:
+    1.                 "EXT_SOURCE_3" 39.000000 ################
+    2.                 "EXT_SOURCE_2" 27.000000 ##########
+    3.   "REGION_POPULATION_RELATIVE" 20.000000 ########
+    4.                 "EXT_SOURCE_1" 19.000000 #######
+    5.               "ENTRANCES_MEDI" 19.000000 #######
+    6.  "YEARS_BEGINEXPLUATATION_AVG" 18.000000 #######
+    7. "YEARS_BEGINEXPLUATATION_MEDI" 17.000000 ######
+    8.             "FLAG_DOCUMENT_16" 15.000000 #####
+    9.           "NAME_FAMILY_STATUS" 14.000000 #####
+   10.          "EMERGENCYSTATE_MODE" 14.000000 #####
+   11.     "DEF_60_CNT_SOCIAL_CIRCLE" 14.000000 #####
+   12.             "FLAG_DOCUMENT_18" 14.000000 #####
+   13.             "FLAG_DOCUMENT_13" 13.000000 #####
+   14.             "NAME_INCOME_TYPE" 12.000000 ####
+   15.                   "FLAG_PHONE" 12.000000 ####
+   16.                   "FLAG_EMAIL" 12.000000 ####
+   17.         "REGION_RATING_CLIENT" 12.000000 ####
+   18.              "COMMONAREA_MODE" 12.000000 ####
+   19.    "AMT_REQ_CREDIT_BUREAU_QRT" 12.000000 ####
+   20.          "NAME_EDUCATION_TYPE" 11.000000 ####
+   21.            "NAME_HOUSING_TYPE" 11.000000 ####
+   22.              "YEARS_BUILD_AVG" 11.000000 ####
+   23.               "COMMONAREA_AVG" 11.000000 ####
+   24.            "BASEMENTAREA_MODE" 11.000000 ####
+   25.              "LIVINGAREA_MODE" 11.000000 ####
+   26.              "COMMONAREA_MEDI" 11.000000 ####
+   27.     "DEF_30_CNT_SOCIAL_CIRCLE" 11.000000 ####
+   28.                 "FLAG_OWN_CAR" 10.000000 ###
+   29.                  "OWN_CAR_AGE" 10.000000 ###
+   30.  "REGION_RATING_CLIENT_W_CITY" 10.000000 ###
+   31. "YEARS_BEGINEXPLUATATION_MODE" 10.000000 ###
+   32.              "APARTMENTS_MEDI" 10.000000 ###
+   33.             "YEARS_BUILD_MEDI" 10.000000 ###
+   34.               "FLOORSMAX_MEDI" 10.000000 ###
+   35.           "NONLIVINGAREA_MEDI" 10.000000 ###
+   36.   "REG_REGION_NOT_WORK_REGION"  9.000000 ###
+   37.       "REG_CITY_NOT_LIVE_CITY"  9.000000 ###
+   38.                "LANDAREA_MODE"  9.000000 ###
+   39.            "BASEMENTAREA_MEDI"  9.000000 ###
+   40.               "TOTALAREA_MODE"  9.000000 ###
+   41.              "FLAG_DOCUMENT_2"  9.000000 ###
+   42.              "FLAG_OWN_REALTY"  8.000000 ##
+   43.                   "AMT_CREDIT"  8.000000 ##
+   44.            "NONLIVINGAREA_AVG"  8.000000 ##
+   45.              "APARTMENTS_MODE"  8.000000 ##
+   46.        "LIVINGAPARTMENTS_MEDI"  8.000000 ##
+   47.             "FLAG_DOCUMENT_12"  8.000000 ##
+   48.                  "CODE_GENDER"  7.000000 ##
+   49.              "OCCUPATION_TYPE"  7.000000 ##
+   50.   "WEEKDAY_APPR_PROCESS_START"  7.000000 ##
+   51.               "APARTMENTS_AVG"  7.000000 ##
+   52.             "BASEMENTAREA_AVG"  7.000000 ##
+   53.                "ENTRANCES_AVG"  7.000000 ##
+   54.                "FLOORSMIN_AVG"  7.000000 ##
+   55.         "LIVINGAPARTMENTS_AVG"  7.000000 ##
+   56.      "NONLIVINGAPARTMENTS_AVG"  7.000000 ##
+   57.        "LIVINGAPARTMENTS_MODE"  7.000000 ##
+   58.              "LIVINGAREA_MEDI"  7.000000 ##
+   59.           "WALLSMATERIAL_MODE"  7.000000 ##
+   60.       "DAYS_LAST_PHONE_CHANGE"  7.000000 ##
+   61.   "AMT_REQ_CREDIT_BUREAU_HOUR"  7.000000 ##
+   62.                "DAYS_EMPLOYED"  6.000000 ##
+   63.              "CNT_FAM_MEMBERS"  6.000000 ##
+   64.  "LIVE_REGION_NOT_WORK_REGION"  6.000000 ##
+   65.            "ORGANIZATION_TYPE"  6.000000 ##
+   66.             "YEARS_BUILD_MODE"  6.000000 ##
+   67.               "ELEVATORS_MODE"  6.000000 ##
+   68.               "FLOORSMIN_MODE"  6.000000 ##
+   69.     "NONLIVINGAPARTMENTS_MODE"  6.000000 ##
+   70.               "FLOORSMIN_MEDI"  6.000000 ##
+   71.                "LANDAREA_MEDI"  6.000000 ##
+   72.     "NONLIVINGAPARTMENTS_MEDI"  6.000000 ##
+   73.              "FLAG_DOCUMENT_3"  6.000000 ##
+   74.              "FLAG_DOCUMENT_7"  6.000000 ##
+   75.             "FLAG_DOCUMENT_10"  6.000000 ##
+   76.             "FLAG_DOCUMENT_11"  6.000000 ##
+   77.                 "CNT_CHILDREN"  5.000000 #
+   78.              "NAME_TYPE_SUITE"  5.000000 #
+   79.              "DAYS_ID_PUBLISH"  5.000000 #
+   80.   "REG_REGION_NOT_LIVE_REGION"  5.000000 #
+   81.       "REG_CITY_NOT_WORK_CITY"  5.000000 #
+   82.                 "LANDAREA_AVG"  5.000000 #
+   83.           "FONDKAPREMONT_MODE"  5.000000 #
+   84.     "OBS_30_CNT_SOCIAL_CIRCLE"  5.000000 #
+   85.     "OBS_60_CNT_SOCIAL_CIRCLE"  5.000000 #
+   86.    "AMT_REQ_CREDIT_BUREAU_DAY"  5.000000 #
+   87.   "AMT_REQ_CREDIT_BUREAU_YEAR"  5.000000 #
+   88.           "NAME_CONTRACT_TYPE"  4.000000 #
+   89.                "ELEVATORS_AVG"  4.000000 #
+   90.               "ENTRANCES_MODE"  4.000000 #
+   91.              "FLAG_DOCUMENT_6"  4.000000 #
+   92.             "FLAG_DOCUMENT_14"  4.000000 #
+   93.             "FLAG_DOCUMENT_17"  4.000000 #
+   94.             "FLAG_DOCUMENT_20"  4.000000 #
+   95.                   "FLAG_MOBIL"  3.000000 
+   96.              "FLAG_WORK_PHONE"  3.000000 
+   97.             "FLAG_CONT_MOBILE"  3.000000 
+   98.      "HOUR_APPR_PROCESS_START"  3.000000 
+   99.                "FLOORSMAX_AVG"  3.000000 
+  100.               "LIVINGAREA_AVG"  3.000000 
+  101.               "FLOORSMAX_MODE"  3.000000 
+  102.               "ELEVATORS_MEDI"  3.000000 
+  103.              "FLAG_DOCUMENT_5"  3.000000 
+  104.             "FLAG_DOCUMENT_21"  3.000000 
+  105.              "AMT_GOODS_PRICE"  2.000000 
+  106.                   "DAYS_BIRTH"  2.000000 
+  107.      "LIVE_CITY_NOT_WORK_CITY"  2.000000 
+  108.              "FLAG_DOCUMENT_8"  2.000000 
+  109.             "FLAG_DOCUMENT_15"  2.000000 
+  110.   "AMT_REQ_CREDIT_BUREAU_WEEK"  2.000000 
+  111.    "AMT_REQ_CREDIT_BUREAU_MON"  2.000000 
+  112.                  "AMT_ANNUITY"  1.000000 
+  113.            "DAYS_REGISTRATION"  1.000000 
+  114.               "FLAG_EMP_PHONE"  1.000000 
+  115.           "NONLIVINGAREA_MODE"  1.000000 
+  116.               "HOUSETYPE_MODE"  1.000000 
+  117.              "FLAG_DOCUMENT_4"  1.000000 
+  118.             "FLAG_DOCUMENT_19"  1.000000 
+
+Variable Importance: NUM_NODES:
+    1.                 "EXT_SOURCE_2" 793.000000 ################
+    2.                 "EXT_SOURCE_3" 684.000000 #############
+    3.                 "EXT_SOURCE_1" 564.000000 ###########
+    4.                   "DAYS_BIRTH" 313.000000 ######
+   
+I1205 16:34:36.496225  755224 train_distributed_gbt.cc:464] Conditions: 7062 total, 7062 oblique, 5315 with >1 column

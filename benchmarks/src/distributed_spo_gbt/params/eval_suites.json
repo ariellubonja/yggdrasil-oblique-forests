@@ -22,6 +22,7 @@
   "make_column_replication_table.py": "kdd28_cc18_fold0",
   "make_cross_network_table.py": "kdd28_cc18_fold0",
   "make_cc18_aa_spo_table.py": "kdd28_cc18_10fold",
+    "make_spo_ordinal_feature_scaling_table.py": {"suite": "kdd28_feature_scaling_probe", "tier": "appendix", "transforms": ["train_std_scale"], "_note": "tab:spo-ordinal-feature-scaling: SPO-GBT with features divided by the training-fold std vs unscaled (2026-12-05 rerun on current folds)"},
     "make_ordinal_vs_native_table.py": {"suite": "kdd28_cathandling_classification", "tier": "appendix", "transforms": ["drop_categoricals", "mean_label", "mean_label_oof"], "_note": "tab:ordinal-vs-native: how to handle categorical features (user, 2026-11-29). Datasets with categoricals only"}
  },
  "metric_impls": {
@@ -35,6 +36,24 @@
   }
  },
  "suites": {
+  "kdd28_feature_scaling_probe": {
+   "_note": "tab:spo-ordinal-feature-scaling (2026-12-05 rerun): the 34 CC18 sets and the 22 TabArena/TabReD sets of the 2026-11-21 probe, unscaled and train_std_scale. Names in both suites get the CC18 tag. Rows keep their member suite's stamp.",
+   "tier": "appendix",
+   "floats": ["tab:spo-ordinal-feature-scaling"],
+   "union_of": {
+    "kdd28_cc18_10fold": {"adult": "adult", "bank-marketing (CC18)": "bank-marketing", "banknote-authentication": "banknote-authentication", "Bioresponse": "Bioresponse", "blood-transfusion-service-center": "blood-transfusion-service-center", "breast-w": "breast-w", "churn (CC18)": "churn", "climate-model-simulation-crashes": "climate-model-simulation-crashes", "credit-approval": "credit-approval", "credit-g (CC18)": "credit-g", "cylinder-bands": "cylinder-bands", "diabetes": "diabetes", "dresses-sales": "dresses-sales", "electricity": "electricity", "ilpd": "ilpd", "Internet-Advertisements": "Internet-Advertisements", "jm1": "jm1", "kc1": "kc1", "kc2": "kc2", "kr-vs-kp": "kr-vs-kp", "madelon": "madelon", "nomao": "nomao", "numerai28.6": "numerai28.6", "ozone-level-8hr": "ozone-level-8hr", "pc1": "pc1", "pc3": "pc3", "pc4": "pc4", "PhishingWebsites": "PhishingWebsites", "phoneme": "phoneme", "qsar-biodeg (CC18)": "qsar-biodeg", "spambase": "spambase", "tic-tac-toe": "tic-tac-toe", "wdbc": "wdbc", "wilt": "wilt"},
+    "kdd28_tabarena33": ["Amazon_employee_access", "bank-marketing", "Bank_Customer_Churn", "churn", "coil2000_insurance_policies", "credit-g", "credit_card_clients_default", "customer_satisfaction_in_airline", "Diabetes130US", "E-CommereShippingData", "Fitness_Club", "homecredit-default", "homesite-insurance", "HR_Analytics_Job_Change_of_Data_Scientists", "in_vehicle_coupon_recommendation", "Is-this-a-good-customer", "kddcup09_appetency", "Marketing_Campaign", "NATICUSdroid", "online_shoppers_intention", "qsar-biodeg", "seismic-bumps"]
+   },
+   "files": {
+    "train": "{dataset}/fold{fold}_train.csv",
+    "test": "{dataset}/fold{fold}_test.csv"
+   },
+   "seeds": [1, 2, 3, 4, 5],
+   "metric_impl": "ydf_eval_v1",
+   "headline": "test_auc",
+   "validation": "none",
+   "early_stopping": "none"
+  },
   "kdd28_cathandling_classification": {
    "_note": "tab:ordinal-vs-native datasets (user 2026-12-04: fill the table from the cathandling runs of every suite with categoricals): the 22 SPAA-eval sets of cat_columns.json plus the planned_datasets.json sets. No label_col: members keep their own (CC18 has none). Rows keep their member suite's stamp.",
    "tier": "appendix",
@@ -42,9 +61,9 @@
    "union_of": {
     "kdd28_tabarena33": ["Amazon_employee_access", "bank-marketing", "Bank_Customer_Churn", "churn", "coil2000_insurance_policies", "credit-g", "credit_card_clients_default", "customer_satisfaction_in_airline", "Diabetes130US", "E-CommereShippingData", "Fitness_Club", "homecredit-default", "homesite-insurance", "HR_Analytics_Job_Change_of_Data_Scientists", "in_vehicle_coupon_recommendation", "Is-this-a-good-customer", "kddcup09_appetency", "Marketing_Campaign", "NATICUSdroid", "online_shoppers_intention", "qsar-biodeg", "seismic-bumps"],
     "kdd28_tabarena_multiclass": ["anneal", "hiva_agnostic", "MIC", "SDSS17", "splice", "students_dropout_and_academic_success", "website_phishing"],
-    "kdd28_cc18_10fold": ["adult", "credit-approval", "cylinder-bands", "dresses-sales", "electricity", "ilpd", "Internet-Advertisements", "kr-vs-kp", "nomao", "PhishingWebsites", "tic-tac-toe"],
+    "kdd28_cc18_10fold": {"adult": "adult", "bank-marketing (CC18)": "bank-marketing", "churn (CC18)": "churn", "credit-approval": "credit-approval", "credit-g (CC18)": "credit-g", "cylinder-bands": "cylinder-bands", "dresses-sales": "dresses-sales", "electricity": "electricity", "ilpd": "ilpd", "Internet-Advertisements": "Internet-Advertisements", "kr-vs-kp": "kr-vs-kp", "nomao": "nomao", "PhishingWebsites": "PhishingWebsites", "tic-tac-toe": "tic-tac-toe"},
     "kdd28_wide_datasets": ["christine", "dota2", "hcdr_main"],
-    "kdd28_wide_tall_candidates": ["amex_last_statement", "bnp_paribas", "bosch", "college_scorecard", "ieee_cis_fraud", "kdd98", "newsgroups_drift", "pascal_dna", "springleaf"],
+    "kdd28_wide_tall_candidates": ["amex_last_statement", "bnp_paribas", "bosch", "college_scorecard", "ieee_cis_fraud", "kdd98", "newsgroups_drift", "springleaf"],
     "kdd28_beyondarena_candidates": ["anes_voting_2026", "consumer_complaints", "covertype", "home_credit_default_risk", "hotel_booking_demand", "kick", "kickstarter", "labour_inspection_compliance", "lending_club"],
     "kdd28_wide_real_candidates": ["jasmine", "sylva_agnostic"]
    },
@@ -71,6 +90,8 @@
    "early_stopping": "none"
   },
   "kdd28_wide_datasets": {
+   "legacy_data_sha": {"hcdr_main": {"0": "aebeff5d0335c40f+712902b4e4603011", "1": "023304458c5b8099+048737add5775bbe", "2": "dbecc7bb8f06aaa1+ced6c9e3f73b174c", "3": "32d3178aaf049794+e7b8346d212717aa", "4": "327c101bbebe8171+f280ae98f78dfd66"}},
+   "legacy_note": "Rows with these data_sha used the pre-2026-12-05 folds, where a categorical NaN became the training-fold MEAN code (a fractional value between two categories). The folds now hold the training-fold most frequent category (rebuild_wide_data.py writes categorical_columns.json, 2026-12-05). They warn here and fail output_gate.py: rerun on current folds.",
    "_note": "Wide dataset eval (user directive 2026-11-04): F >= 100 features. Same protocol as kdd28_tabarena33 (SPAA paper eval) so its tables are comparable.",
    "floats": [],
    "datasets": {"epsilon": [0], "santander_transaction": [0, 1, 2, 3, 4], "dota2": [0, 1, 2, 3, 4], "hcdr_main": [0, 1, 2, 3, 4], "christine": [0, 1, 2, 3, 4], "philippine": [0, 1, 2, 3, 4], "guillermo": [0, 1, 2, 3, 4], "vehicle_sensIT": [0, 1, 2, 3, 4]},
@@ -153,6 +174,8 @@
    "early_stopping": "none"
   },
   "kdd28_cc18_fold0": {
+   "legacy_data_sha": {"task_7592_adult": {"0": "2a7a7e941cde7c13+b85f238f820b2c4e"}, "task_29_credit-approval": {"0": "936c26247b72a142+c6bf9d1445334a34"}, "task_14954_cylinder-bands": {"0": "d1608f3b24014366+bbc6db7ce4f3722e"}, "task_125920_dresses-sales": {"0": "76c1fd4758c9bc37+8eceb9289bb28795"}},
+   "legacy_note": "Rows with these data_sha used the pre-2026-12-05 folds, where a categorical NaN became the training-fold MEAN code (a fractional value between two categories). The folds now hold the training-fold most frequent category (prep fix 2026-12-05). They warn here and fail output_gate.py: rerun on current folds.",
    "_note": "34 CC18 binary tasks, fold 0 only, prep_cc18_fold0.py. Not comparable with the reference suite.",
    "floats": [
     "tab:column-replication-ydf",
@@ -216,6 +239,8 @@
    "early_stopping": "none"
   },
   "kdd28_cc18_10fold": {
+   "legacy_data_sha": {"adult": {"0": "c6c47608b6b33173+3f33e33059102f00", "1": "a1e544a2eafe2450+b85e959ad2bd9c4b", "2": "f52113c07f3809ad+3f4bd04aecb07b80", "3": "642da830b19acfc5+e6c5010d72877a9c", "4": "0497bdb95d088901+db7521ab0d824115", "5": "287fa9de1646ccab+cba75c72588f0c11", "6": "1136382ca5f2f34b+2d9c4a7f5a27378c", "7": "d405d989e21601ca+7255897ff733134d", "8": "d36659e64d9f1572+67792e70a21ca0ca", "9": "e079c3aefdcd26ee+a14823cbcb1bccfb"}, "credit-approval": {"0": "5cb8ff2023b02d60+e7ca4cf7c259b8af", "1": "15b7a6fb117854b3+e9531449a800ce68", "2": "ce6e2a1a3b00bf4a+2fcfbef786b2a0e4", "3": "8d3a7066d49bdedd+e678943a5fb46955", "4": "e78d9a23dfe22dc2+5e852551f7c47e0d", "5": "4a2808080a4103ac+8a0363b01be3f1f9", "6": "1517303eb6ad496b+88dfbaf67f8b63c1", "7": "9dca850270665621+9746c16d8cf26733", "8": "76b5663dee20a656+9537e78798daace9", "9": "98cc25b53acc1021+4f726c479617b8fe"}, "cylinder-bands": {"0": "00448ed0e4a0416a+670766e683ca9399", "1": "f91b29cbce4d9a05+fd443a7defb7a5cc", "2": "d06aeec8136eeb5a+630e29cb61a199ee", "3": "e30795fac8b793e6+38b457bb5bdae55e", "4": "5ed64aea3dfec024+87e42e3d274e1656", "5": "a94f256c187668fc+a90a9c84fc112c36", "6": "87f736efbcfcbcef+e505585e12d5a389", "7": "b4c470601b471e34+7ddfe6752502b92a", "8": "6a0c84a3acaa4c9e+8a9c17018f06352c", "9": "7ad4464923335a26+a0caff77a38ba03b"}, "dresses-sales": {"0": "c5336f0a7761ccfa+4eca3b422acd3bde", "1": "06abcde1b739d24f+d9da2cc6d567f9a9", "2": "e49a00871465c916+72de9fcd5eae2456", "3": "176b2eee559cd226+611e7675214bc7df", "4": "da6c255c1f114a4c+72bbf63964548e96", "5": "7c89c6813540a5c8+b1d8650963a9a02a", "6": "f1e406e7e96fb28b+e765b434b4d6f234", "7": "e319e50b1faec91b+440b64a17e744371", "8": "2db456a7bf0b2e02+c66ec1a8becdaaf1", "9": "649250427aed0bb3+42062733f879d03b"}},
+   "legacy_note": "Rows with these data_sha used the pre-2026-12-05 folds, where a categorical NaN became the training-fold MEAN code (a fractional value between two categories). The folds now hold the training-fold most frequent category (prep fix 2026-12-05). They warn here and fail output_gate.py: rerun on current folds.",
    "_note": "34 CC18 binary tasks, 10 OpenML folds, run_cc18_aa_spo_gbt.sh data/. Raw string labels, per-dataset label column. Not comparable with the reference suite, and its fold 0 files differ from kdd28_cc18_fold0 (label name everywhere, cell values in 5 datasets).",
    "floats": [
     "tab:cc18-aa-spo-ydf",

@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""tab:spo-ordinal-feature-scaling body: SPO-GBT test AUC with features divided by their train-fold std vs. unscaled.
-Inputs: the three results.csv in benchmarks/results/kdd28/floats/appendix/tab-spo-ordinal-feature-scaling/inputs.txt.
-Run from the repo root."""
+"""tab:spo-ordinal-feature-scaling body (appendix tier): single-machine SPO-GBT test AUC with every feature divided by
+its training-fold std (cathandling arm spo_trainstd, transforms.py train_std_scale) minus unscaled (spo_ordinal), per
+dataset fold mean, pooled per block with a Wilcoxon signed-rank p. Inputs: the harness results.csv files in the float's
+inputs.txt (profile kdd28_hao, seed 1), checked against the profile and eval suite kdd28_feature_scaling_probe (rows keep
+their member suite's stamp). Mixed types: 0 < categorical columns < features. Run from the repo root.
+2026-12-05: replaces the 2026-11-21 off-harness probe (kdd28_ydf, mean-imputed categorical NaN folds)."""
+import argparse
 import pathlib
 import sys
 
@@ -9,59 +13,61 @@ import pandas as pd
 from scipy.stats import wilcoxon
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-import make_paper_tables as mpt  # noqa: E402  (sources: TabArena / TabReD membership)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "params"))
+import make_paper_tables as mpt  # noqa: E402  (CATS_CSV: TabArena/TabReD categorical counts)
+import params as kdd28  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[5]
-RUN = ROOT / "benchmarks/results/kdd28/runs/2026-11-21_spo_gbt_feature_scaling_none_vs_trainstd_cc18_tabarena_tabred"
-CC18, MIXED, HEAVY = (RUN / d / "results.csv" for d in
-                      ("cc18_10fold", "tabarena_tabred_mixed_categorical_numeric", "tabarena_categorical_heavy"))
+FLOAT = ROOT / "benchmarks/results/kdd28/floats/appendix/tab-spo-ordinal-feature-scaling"
 OUT = ROOT / "paper/distributed_spo_gbt_kdd28/tables/table_spo_ordinal_feature_scaling_body.tex"
-FOLDS = {"CC18": 10, "TabArena": 5, "TabReD": 1}
+CC18_CATS = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine/derived/cc18_categoricals.csv"
+ALLOWED = ["distacc_single_spo"]
+ARMS = ("spo_ordinal", "spo_trainstd")
 
 
-def deltas(path, bench):
-    """Per-dataset fold mean of B_trainstd - A_none test AUC (SPO-GBT, run 1), plus (cols, n_ordinal_cols)."""
-    r = pd.read_csv(path)
-    r = r[(r.learner == "SPO-GBT") & (r.run == 1)]
-    bins = r.commit.str.extract(r"bin (\S+?),?\s")[0]
-    assert bins.notna().all() and bins.nunique() == 1, f"{path}: binary commits {set(bins)}"
-    assert (r.seed == 1).all() and (r.threads == 4).all() and (r.metric_name == "test_auc").all(), path
-    assert set(r.arm) == {"A_none", "B_trainstd"}, f"{path}: arms {set(r.arm)}"
-    assert not r.duplicated(["dataset", "fold", "arm"]).any(), f"{path}: duplicate cells"
-    p = r.pivot(index=["dataset", "fold"], columns="arm", values="metric_value")
-    assert p.notna().all().all(), f"{path}: missing arm in {list(p[p.isna().any(axis=1)].index)}"
-    src = {d: "CC18" for d in p.index.levels[0]} if bench == "CC18" else \
-        {d: s for s, ds in mpt.sources(list(p.index.levels[0])) for d in ds}
-    assert set(src.values()) <= set(FOLDS), f"{path}: sources {set(src.values())}"
-    for ds, g in p.groupby(level="dataset"):
-        assert sorted(g.index.get_level_values("fold")) == list(range(FOLDS[src[ds]])), f"{path}: {ds} folds"
-    shp = r.groupby("dataset")[["cols", "n_ordinal_cols"]].nunique()
-    assert (shp == 1).all().all(), f"{path}: inconsistent cols / n_ordinal_cols"
-    shp = r.groupby("dataset")[["cols", "n_ordinal_cols"]].first()
-    return (p.B_trainstd - p.A_none).groupby(level="dataset").mean(), shp, bins.iloc[0]
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(OUT))
+    kdd28.add_profile_arg(ap, __file__)
+    args = ap.parse_args()
+    blocks = {}
+    for p in [pathlib.Path(x) for x in kdd28.float_inputs(FLOAT / "inputs.txt")]:
+        df = pd.read_csv(p, keep_default_na=False, dtype=str)
+        df = df[(df.rc == "0") & df.arm.isin(ARMS)]
+        kdd28.check_frame(df, args.profile, ALLOWED, str(p.relative_to(ROOT)))
+        bench = "CC18" if p.parent.name == "cathandling_cc18" else "TabArena"
+        blocks.setdefault(bench, []).append(df.astype({"fold": int, "test_auc": float}))
+    cats = {"CC18": pd.read_csv(CC18_CATS).set_index("dataset"),
+            "TabArena": pd.read_csv(ROOT / mpt.CATS_CSV).drop_duplicates("dataset").set_index("dataset")}
+    deltas = {}
+    for bench, frames in blocks.items():
+        r = pd.concat(frames, ignore_index=True)
+        if len(dup := r[r.duplicated(["dataset", "fold", "arm"], keep=False)]):
+            sys.exit(f"ERROR: duplicate cells {dup[['dataset', 'fold', 'arm']].values.tolist()[:5]}")
+        p = r.pivot(index=["dataset", "fold"], columns="arm", values="test_auc")
+        if p.isna().any().any() or set(p.columns) != set(ARMS):
+            sys.exit(f"ERROR {bench}: a (dataset, fold) lacks an arm: {list(p[p.isna().any(axis=1)].index)[:5]}")
+        d = (p.spo_trainstd - p.spo_ordinal).groupby(level="dataset").mean()
+        c = cats[bench].reindex(d.index)
+        if c.categorical.isna().any():
+            sys.exit(f"ERROR {bench}: no categorical count for {list(c[c.categorical.isna()].index)}")
+        deltas[bench] = (d, d[(c.categorical > 0) & (c.categorical < c.features)])
+    rows = [("CC18", deltas["CC18"][0]), ("CC18, mixed types", deltas["CC18"][1]),
+            ("TabArena + TabReD, mixed types", deltas["TabArena"][1])]
+    f4s = lambda v: ("+" if v >= 0 else "$-$") + f"{abs(v):.4f}".lstrip("0")  # noqa: E731
+    f2 = lambda v: f"{v:.2f}".lstrip("0")  # noqa: E731
+    lines = [r"% auto-generated by benchmarks/src/distributed_spo_gbt/paper/tables/make_spo_ordinal_feature_scaling_table.py -- regenerate, do not hand-edit",
+             f"% source: {FLOAT.relative_to(ROOT)}/inputs.txt (cathandling arms spo_trainstd - spo_ordinal, seed 1)",
+             r"\begin{tabular}{lrrrr}", r"\toprule", r"Datasets & \# & Mean $\Delta$AUC & Better / worse & $p$ \\", r"\midrule"]
+    for name, d in rows:
+        nz = d[d != 0]
+        lines.append(f"{name} & {len(d)} & {f4s(d.mean())} & {(d > 0).sum()}/{(d < 0).sum()} & {f2(wilcoxon(nz).pvalue)} \\\\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    out = pathlib.Path(args.out)
+    out.write_text(kdd28.add_setup("\n".join(lines) + "\n", kdd28.setup_line(args.profile, ALLOWED)))
+    print("\n".join(lines[2:]))
+    print(out)
 
 
-def mixed(d, shp):
-    return d[(shp.n_ordinal_cols > 0) & (shp.n_ordinal_cols < shp.cols)]
-
-
-cc, cc_shp, b1 = deltas(CC18, "CC18")
-mx, mx_shp, b2 = deltas(MIXED, "TabArena")
-hv, hv_shp, b3 = deltas(HEAVY, "TabArena")
-assert not set(mx.index) & set(hv.index), "a dataset is in both TabArena dirs"
-ta, ta_shp = pd.concat([mx, hv]), pd.concat([mx_shp, hv_shp])
-rows = [("CC18", cc), ("CC18, mixed types", mixed(cc, cc_shp)), ("TabArena + TabReD, mixed types", mixed(ta, ta_shp))]
-
-f4s = lambda v: ("+" if v >= 0 else "$-$") + f"{abs(v):.4f}".lstrip("0")  # noqa: E731
-f2 = lambda v: f"{v:.2f}".lstrip("0")  # noqa: E731
-lines = [r"% auto-generated by benchmarks/src/distributed_spo_gbt/paper/tables/make_spo_ordinal_feature_scaling_table.py -- regenerate, do not hand-edit",
-         f"% source: {RUN.relative_to(ROOT)}/{{cc18_10fold,tabarena_tabred_mixed_categorical_numeric,tabarena_categorical_heavy}}/results.csv",
-         f"% binaries: {', '.join(sorted({b1, b2, b3}))}", r"\begin{tabular}{lrrrr}", r"\toprule",
-         r"Datasets & \# & Mean $\Delta$AUC & Better / worse & $p$ \\", r"\midrule"]
-for name, d in rows:
-    nz = d[d != 0]
-    lines.append(f"{name} & {len(d)} & {f4s(d.mean())} & {(d > 0).sum()}/{(d < 0).sum()} & {f2(wilcoxon(nz).pvalue)} \\\\")
-lines += [r"\bottomrule", r"\end{tabular}"]
-OUT.write_text("\n".join(lines) + "\n")
-print("\n".join(lines[3:]))
-print(OUT)
+if __name__ == "__main__":
+    main()

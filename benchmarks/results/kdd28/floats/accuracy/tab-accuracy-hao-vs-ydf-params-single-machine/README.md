@@ -106,3 +106,5 @@ Results behind the KDD28 floats below (section `sec:accuracy-hao-vs-ydf-params`,
 - **2026-12-01 (user request, Overleaf 515d70a):** `$^{*}$` after a dataset name marks the 8 sets in both the TabArena and the CC18
   suite (Bioresponse, bank-marketing, blood-transfusion-service-center, churn, credit-g, diabetes, jm1, qsar-biodeg), set `BOTH` in
   `make_hao_vs_ydf_compare_tables.py`, legend in the single-machine, CC18 and distributed footnotes. Run with `--single_arraystretch 0.75`.
+
+- **2026-12-05 categorical NaN fix:** the rows of Diabetes130US, HR_Analytics, hcdr_main and the CC18 sets adult, credit-approval, cylinder-bands, dresses-sales in the input CSVs were trained on folds with categorical NaN as the mean code. They were overwritten in place by their reruns (`runs/2026-12-05_categorical_nan_mode_fix_reruns/catfix_rows.py`, also called by the Hao assembler). The replaced rows and each file's original sha256: `outdated/2026-12-05_categorical_nan_mean_code_rows/`.

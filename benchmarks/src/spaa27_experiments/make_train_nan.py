@@ -64,6 +64,20 @@ def load_raw(suite: str, name: str) -> tuple[pd.DataFrame, pd.Series]:
     return df[keep], df[target]
 
 
+def write_categorical_columns_by_dtype(name, X, feats, ddir) -> None:
+    """categorical_columns.json for preps without OpenML/TabArena metadata (2026-12-05): categorical = non-numeric dtype
+    (the ordinal-coded columns of encode_features_keep_nan) plus params/cat_columns.json's columns of this dataset.
+    Written only when such a column has NaN, so run_suite.make_folds fills it with the training-fold mode, never the mean."""
+    import run_suite
+    pos = {c: i for i, c in enumerate(X.columns)}
+    cat = [feats.columns[pos[c]] for c in X.columns if not (X[c].dtype.kind in "iufb" or str(X[c].dtype).startswith("datetime"))]
+    cat += [c for c in run_suite.registry_categoricals(name) if c in feats.columns and c not in cat]
+    if with_nan := [c for c in cat if feats[c].isna().any()]:
+        with open(os.path.join(ddir, "categorical_columns.json"), "w") as f:
+            json.dump({"categorical": cat, "categorical_with_nan": with_nan}, f, indent=1)
+        print(f"  {name}: {len(with_nan)} of {len(cat)} categorical columns have NaN -> categorical_columns.json")
+
+
 def write_categorical_columns(suite, name, X, feats, ddir) -> None:
     """categorical_columns.json = categorical columns with NaN cells, for run_suite.make_folds' training-fold mode
     imputation (YDF GLOBAL_IMPUTATION, user directive 2026-11-29). Categorical = OpenML is_categorical or non-numeric
