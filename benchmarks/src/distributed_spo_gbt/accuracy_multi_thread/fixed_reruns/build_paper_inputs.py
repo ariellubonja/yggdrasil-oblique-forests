@@ -49,9 +49,8 @@ def table3_cells(res, sub):
         n[c] = n[c].fillna(0).astype("int64")
     for c in ["ship_s_max", "ship_s_sum"]:
         n[c] = n[c].fillna(0)
-    n["machine"], n["run_id"] = "n2-highmem-4", "fullfix20261101"
-    # 2026-12-05: these sets' rows were overwritten in place by the categorical-NaN mode rerun (catfix_rows.py)
-    n.loc[n.dataset.isin(["adult", "credit-approval", "cylinder-bands", "dresses-sales"]), "run_id"] = "catfix20261205"
+    # 2026-12-05: all rows overwritten in place by the same-day rerun of the 34 sets (same image and argv as 2026-11-01)
+    n["machine"], n["run_id"] = "n2-highmem-4", "sameday20261205b"
     n["cell"] = task + "/" + n.replication.astype(str).map(lambda r: "ship" if r == "ship" else f"r{float(r):.2f}")
     return n[list(paper.columns) + ["seed"]].sort_values(["dataset", "arm", "seed"])
 

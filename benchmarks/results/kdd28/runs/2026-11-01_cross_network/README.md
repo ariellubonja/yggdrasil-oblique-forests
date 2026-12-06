@@ -18,3 +18,4 @@ Measurement, stored once. Floats read it through their `inputs.txt`. Index and r
 - **Raw cells:** Vertex runs `colship-g*_fullfix20261101`. GCS URIs not recorded. REPLICABILITY §G
 - **Read by:** tab:cross-network, fig:cross-network, through `floats/runtime/tab-cross-network/derived/table3_results_5seed.csv`
   (`accuracy_multi_thread/fixed_reruns/build_paper_inputs.py`, rebuilt byte-identically 2026-11-20)
+- **2026-12-05: all rows replaced** by the same-day rerun of the 34 sets (`runs/2026-12-05_cross_network_same_day_rerun_cc18_34sets_seeds1to5`, run_id sameday20261205b, same image and argv). The 2026-11-01 lines (and the earlier 4-set rerun lines) are in `outdated/2026-12-05_cross_network_pre_same_day_rows/`. The Date and Raw-cells lines above describe the original run.

@@ -17,3 +17,4 @@ fig:cross-network through `build_paper_inputs.py`.
   (= run_vertex_fixed.sh table3 + seeds 1-5). Data `gs://ariel_ydf_bucket/cc18_fold0_catmode_20261205` (all 68 files ==
   the updated manifest). Raw cells `gs://ariel_ydf_bucket/runs/colship-catfix_catfix20261205/`
 - **Date:** 2026-12-05 17:15-17:43 UTC. Timing is a different Vertex day than the other 30 sets (2026-11-01).
+- **Superseded 2026-12-05:** its rows were replaced by the same-day rerun of all 34 sets (`runs/2026-12-05_cross_network_same_day_rerun_cc18_34sets_seeds1to5`), because this rerun's day was not comparable with 2026-11-01 and it built the cache during timed cells.
