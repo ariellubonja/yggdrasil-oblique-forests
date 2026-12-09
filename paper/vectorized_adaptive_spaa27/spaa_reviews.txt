@@ -1,0 +1,181 @@
+SPAA 2027lubonjaariel@gmail.com
+#6 Vectorized Dynamic Histograms for Sparse Oblique Forests
+ Main Edit
+Your submissions
+(All)
+Search
+Email notification
+Select to receive email on updates to reviews and comments.
+PC conflicts
+Guy Blelloch
+Helen Xu
+Kishen N Gowda
+Phillip Gibbons
+SPAA 2027 #6
+Review #6A
+Review #6B
+Review #6C
+Review #6D
+Comment
+Submission
+Rejected
+
+PDF Submission (1.3MB) Sep 26, 2026, 12:03:07 AM AoE ·  61c37999
+
+Abstract
+Sparse oblique (SPO), part of the top-ranked configuration of Google's Yggdrasil Decision Forests (YDF), improve the accuracy while maintaining interpretability of Random Forests (RF) and Gradient Boosted Trees (GBT) by scanning a sparse linear combination of features instead of a single feature. Because projections are sampled at runtime, training is significantly slower, as pre-run optimizations such as presorting cannot be used. We overhaul SPO training in YDF, first by fixing inefficiencies in the released version, achieving 2--5
+×
+× speedup, then by devising two novel methods, one aimed at GBTs and the other at RFs: (1) Hierarchical AVX2 and AVX-512-vectorized histogram filling speeds up typical GBT-depth trees by up to 1.6
+×
+× in SPO-GBT and 2
+×
+× for SPO-RF, and (2) runtime-dynamic histograms between vectorized histograms and exact splits, speeds up deeper, RF depth-typical trees (depths 16 to purity) by up to 1.6
+×
+× with no detectable effect on accuracy. Our optimizations bring SPO-RF training time on par with YDF's axis-aligned RF. We extensively evaluate on 8 natural and 11 synthetic datasets of up to 10.5 million rows and 1.6 million features, from depth 6 to purity, and open-source the implementation.
+
+[more]
+Authors (anonymous), show affiliations
+A. Lubnoja, J. Yoon, H. Xu, Y. Wan, Y. Xu, R. Stotz, M. Guillame-Bert, J. Vogelstein, R. Burns [details]
+Topics and options
+OveMer	RevExp	ShaPCRev
+Review #6A		2	2	2
+Review #6B		1	1	2
+Review #6C		2	2	1
+Review #6D		3	2	2
+1 Comment: Reviewer D
+You are a contact for this submission.
+
+[Edit] Edit submission
+
+Text Reviews and comments in plain text
+
+Review #6A
+Overall merit
+2. 
+Weak Reject (Top 70% but not top 40% of submitted papers)
+
+Reviewer expertise
+2. 
+Some familiarity
+
+Shadow PC Review
+2. 
+No
+
+Paper summary
+The goal of the paper is to speed up the training of sparse oblique (SPO) random forests and gradient boosted trees in Google’s Yggdrasil Decision Forests (YDF). In SPO, projections are drawn at runtime, so the feature set changes at every node and this significantly impact performance. The authors make two contributions: 1) they use histograms instead of sorting values for large nodes; 2) they switch from histograms to exact sorting-based splitting on small nodes. The paper is purely experimental. The evaluation is extensive and shows speedups of about 1.5× over an optimized exact baseline.
+
+Strengths
+The engineering effort is substantial, and the goal is clear and practically relevant.
+The experimental evaluation covers many datasets and tree depths.
+Weaknesses
+The algorithmic contribution is limited, as it mainly consists of replacing sorting with histograms on large nodes.
+There is no theoretical analysis or general guidelines.
+This is solid, non-trivial engineering with a significant experimental evaluation. However, the algorithmic and theoretical contributions are limited, and parallelism is also not central to the work. I therefore think the paper is not a good fit for SPAA. It would be better suited to a machine learning venue.
+
+Review #6B
+Overall merit
+1. 
+Reject (bottom 30% of submitted papers)
+
+Reviewer expertise
+1. 
+No familiarity
+
+Shadow PC Review
+2. 
+No
+
+Paper summary
+This paper describes the optimization of an open-source Random Forest Gradient Boosted Decision Trees library, Yggdrasil Decision Forests (YDF). The authors implement a more efficient vectorized histogram algorithm and a technique for switching between histogram computations and exact splits for nodes of small size. An experimental validates the improvements to the implementation.
+
+Strengths
+The algorithmic improvements are deployed in an open-source library developed by Google. The work is supported by thorough experiments that validate the improvements
+
+Weaknesses
+Its not clear how the contributions are of particular importance to the SPAA community.
+
+Comments for authors
+I found the paper somewhat hard to follow given my lack of prior background on Random Forests and Gradient Boosted Trees. I was hoping to see:
+
+More background explaining the problems and their importance to the SPAA community who may not be familiar with them
+A stronger connection between the work and the areas of interest to SPAA. I did not find the self-assessment of relevance particularly convincing given that the work does not appear to touch on memory/IO-efficient algorithms, and the parallelism is already present in the existing algorithms.
+The work's main strength is the experimental study which is thorough and convincing, but it doesn't quite make the case for the work being of relevance to SPAA.
+
+Review #6C
+Overall merit
+2. 
+Weak Reject (Top 70% but not top 40% of submitted papers)
+
+Reviewer expertise
+2. 
+Some familiarity
+
+Shadow PC Review
+1. 
+Yes
+
+Paper summary
+This paper accelerates training for sparse oblique RF and GBT in Google's YDF library on CPUs. It builds on upstream engineering fixes and Highway VQSort and proposes a branch-free two-level SIMD bin lookup for random histograms and a per-node runtime-adaptive histograms, reporting 1.2–2.0x speedups over a strong baseline while preserving accuracy.
+
+Strengths
+The paper benchmarks against SIMD Highway VQSort and upstream engineering fixes rather than legacy slow baseline. It provides a clean, split-identical SIMD bin lookup and a simple node-size switch that brings SPO-RF training time close to axis-aligned RF. It also reports honest negative results, including deep-tree histogram regressions and external GBT speed gaps.
+
+Weaknesses
+The core motivation for the two-level SIMD lookup feels somewhat self-inflicted. Section 3.1 motivates threshold search because random thresholds lack a closed-form index, yet Appendix A.2 notes that O(1) equal-width binning was already implemented in YDF. Without benchmarking equal-width binning, it is unclear whether random thresholds and two-level search are necessary.
+
+Much of the overall gain comes from upstream fixes, Highway VQSort, and using histograms rather than dynamic switching (which adds little at shallow depths), while Figure 1 plots only 256-bin curves that magnify deep-tree overhead compared to 64-bin runs. Two-level SIMD search and per-node switching are adapted from existing techniques (e.g., ranger [45], which uses a presorted index-based finder in large nodes and in-node sorting in small nodes). There is no new parallel algorithm beyond YDF's existing tree parallelism which questions the SPAA fit.
+
+In practice, SPO-GBT remains an order of magnitude slower than XGBoost, LightGBM, and CatBoost while untuned CatBoost matches or exceeds its AUC on most datasets, and all timing experiments run binary classification.
+
+Comments for authors
+Could you compare runtime and accuracy against YDF's O(1) equal-width binning and clarify how the methods behave on native regression tasks?
+
+The proof in A.2 looks truncated on page 15.
+
+Review #6D
+Overall merit
+3. 
+Weak Accept (Top 40% but not top 20% of submitted papers)
+
+Reviewer expertise
+2. 
+Some familiarity
+
+Shadow PC Review
+2. 
+No
+
+Paper summary
+This paper presents two optimizations for accelerating sparse oblique (SPO) decision forest training in Yggdrasil Decision Forests (YDF). First, the authors propose a hierarchical SIMD-based bin lookup using AVX2 and AVX-512 to replace scalar binary search during histogram construction. Second, they introduce a dynamic selection method that switches between vectorized histogram splitting and exact sorting based on the number of samples at each tree node. The results show 1.3–1.6× speedup for depth-6 SPO-GBT, up to 2× for depth-6 SPO-RF, and 1.2–1.6× for deeper SPO-RF over a strengthened exact-sorting baseline, with no significant average accuracy degradation across the evaluated datasets.
+
+Strengths
+The evaluation covers a wide range of natural and synthetic datasets, different tree depths, and both AVX2 and AVX-512 implementations. The paper also includes ablation studies, threshold sensitivity analysis, and accuracy comparisons.
+
+The authors establish a stronger baseline by adopting Highway VQSort and fixing inefficiencies in the original YDF implementation before evaluating their proposed methods. This makes the reported speedups more convincing.
+
+Weaknesses
+Although Section 4.6 demonstrates the benefits of vectorization through end-to-end training-time ablations, and Figures 3 and 8 provide runtime breakdowns, the paper lacks an isolated microbenchmark of the proposed SIMD bin lookup kernel. This makes it difficult to quantify the kernel-level speedup independently of other training overheads.
+
+The paper mentions an equal-width binning implementation in Appendix A.2, which assigns samples to bins using O(1) arithmetic instead of binary search. However, the evaluation does not compare against this method. The comparison would help establish the advantage of the proposed SIMD lookup over simpler binning methods.
+
+The SIMD bin lookup description is inconsistent between Section 3.2 and Figure 4. Section 3.2 defines the coarse boundaries using the last threshold of each group, whereas Figure 4 uses the first threshold. Furthermore, the final index calculation in Figure 4 does not match the reported values.
+
+The paper refers to "GPU acceleration" on page 7, although all experiments are conducted on a CPU. This appears inconsistent with the experimental setup.
+
+Comments for authors
+This paper presents two optimizations for accelerating sparse oblique (SPO) decision forest training using SIMD-based histogram lookup and dynamic selection between histogram and exact splitting. Overall, the paper is clear, but I still have questions below:
+
+Although Section 4.6 shows the benefits of vectorization through end-to-end experiments, the paper lacks an isolated microbenchmark of the SIMD bin lookup kernel. Could the authors provide a direct comparison of the SIMD lookup against both std::upper_bound and a branchless scalar search?
+
+Appendix A.2 mentions equal-width binning with O(1) bin assignment. How does this approach compare with the proposed vectorized random histogram in terms of training time and accuracy?
+
+In Figure 4, with K = 4 and cnt = 3, the final index formula evaluates to 34 rather than 26. Could the authors clarify this inconsistency? Furthermore, the paper mentions "GPU acceleration" on page 7, but the experiments use only CPU implementations. Could the authors clarify whether this is a typo or refers to additional experiments not included in the paper?
+
+@A1Reviewer D·8d
+Meta Review
+Thank you for submitting this interesting work to SPAA '27. After considering the reviewers' scores and the absence of a rebuttal response, the Program Committee (PC) has decided not to accept the paper for inclusion in the conference proceedings.
+
+We hope that the reviewers' comments will be helpful in guiding future improvements and revisions of the work. Thank you again for considering SPAA '27 as a venue for your research.
+
+HotCRP

@@ -233,6 +233,9 @@ Claude Code is the hub and this repo is the source of truth.
   `kdd28_hao.colrep_w16_r0_to_25pct`, driver `--colrep_grid w16_r0_to_25pct`.
   Supersedes the 2026-11-21 grid (r = 0..0.5 in 5 % steps, then 10 % steps, at W = 4/8/16/32), which stays only to reproduce
   `kdd28_hao.colrep_w4_to_w32_r0_to_100pct` (renamed 2026-11-30 from `colrep_distacc_spo`, still an alias).
+  **Extended 2026-12-07 (user directive): every W = 16 colrep set and arm (random, prior_model_gain, column_correlation) has
+  r = 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1.** The gap points run as
+  `colrep_w16_r75_100pct` (random) and `colrep_<strategy>_w16_r30_40_50_75_100pct` (placement). prostate is excluded for now (cost).
 - **Real distributed numbers come only from Vertex AI CustomJobs (2026-10-25).** The in-process driver
   `examples/train_distributed_gbt` and `run_dgbt*.sh` / `run_barrier_cell.sh` are smoke tests only;
   never report them as distributed.
@@ -293,7 +296,8 @@ Claude Code is the hub and this repo is the source of truth.
   `\Description`, `\label`, and a setup footnote `\par\smallskip\raggedright\footnotesize <notes>`.
 - **No machine specs in captions (2026-09-18)** (CPU, threads, trees, instance type); the setup section has them.
 - **Dataset list = the SPO vs AA tables (user directive, 2026-12-01):** tab:all-datasets is dropped.
-  tab:accuracy-hao-vs-ydf-params-single-machine and its continuations list every dataset used plus a subset of those screened.
+  tab:accuracy-spo-vs-aa-single-machine (split out of tab:accuracy-hao-vs-ydf-params-single-machine 2026-12-05, one page,
+  two halves) lists every dataset used plus a subset of those screened.
   TabReD 40k rows are the HF mirror's chronological prefix (`danil-e/harbor-datasets-tabred`), not our truncation.
 - **Accuracy tables always show dataset shapes (user directive, 2026-11-04):** "Name (rows, cols)" after every
   dataset. `make_paper_tables.py` always does it and fails if a dataset has no shape.
