@@ -92,25 +92,14 @@ Claude Code is the hub and this repo is the source of truth.
   (exponent 1, max 1000, density 1.5, min 1, BINARY), single machine, distributed (split across workers) and ydf Python
   runs alike. AA is unaffected. Supersedes the YDF-default rules below (2026-11-03), which stay only to reproduce
   `kdd28_ydf` runs. Under P = F the `min(T, ceil(P/10))` gate bites for F ≤ 10 (slower, same models once threads are pinned).
-- **Harness SPO uses YDF proto defaults (2026-11-03, superseded 2026-11-29 by Hao's params as the default):** in `train_oblique_forest.cc` the flag defaults are the YDF
-  values (exponent 2, max 6000, density 2), so AA with `--num_candidate_attributes 0` gets min(F², 6000). Explicit
-  flags are honoured. An SPO-only flag with another split type is a hard error. `--print_params_only` prints the
-  effective config and exits before loading data. It supersedes "Harness projection budget (2026-10-24)" below.
-- **Harness projection budget (2026-10-24):** `--num_projections_exponent` default `-1` = 0.5 for
-  Bagging (P = ceil(sqrt F)), 1 for Boosting (P = F). `--max_num_projections` stays 1000 unless a run
-  lifts it (Table 9 `_fullproj` arms pass INT_MAX). AA GBT arms pass `--num_candidate_attributes -1`.
-- **Local SPO "only parallel above 10 projections" (2026-11-03, SPO default is now Hao's P = F, see above):** YDF's `min(T, ceil(P/10))` oblique jobs
-  stays as is (fix on `abl-innode-fix` dropped). The answer is: make sure SPO runs on the proto defaults
-  (exponent 2, max 6000, min 1, density factor 2). P = F² > 10 for F ≥ 4, so the gate never bites.
+- **Superseded SPO-default rules (2026-10-24, 2026-11-03; superseded 2026-11-29 by Hao's params):** harness YDF proto defaults,
+  the projection-budget defaults, the >10-projection gate fix and distributed P = min(F², 6000) apply only to reproduce `kdd28_ydf`
+  runs. Text: `oblique_context/runs_and_datasets.md` "Superseded rules". Current harness facts: explicit flags are honoured, an
+  SPO-only flag with another split type is a hard error, `--print_params_only` prints the effective config and exits.
 - **Never silently ignore a flag (user directive, 2026-11-03):** a flag is honoured or the binary fails. Dead flags are bugs.
 - **Unspecified parameters → library/driver defaults (2026-10-12).** Don't invent values; any
   non-default is named with its reason in the run report and held constant across arms.
-  **Distributed SPO uses the YDF defaults too (2026-11-03, superseded 2026-11-29: new runs use `kdd28_hao`):** exponent 2, max 6000, density 2, min 1, so
-  P = min(F², 6000) per node, as a per-node total split across workers (`--sparse_oblique_split_budget`, the
-  default), the same as single-machine SPO. This supersedes the 2026-10-12 P = F exception. P = F stays only to
-  reproduce recorded profiles in `params/kdd28_params.json`. New runs use profile `kdd28_ydf`. Cost: 7.5× the
-  P = F tree-training time on qsar-biodeg (F = 41, 41× the projections, test accuracy equal, cost probe
-  2026-11-03, in-process smoke). **Never P = sqrt(F) for GBT (2026-11-01).**
+  **Never P = sqrt(F) for GBT (2026-11-01).**
 
 ## Datasets (2026-09-04, 2026-09-21, 2026-10-22, 2026-10-24)
 
@@ -228,14 +217,12 @@ Claude Code is the hub and this repo is the source of truth.
 - **Accuracy runs may shard over several EC2 boxes (user directive, 2026-11-20):** accuracy is identical across AWS
   instance types with the same Linux and compiler (user-tested). After the smoke test, split big queues over several
   "ariel" boxes (same binaries, same thread counts).
-- **Column replication: W = 16, r = 0 to 0.25 (user directive, 2026-11-30):** new column-replication runs use W = 16 only,
-  r = 0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25. Profile
-  `kdd28_hao.colrep_w16_r0_to_25pct`, driver `--colrep_grid w16_r0_to_25pct`.
-  Supersedes the 2026-11-21 grid (r = 0..0.5 in 5 % steps, then 10 % steps, at W = 4/8/16/32), which stays only to reproduce
-  `kdd28_hao.colrep_w4_to_w32_r0_to_100pct` (renamed 2026-11-30 from `colrep_distacc_spo`, still an alias).
-  **Extended 2026-12-07 (user directive): every W = 16 colrep set and arm (random, prior_model_gain, column_correlation) has
-  r = 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1.** The gap points run as
-  `colrep_w16_r75_100pct` (random) and `colrep_<strategy>_w16_r30_40_50_75_100pct` (placement). prostate is excluded for now (cost).
+- **Column replication: W = 16 only (user directive, 2026-11-30).** Every set and arm (random, prior_model_gain,
+  column_correlation) has r = 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1 (2026-12-07).
+  **Default for new datasets (user directive, 2026-12-09):** `kdd28_hao.colrep_w16_r0_to_100pct` (random) and
+  `colrep_<strategy>_w16_r0_to_100pct` (placement), driver `--colrep_grid w16_r0_to_100pct`. Placement skips r = 1: it equals
+  random r = 1 (measured 1392 of 1392), selectors take that cell. prostate placement has seed 1 only (cost). Older grids
+  (2026-11-21 every-W, 2026-11-30 r <= 0.25) only reproduce recorded runs: `runs_and_datasets.md` "Superseded rules".
 - **Real distributed numbers come only from Vertex AI CustomJobs (2026-10-25).** The in-process driver
   `examples/train_distributed_gbt` and `run_dgbt*.sh` / `run_barrier_cell.sh` are smoke tests only;
   never report them as distributed.
