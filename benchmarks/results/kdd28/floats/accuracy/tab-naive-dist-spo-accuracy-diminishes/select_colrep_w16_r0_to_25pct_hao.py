@@ -24,6 +24,10 @@ OLD = RUNS / "2026-11-21_colrep_w4_to_w32_r5pct_where_spo_beats_aa_hao"
 GRID = [0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25]
 S = range(1, 6)
 EXTRA = [0.3, 0.35, 0.4, 0.45, 0.5]  # --rmax 0.5: the recorded 2026-11-21 W = 16 cells, every seed
+EXTRA1 = [0.3, 0.4, 0.5, 0.75, 1.0]  # --rmax 1 (user grid 2026-12-07): 0.3-0.5 as above, 0.75 and 1 from GAP
+GAP = RUNS / "2026-12-07_colrep_w16_gap_points_r30_40_50_75_100pct_random_and_placement_25sets_no_prostate_seeds1to5_hao"
+GAP_R = [0.75, 1.0]  # GAP random r; GAP placement r = 0.3..1 (r = 1 skipped for top_tagging seeds 2-5 and prostate: = random r = 1)
+GAP_ARMS = {"random": "colrep_w16_r75_100pct", "place": [f"colrep_{s}_w16_r30_40_50_75{t}pct" for s in ("prior_model_gain", "column_correlation") for t in ("", "_100")]}
 NEW2 = RUNS / "2026-12-01_colrep_w16_r0_to_25pct_trunk34_and_new_picks_seeds1to5_hao"  # BeyondArena + wide-and-tall picks
 WR = RUNS / "2026-12-01_colrep_w16_r0_to_25pct_random_and_placement_madeline_jasmine_fabert_robert_seeds1to5_hao"
 N3 = RUNS / "2026-11-22_colrep_w4_to_w32_r5pct_madeline_jasmine_fabert_robert_hao"  # wide real W = 16 cells at the 0.05 steps
@@ -35,7 +39,11 @@ W1G = {"wr_cls": ("distacc_stamped", "kdd28_wide_real_candidates", "cls"), "ba_c
        "wt_prostate": ("distacc_stamped", "kdd28_wide_tall_candidates", "cls"), "wt_toptag": ("distacc_stamped", "kdd28_wide_tall_candidates", "cls"),
        "ba_reg": ("reg_dist", "kdd28_beyondarena_candidates", "reg"), "wt_reg": ("reg_dist", "kdd28_wide_tall_candidates", "reg")}
 W1_TABLE = HERE / "derived/w1_means.csv"  # make_where_spo_beats_aa_hao_table.py: SPO W = 1 / distributed AA of the table rows
-NO_PLACEMENT = {"top_tagging", "prostate"}  # placement arms not run (cost, user decision pending 2026-12-02)
+NO_PLACEMENT = set()  # prostate (seed 1 only) in since 2026-12-07, user: "add it, i know it is only 1 seed vs 5"
+PSEEDS = {"wt_prostate": [1]}  # placement seeds per group when not all of S
+# top_tagging placement (2026-12-07): seed 1 in TT1, seeds 2-5 in TT25, each placement/wt_toptag/seed<s>/
+TT1 = RUNS / "2026-12-05_colrep_w16_placement_prior_model_gain_and_column_correlation_prostate_top_tagging_seed1_hao"
+TT25 = RUNS / "2026-12-06_colrep_w16_placement_prior_model_gain_and_column_correlation_top_tagging_seeds2to5_pinned_hao"
 # new picks: group -> (table, eval suite, task, datasets); r <= 0.25 in NEW2/<g>, r = 0.3..0.5 in NEW2/<g>_r30_to_50
 NP = {"ba_cls": ("colrep_distacc_stamped", "kdd28_beyondarena_candidates", "cls", ["covertype", "kick"]),
       "wt_toptag": ("colrep_distacc_stamped", "kdd28_wide_tall_candidates", "cls", ["top_tagging"]),
@@ -53,10 +61,18 @@ PG = {"spaa": ("colrep_placement", "distacc_stamped"), "phil": ("colrep_placemen
       "eps": ("colrep_placement", "distacc_stamped"), "cc18": ("colrep_placement_cc18", "cc18_dist"),
       "reg": ("colrep_placement_reg", "reg_dist"), "wr": ("colrep_placement", "distacc_stamped"),
       "ba_cls": ("colrep_placement", "distacc_stamped"), "ba_reg": ("colrep_placement_reg", "reg_dist"),
-      "wt_reg": ("colrep_placement_reg", "reg_dist")}
+      "wt_reg": ("colrep_placement_reg", "reg_dist"), "wt_toptag": ("colrep_placement", "distacc_stamped"),
+      "wt_prostate": ("colrep_placement", "distacc_stamped")}
 PSUITE = {g: v[1] for g, v in list(G.items()) + list(NP.items())}
 PTASK = {g: v[2] for g, v in list(G.items()) + list(NP.items())}
 PBASE = {g: WR / "placement" if g == "wr" else NEW2 / "placement" / g if g in NP else PLACE / g for g in PG}
+
+
+def pbase(g, s):
+    """Placement root of group g, seed s: top_tagging seeds in TT1 / TT25, prostate (seed 1) in TT1, the rest in PBASE."""
+    if g == "wt_prostate":
+        return TT1 / "placement" / g
+    return ((TT1 if s == 1 else TT25) / "placement" / g) if g == "wt_toptag" else PBASE[g]
 MIN_COLS = 16  # = W: a set with F < W leaves workers without columns (user directive 2026-12-03)
 PARMS = {"prior_model_gain": "colrep_prior_model_gain_w16_r0_to_25pct",
          "column_correlation": "colrep_column_correlation_w16_r0_to_25pct"}
@@ -70,27 +86,35 @@ def checked(x, suite, arm, label):
     return x
 
 
-def placement(task, ds, r0):
+def placement(task, ds, r0, rand=None):
     ds = ds - NO_PLACEMENT
     """placement.csv: prior_model_gain + column_correlation cells, r = 0.01..0.25, skipped duplicates filled from
     the cell they equal (0 = the chart's r = 0 cell). Each seed's prior r = 0 runs must equal those r = 0 cells."""
     met = "test_auc" if task == "cls" else "test_rmse"
     runs, skips = [], []
+    pgrid = GRID + ([r for r in EXTRA1 if r > 0.25] if rand is not None else [])
     for g, (t, p0) in PG.items():
         if PTASK[g] != task:
             continue
-        for s in S:
-            x = pd.read_csv(PBASE[g] / f"seed{s}/run/{t}/results.csv").query("rc == 0")
+        for s in PSEEDS.get(g, S):
+            x = pd.read_csv(pbase(g, s) / f"seed{s}/run/{t}/results.csv").query("rc == 0")
             x = checked(x, PSUITE[g], list(PARMS.values()), f"{g} seed{s} placement")
             assert set(x.strategy) == set(PARMS) and (x.seed == s).all(), f"{g} seed{s}: strategies or seeds"
-            p = pd.read_csv(PBASE[g] / f"seed{s}/prior_r0/{p0}/results.csv").query("rc == 0")
-            sk = PBASE[g] / f"seed{s}/run/{t}/skipped_duplicate_replica_counts.csv"  # absent: nothing skipped
+            p = pd.read_csv(pbase(g, s) / f"seed{s}/prior_r0/{p0}/results.csv").query("rc == 0")
+            sk = pbase(g, s) / f"seed{s}/run/{t}/skipped_duplicate_replica_counts.csv"  # absent: nothing skipped
             k = pd.read_csv(sk).assign(seed=s) if sk.exists() else pd.DataFrame(columns=["dataset", "seed"])
             if g == "cc18":
                 x, p, k = (v.assign(dataset=v.dataset + " (CC18)") for v in (x, p, k))
             mp = p[p.dataset.isin(ds)].merge(r0, on=["dataset", "fold", "seed"], suffixes=("", "_chart"))
             if len(mp) != len(p[p.dataset.isin(ds)]) or (mp[met] != mp[met + "_chart"]).any():
                 sys.exit(f"ERROR {task} {g} seed{s}: prior r = 0 runs differ from the chart's r = 0 cells")
+            if rand is not None:  # --rmax 1: GAP placement r = 0.3..1 of the same group and seed
+                y = pd.read_csv(GAP / f"placement/{g}/seed{s}/run/{t}/results.csv").query("rc == 0")
+                y = checked(y, PSUITE[g], GAP_ARMS["place"], f"{g} seed{s} GAP placement")
+                assert set(y.strategy) == set(PARMS) and (y.seed == s).all(), f"{g} seed{s} GAP: strategies or seeds"
+                if g == "cc18":
+                    y = y.assign(dataset=y.dataset + " (CC18)")
+                x = pd.concat([x, y])
             runs.append(x)
             skips.append(k)
     x, k = pd.concat(runs), pd.concat(skips)
@@ -108,9 +132,17 @@ def placement(task, ds, r0):
         if len(m) != 1 or (c.dataset, c.fold, c.seed, c.replication, c.strategy) in have.index:
             sys.exit(f"ERROR {task}: {len(m)} source cells for skipped {c}, or it was also run")
         fill.append(m.assign(replication=c.replication, same_as_replication=c.same_as_replication))
+    if rand is not None:  # r = 1 placement cells not run equal random r = 1 (check_r1.py: 1392 of 1392 equal, 2026-12-08)
+        r1 = rand[rand.replication == 1.0]
+        for (d, f, s, st), _ in x.groupby(["dataset", "fold", "seed", "strategy"]):
+            if not ((x.dataset == d) & (x.fold == f) & (x.seed == s) & (x.strategy == st) & (x.replication == 1.0)).any():
+                m = r1[(r1.dataset == d) & (r1.fold == f) & (r1.seed == s)]
+                if len(m) != 1:
+                    sys.exit(f"ERROR {task}: {len(m)} random r = 1 cells for the missing placement r = 1 of {d} {f} {s} {st}")
+                fill.append(m.assign(strategy=st, same_as_replication=1.0))
     x = pd.concat([x] + fill)
     n = x.groupby(["dataset", "fold", "seed", "strategy"]).replication.nunique()
-    if x.duplicated(pk).any() or (n != len(GRID)).any() or set(x.dataset) != ds:
+    if x.duplicated(pk).any() or (n != len(pgrid)).any() or set(x.dataset) != ds:
         sys.exit(f"ERROR {task}: placement cells duplicated, incomplete or on other datasets")
     return x.sort_values(["strategy"] + KEY), len(fill)
 
@@ -137,6 +169,10 @@ def new_picks(rmax):
                           + ([pd.read_csv(NEW2 / f"{g}_r30_to_50/seed{s}/{t}/results.csv")] if rmax > 0.25 else []))
             x = checked(x.query("rc == 0"), suite, ["colrep_w16_r0_to_25pct", "colrep_w16_r0_to_50pct"], f"{g} seed{s}")
             assert set(x.dataset) == set(ds) and (x.workers == 16).all() and (x.seed == s).all(), f"{g} seed{s}: rows"
+            if rmax == 1.0:  # 2026-12-07 grid: no 0.35 / 0.45; r = 0.75, 1 from GAP
+                gp = checked(pd.read_csv(GAP / f"random/{g}/seed{s}/{t}/results.csv").query("rc == 0"),
+                             suite, GAP_ARMS["random"], f"{g} seed{s} GAP r = 0.75, 1")
+                x = pd.concat([x[~x.replication.isin([0.35, 0.45])], gp])
             if task == "cls":
                 z = x[x.replication == 0].assign(arm="16:SPO")
             else:
@@ -192,9 +228,10 @@ def main():
     out = {"cls": [], "reg": []}
     skips = {"cls": [], "reg": []}
     ap = argparse.ArgumentParser()
-    ap.add_argument("--rmax", type=float, default=0.25, choices=[0.25, 0.5])
+    ap.add_argument("--rmax", type=float, default=0.25, choices=[0.25, 0.5, 1.0])
     a = ap.parse_args()
-    extra = [r for r in EXTRA if r <= a.rmax]
+    extra = EXTRA1 if a.rmax == 1.0 else [r for r in EXTRA if r <= a.rmax]
+    old_extra = [r for r in extra if r not in GAP_R] if a.rmax == 1.0 else extra  # recorded cells; GAP_R come from GAP
     grid = GRID + extra
     np_col, np_r0, np_sg, np_mm = new_picks(a.rmax)
     w1_new = w1_means()
@@ -208,10 +245,13 @@ def main():
                 old = pd.read_csv(od / f"{t}/results.csv").query("rc == 0 and workers == 16")
                 old = old[old.replication.isin(GRID) & old.dataset.isin(set(new.dataset))]
                 parts.append(checked(old, suite, "colrep_w4_to_w32_r0_to_100pct", f"{g} seed{s} 2026-11-21"))
-            if extra:
+            if old_extra:
                 old = pd.read_csv(od / f"{t}/results.csv").query("rc == 0 and workers == 16")
-                old = old[old.replication.isin(extra) & old.dataset.isin(set(new.dataset))]
+                old = old[old.replication.isin(old_extra) & old.dataset.isin(set(new.dataset))]
                 parts.append(checked(old, suite, "colrep_w4_to_w32_r0_to_100pct", f"{g} seed{s} 2026-11-21 r > 0.25"))
+            if a.rmax == 1.0:
+                gp = pd.read_csv(GAP / f"random/{g}/seed{s}/{t}/results.csv").query("rc == 0")
+                parts.append(checked(gp[gp.dataset.isin(set(new.dataset))], suite, GAP_ARMS["random"], f"{g} seed{s} GAP r = 0.75, 1"))
             x = pd.concat(parts)
             if x.duplicated(KEY).any():
                 sys.exit(f"ERROR {g} seed{s}: duplicate cells")
@@ -277,9 +317,9 @@ def main():
         assert set(w1.dataset) == ds and not w1.dataset.duplicated().any(), f"{task}: W = 1 means miss or repeat datasets"
         w1.to_csv(o / "w1_means.csv", index=False, float_format="%.8f")
         print(f"wrote {o}: colrep {len(x)} rows ({len(fill)} filled duplicates), r0 {len(r0)}, {len(ds)} datasets")
-        pl, nf = placement(task, ds, r0)
+        pl, nf = placement(task, ds, r0, x if a.rmax == 1.0 else None)
         pl.to_csv(o / "placement.csv", index=False)
-        print(f"wrote {o / 'placement.csv'}: {len(pl)} rows ({nf} filled duplicates), r = 0.01..0.25")
+        print(f"wrote {o / 'placement.csv'}: {len(pl)} rows ({nf} filled duplicates), r = 0.01..{pl.replication.max():g}")
 
 
 if __name__ == "__main__":

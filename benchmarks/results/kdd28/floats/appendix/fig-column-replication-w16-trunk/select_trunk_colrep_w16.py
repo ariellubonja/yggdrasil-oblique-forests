@@ -27,6 +27,11 @@ MIX_COL = RUNS / "2026-12-02_trunk43_spo_w1_aa_w4_and_mix21_colrep_w16_r0_to_50p
 PLACE = RUNS / "2026-12-02_colrep_w16_placement_prior_model_gain_and_column_correlation_r0_to_50pct_trunk43_seeds1to5_hao"
 PREV = HERE.parent / "fig-column-replication-trunk/derived"  # single SPO / AA, checked there (select_trunk_colrep.py)
 GRID = [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5]
+# --r0_to_100pct (user grid of 2026-12-07, trunks run 2026-12-09): no 0.35 / 0.45, r = 0.75, 1 from GAP2 -> derived_r0_to_100pct/
+R100 = "--r0_to_100pct" in sys.argv[1:]
+GRID1 = [r for r in GRID if r not in (0.35, 0.45)] + [0.75, 1.0]
+GAP2 = RUNS / "2026-12-09_colrep_w16_trunk43_gap_points_random_r75_100pct_and_placement_r75pct_seeds1to5_hao"
+OUT = HERE / ("derived_r0_to_100pct" if R100 else "derived")
 SUITE, S, T = "kdd28_trunk_table_selected", range(1, 6), "colrep_distacc_stamped"
 KEY = ["dataset", "fold", "seed", "replication"]
 spec = evalsuite.load_suite(SUITE)
@@ -91,11 +96,16 @@ for s in S:  # mixture trunks: r > 0 from MIX_COL, r = 0 = 16:SPO of MIX (seed 1
     mparts.append(x)
     print(f"seed{s}: {len(m)} mixture r = 0 reruns equal the 2026-12-01 cells")
 col = pd.concat([col] + mparts, ignore_index=True)
+G = GRID
+if R100:  # GAP2 random r = 0.75, 1 of both trunk groups
+    gp = [checked(pd.read_csv(GAP2 / f"random/{g}/seed{s}/{T}/results.csv"), "colrep_w16_r75_100pct", f"{g} seed{s} GAP2 random")
+          for g in ("trunk", "mix") for s in S]
+    col, G = pd.concat([col[~col.replication.isin([0.35, 0.45])]] + gp, ignore_index=True), GRID1
 n = col.groupby(["dataset", "fold", "seed"]).replication.nunique()
-if col.duplicated(KEY).any() or (n != len(GRID)).any() or len(n) != len(DS) * 5 * 5 or set(col.dataset) != DS:
-    sys.exit(f"ERROR: duplicate or missing cells ({len(DS)} trunks x 5 folds x 5 seeds x 17 r)")
-col.sort_values(KEY).to_csv(HERE / "derived/colrep.csv", index=False)
-col[col.replication == 0].sort_values(KEY).to_csv(HERE / "derived/r0.csv", index=False)  # --r0_csv of the generator (needed by --extra_csv)
+if col.duplicated(KEY).any() or (n != len(G)).any() or len(n) != len(DS) * 5 * 5 or set(col.dataset) != DS:
+    sys.exit(f"ERROR: duplicate or missing cells ({len(DS)} trunks x 5 folds x 5 seeds x {len(G)} r)")
+col.sort_values(KEY).to_csv(OUT / "colrep.csv", index=False)
+col[col.replication == 0].sort_values(KEY).to_csv(OUT / "r0.csv", index=False)  # --r0_csv of the generator (needed by --extra_csv)
 pl, pr = [], 0
 r0c = col[col.replication == 0].set_index(["dataset", "fold", "seed"]).test_auc
 for g in ("trunk", "mix"):
@@ -109,10 +119,20 @@ for g in ("trunk", "mix"):
         pr += len(p0)
 pl = pd.concat(pl, ignore_index=True)
 PK = ["dataset", "fold", "seed", "strategy", "replication"]
-if pl.duplicated(PK).any() or len(pl) != len(DS) * 25 * 2 * (len(GRID) - 1) or set(pl.dataset) != DS or \
-        set(pl.replication) != set(GRID[1:]) or set(pl.strategy) != {"prior_model_gain", "column_correlation"}:
-    sys.exit("ERROR: placement cells do not cover trunks x 5 folds x 5 seeds x 2 strategies x 16 r once")
-pl.sort_values(PK).to_csv(HERE / "derived/placement.csv.gz", index=False)
+if R100:  # GAP2 placement r = 0.75 (seed 1 also r = 1); r = 1 not run = the random r = 1 cell (check_r1.py)
+    gp = [checked(pd.read_csv(GAP2 / f"placement/{g}/seed{s}/run/colrep_placement/results.csv"), None, f"{g} seed{s} GAP2 placement",
+                  arm_of=lambda r: r["profile"].split(".", 1)[1]) for g in ("trunk", "mix") for s in S]
+    pl = pd.concat([pl[~pl.replication.isin([0.35, 0.45])]] + gp, ignore_index=True)
+    r1 = col[col.replication == 1.0].set_index(["dataset", "fold", "seed"])
+    have = set(map(tuple, pl[pl.replication == 1.0][["dataset", "fold", "seed", "strategy"]].values))
+    fill1 = [r1.loc[[(d, f, s)]].reset_index().assign(strategy=st, same_as_replication=1.0)
+             for d, f, s in r1.index for st in ("prior_model_gain", "column_correlation") if (d, f, s, st) not in have]
+    pl = pd.concat([pl] + fill1, ignore_index=True)
+    print(f"{len(fill1)} placement r = 1 cells filled from random r = 1")
+if pl.duplicated(PK).any() or len(pl) != len(DS) * 25 * 2 * (len(G) - 1) or set(pl.dataset) != DS or \
+        set(pl.replication) != set(G[1:]) or set(pl.strategy) != {"prior_model_gain", "column_correlation"}:
+    sys.exit(f"ERROR: placement cells do not cover trunks x 5 folds x 5 seeds x 2 strategies x {len(G) - 1} r once")
+pl.sort_values(PK).to_csv(OUT / "placement.csv.gz", index=False)
 print(f"{len(pl)} placement cells, {pr} prior r = 0 cells equal the random arm's r = 0 cells")
 sg = pd.read_csv(PREV / "single.csv")
 sg = sg[sg.dataset.isin(OLD_DS)]
@@ -121,7 +141,7 @@ ms = checked(ms, "distacc_single_spo", "mixture single SPO", arm_of=lambda r: "d
 sg = pd.concat([sg, ms], ignore_index=True)
 if set(sg.dataset) != DS or sg.duplicated(["dataset", "fold", "seed"]).any() or len(sg) != len(DS) * 25:
     sys.exit("ERROR: single SPO rows do not cover the trunks x 5 folds x 5 seeds once")
-sg.to_csv(HERE / "derived/single.csv", index=False)
+sg.to_csv(OUT / "single.csv", index=False)
 ma = pd.concat([pd.read_csv(MIX / f"kdd28_ydf/seed{s}/distacc_stamped/results.csv") for s in S]).query("arm == 'single:AA'")
 ma = ma[ma.dataset.isin(MIX_DS)]
 if (ma.rc != 0).any() or len(ma) != len(MIX_DS) * 25:
@@ -131,11 +151,11 @@ mm = pd.read_csv(PREV / "single_means.csv")
 mm = pd.concat([mm[mm.dataset.isin(OLD_DS)], pd.DataFrame({"dataset": sorted(MIX_DS), "task": "cls",
                 "single_spo": ms.groupby("dataset").test_auc.mean().reindex(sorted(MIX_DS)).values,
                 "single_aa": ma.groupby("dataset").test_auc.mean().reindex(sorted(MIX_DS)).values})], ignore_index=True)
-mm.to_csv(HERE / "derived/single_means.csv", index=False, float_format="%.10g")
+mm.to_csv(OUT / "single_means.csv", index=False, float_format="%.10g")
 # SPO W = 1 / distributed AA means (W = 1 baseline figures, 2026-12-04): the table generator's trunk block
 w1 = pd.read_csv(ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived/trunk_w1_means.csv")
 if set(w1.dataset) != DS or w1.dataset.duplicated().any():
     sys.exit("ERROR: trunk_w1_means.csv trunks differ from the suite")
-w1.to_csv(HERE / "derived/w1_means.csv", index=False, float_format="%.10g")
+w1.to_csv(OUT / "w1_means.csv", index=False, float_format="%.10g")
 print(f"{len(col)} cells ({len(fills)} filled duplicates, {same} recorded cells equal their duplicate source), "
       f"{col.dataset.nunique()} trunks, r = {sorted(col.replication.unique())}")

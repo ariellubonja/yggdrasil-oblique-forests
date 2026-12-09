@@ -77,6 +77,27 @@ Results behind the KDD28 floats below. Rebuild the bodies with the commands. Ind
   had stopped on the 2026-12-02 kick rows). The driver (`run_kdd28_ydf_ec2.py`) drops every column-replication cell with F < W and prints a NOTE.
   Captions (user request, Overleaf e5fe27d): dataset counts only, dropped-set mentions removed. Regression panel since Overleaf 2fed94f:
   `--top_ylim=-1,9` (was -1,6) so the legend clears the AA label (+4.81 now), `--clip 6` unchanged.
+- **top_tagging placement lines (2026-12-07, user: "Yes, update floats"):** prior_model_gain and column_correlation for top_tagging,
+  seeds 1-5, from `runs/2026-12-05_colrep_w16_placement_prior_model_gain_and_column_correlation_prostate_top_tagging_seed1_hao` (seed 1)
+  and `runs/2026-12-06_colrep_w16_placement_prior_model_gain_and_column_correlation_top_tagging_seeds2to5_pinned_hao` (seeds 2-5).
+  Pins `where_spo_beats_aa_cls_placement@2` / `_w16@2` (22 sets). prostate had no placement lines until the next bullet.
+  placement.csv: +110 rows, the other 14,080 value-identical. Changed outputs: the cls mean placement .dat files and the top_tagging
+  trajectory panel (cls03). Overleaf dda4c20 (e3412bc undid an accidental push of an unrelated untracked file).
+- **prostate placement lines, seed 1 only (2026-12-07, user: "lets add it to the paper, i know it is only 1 seed vs 5"):** prostate's
+  prior_model_gain and column_correlation cells come from seed 1 of `runs/2026-12-05_..._prostate_top_tagging_seed1_hao`. Its lines average
+  that one seed. r = 0 stays the 5-seed mean, and the seed-1 r = 0 mean differs from it by 0.008 AUC pts. Pins `where_spo_beats_aa_cls_placement@3` /
+  `_w16@3` (23 sets, equal to `where_spo_beats_aa_cls_w16@1`). The figure scripts take `--extra_seed_subset prostate=1`, which relaxes
+  the equal-seed check for prostate alone and requires seed 1 in all of its cells. placement.csv: +110 rows, the other 14,190 identical.
+  The cls mean at r = 0.25 moves from +0.14 to +0.11 pts for prior_model_gain and from -0.13 to -0.16 pts for column_correlation. The
+  prostate trajectory panel (cls09) gains both lines. Overleaf 9eefc6e. No footnote change (user text).
+- **r = 0..1 grid (2026-12-08, user: "lets ensure we have this r data for all", then "Yes, update floats"):** the cls, regression and
+  trajectory floats read `derived/hao_{cls,reg}_w16_r0_to_100pct/` (`select_colrep_w16_r0_to_25pct_hao.py --rmax 1`): r = 0.01..0.25, 0.3,
+  0.4, 0.5, 0.75, 1 for random and both placement arms (0.35 and 0.45 dropped). r = 0.75, 1 (random) and placement r = 0.3..1 come from
+  `runs/2026-12-07_colrep_w16_gap_points_r30_40_50_75_100pct_random_and_placement_25sets_no_prostate_seeds1to5_hao`. Placement r = 1 not
+  run (top_tagging seeds 2-5, prostate) takes the random r = 1 cell, measured equal in all 1392 r = 1 placement cells that ran.
+  Rows at shared r are value-identical to the r0_to_50pct tables, r0 / single / means byte-identical. File names keep `_r0_to_50pct`
+  (main.tex inputs them). Trunk and pair-coverage floats unchanged (byte-identical). loan_default: 12 of 1200 cells at r > 0 diverge
+  (RMSE 10 to 270, single 4.0), incl. random r = 1 seed (RMSE 270, also the placement r = 1 value). Overleaf a7f2fc5.
 - **W = 1 lines in the 6 W = 16 floats (2026-12-04, user requests "duplicates of the results but with W=1", then "add the W=1 lines
   beside the existing single-machine baseline figs and drop the new dedicated w=1 sections", Overleaf b2fc3cc + 914438c, legends c0f459f):** each of
   fig:column-replication-w16-r0-to-50pct{,-regression,-trajectories}, fig:column-replication-w16-pair-coverage,

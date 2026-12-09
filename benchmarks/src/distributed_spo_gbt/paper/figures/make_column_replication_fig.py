@@ -75,6 +75,19 @@ def seeds_balanced(df, keys, label):
         print(f"ERROR {label}: unequal seed sets per {keys}: {sets.value_counts().to_dict()}", file=sys.stderr)
         sys.exit(2)
 
+def seed_subset(arg):
+    """--extra_seed_subset 'prostate=1,...' -> {dataset: (seeds,)}: placement rows of these sets cover only those seeds."""
+    return {k: tuple(sorted(int(t) for t in v.split("+"))) for k, v in (kv.split("=", 1) for kv in arg.split(",") if kv)}
+
+
+def check_seed_subset(df, keys, sub, label):
+    """Every placement cell of a --extra_seed_subset set holds exactly its declared seeds (exit 2 otherwise)."""
+    for ds, want in sub.items():
+        got = df[df.dataset == ds].groupby(keys).seed.agg(lambda v: tuple(sorted(int(t) for t in v)))
+        if len(got) == 0 or set(got) != {want}:
+            print(f"ERROR {label}: {ds} seed sets {set(got)}, declared {want}", file=sys.stderr)
+            sys.exit(2)
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -106,6 +119,8 @@ def main():
     kdd28.add_dataset_list_arg(ap, ", checked on every input")
     ap.add_argument("--extra_dataset_list", default="", help="pin for the --extra_csv rows when they cover fewer sets (mean lines "
                     "over those sets only, default --dataset_list)")
+    ap.add_argument("--extra_seed_subset", default="", help="<dataset>=<seed>[+<seed>],...: placement rows of these sets cover "
+                    "only these seeds (their mean lines average those seeds, r = 0 stays every seed's)")
     a = ap.parse_args()
     r0_arms = a.r0_arm.split(",")
     r0_arm_of = lambda r: r["profile"].split(".", 1)[-1] if r["profile"].split(".", 1)[-1] in r0_arms else r0_arms[0]  # noqa: E731
@@ -204,7 +219,9 @@ def main():
         extra = "\\addlegendentry{random}\n"
         for st, (lab, sty) in EXTRA.items():
             e = pd.concat([d[(d.replication == 0) & d.dataset.isin(xd)], ex[(ex.strategy == st) & (ex.replication != 0)]])
-            seeds_balanced(e, ["dataset", "fold", "replication"], f"{st} rows")
+            sub = seed_subset(a.extra_seed_subset)
+            seeds_balanced(e[~(e.dataset.isin(set(sub)) & (e.replication != 0))], ["dataset", "fold", "replication"], f"{st} rows")
+            check_seed_subset(e[e.replication != 0], ["fold", "replication"], sub, f"{st} rows")
             em = e.groupby(["dataset", "replication"])[M].mean().unstack()
             sx = sg.reindex(em.index)
             ed = (em.div(sx, axis=0) - 1) * 100 if a.relative else em.sub(sx, axis=0) * 100

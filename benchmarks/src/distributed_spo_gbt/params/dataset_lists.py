@@ -237,7 +237,7 @@ BUILDERS = {"where_spo_beats_aa_cls": lambda: _where_spo_beats_aa("cls"),
             "where_spo_beats_aa_reg": lambda: _where_spo_beats_aa("reg"),
             "where_spo_beats_aa_cls_w16": lambda: _min_cols("where_spo_beats_aa_cls@4", "cls"),
             "where_spo_beats_aa_reg_w16": lambda: _min_cols("where_spo_beats_aa_reg@2", "reg"),
-            "where_spo_beats_aa_cls_placement_w16": lambda: _min_cols("where_spo_beats_aa_cls_placement@1", "cls"),
+            "where_spo_beats_aa_cls_placement_w16": lambda: _min_cols("where_spo_beats_aa_cls_placement@3", "cls"),
             "trunk_colrep_selected": lambda: _suite_all("kdd28_trunk_colrep_selected"),
             "trunk_table_selected": lambda: _suite_all("kdd28_trunk_table_selected")}
 
