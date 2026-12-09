@@ -66,3 +66,9 @@ Results behind the KDD28 float below. Rebuild the body with the generator comman
   Body `fig_column_replication_w16_r0_to_50pct_trunk_trajectories_body.tex` + `column_replication_w16_r0_to_50pct_trunk_trajectories/`.
   Checks: profile per row, dataset list, r0.csv = colrep.csv's r = 0 rows, equal seed sets, panel title shape vs held columns
 - **Inputs:** `inputs.txt`
+
+- **r = 0..1 grid (2026-12-09, user: "run trunk if we didn't already. if we have, add it to the paper"):** `select_trunk_colrep_w16.py
+  --r0_to_100pct` writes `derived_r0_to_100pct/` (r = 0.01..0.25, 0.3, 0.4, 0.5, 0.75, 1; 0.35 / 0.45 dropped) from the earlier inputs plus
+  `runs/2026-12-09_colrep_w16_trunk43_gap_points_random_r75_100pct_and_placement_r75pct_seeds1to5_hao`. Placement r = 1 for seeds 2-5 =
+  the random r = 1 cell (1720 cells; seed 1 measured equal, 430 of 430). Rows at shared r value-identical to `derived/`, which stays
+  for the r <= 0.5 version. Both trunk floats regenerated, captions r <= 1 (Overleaf 2bd0f6f).

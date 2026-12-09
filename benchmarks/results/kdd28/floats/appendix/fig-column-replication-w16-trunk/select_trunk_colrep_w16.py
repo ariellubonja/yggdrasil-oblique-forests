@@ -32,6 +32,7 @@ R100 = "--r0_to_100pct" in sys.argv[1:]
 GRID1 = [r for r in GRID if r not in (0.35, 0.45)] + [0.75, 1.0]
 GAP2 = RUNS / "2026-12-09_colrep_w16_trunk43_gap_points_random_r75_100pct_and_placement_r75pct_seeds1to5_hao"
 OUT = HERE / ("derived_r0_to_100pct" if R100 else "derived")
+OUT.mkdir(exist_ok=True)
 SUITE, S, T = "kdd28_trunk_table_selected", range(1, 6), "colrep_distacc_stamped"
 KEY = ["dataset", "fold", "seed", "replication"]
 spec = evalsuite.load_suite(SUITE)
