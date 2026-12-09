@@ -9,4 +9,4 @@ python3 $R/2026-11-06_hao_seeds/assemble_hao_vs_ydf_params.py
 python3 benchmarks/results/kdd28/floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine/select_spo_clearly_beats_aa.py
 python3 $G/paper/tables/make_hao_vs_ydf_compare_tables.py --eval_suite kdd28_tabarena33 --wide_eval_suite kdd28_wide_datasets --wide_ydf_seeds 1 \
   --cc18_eval_suite kdd28_cc18_10fold --mc_eval_suite kdd28_tabarena_multiclass --reg_eval_suite kdd28_regression \
-  --single_arraystretch 0.75  # rows at 0.75 height: the single-machine block fits its page (ht 608.5pt of 626pt)
+  --single_arraystretch 0.75 --spo_aa_pages 1 --spo_aa_arraystretch 0.85  # 0.75: Hao vs YDF block fits its page. SPO vs AA: one page, 0.87 overflows

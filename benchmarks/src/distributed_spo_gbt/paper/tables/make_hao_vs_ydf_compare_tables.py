@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Hao vs YDF parameter comparison table BODIES (tabular only) for sec:accuracy-hao-vs-ydf-params:
-tab:accuracy-hao-vs-ydf-params-single-machine (three bodies: SPAA + wide, CC18, multiclass + regression) and
-tab:accuracy-hao-vs-ydf-params-distributed. AA-GBT shows only the YDF column: Hao's settings do not touch AA.
+tab:accuracy-hao-vs-ydf-params-single-machine (three bodies: SPAA + wide, CC18, multiclass + regression),
+tab:accuracy-hao-vs-ydf-params-distributed and tab:accuracy-spo-vs-aa-single-machine (Hao SPO vs AA with check marks, every
+dataset incl. the screen picks, two halves side by side, --spo_aa_pages floats). AA-GBT shows only the YDF column: Hao's
+settings do not touch AA.
 SPAA paper eval: YDF = kdd28_ydf seeds 1-5, Hao = kdd28_hao seeds 1-5. Wide dataset eval: YDF = --wide_ydf_seeds (seed 1).
 CC18, multiclass (majority-vs-rest) and regression (test RMSE): both profiles seeds 1-5. Cell = mean over seeds of the
 fold-averaged score, +- = sample std (ddof=1) over seeds of that score (since 2026-11-21, before: std over folds of the
@@ -268,6 +270,81 @@ def body(hdr, groups, blocks, joint, setup, stretch=1.0, checks=None):
     return kdd28.add_setup(GEN + PM + hdr + "\n".join(head + rows + tail) + "\n", setup)
 
 
+def spo_aa_block(spo, aa, folds, by_source, mean_name, scale, suite, checks):
+    """tab:accuracy-spo-vs-aa-single-machine units of one block: ("head", text), ("row", 4 cells), ("mean", 4 cells).
+    SPO = Hao, AA = YDF (AA ignores Hao's settings). Labels resolve now, while this block's shapes are loaded."""
+    rmse, units, alld = scale is not None, [], []
+    for head, datasets in by_source:
+        units.append(("head", head))
+        for d in datasets:
+            for s in (spo, aa):
+                if s.loc[d, "count"] != folds[d]:
+                    sys.exit(f"ERROR: {d}: {int(s.loc[d, 'count'])} folds, suite has {folds[d]}")
+            vs, va = spo.loc[d, "mean"], aa.loc[d, "mean"]
+            best = (min if rmse else max)(vs, va)
+            if checks is not None and (HAO, suite, d) not in checks:
+                sys.exit(f"ERROR: {HAO} {suite} {d}: no row in the SPO-beats-AA selection")
+            ok = checks.get((HAO, suite, d)) if checks is not None else None
+            units.append(("row", [mpt.ds_label(d, "$^{*}$" if d in BOTH else ""),
+                                  cell(spo.loc[d], vs == best, mpt._delta_color(delta(vs, va, rmse)), rmse),
+                                  cell(aa.loc[d], va == best, "", rmse), r"\checkmark" if ok else ""]))
+            alld.append(d)
+    m = mean_row(mean_name, [(spo, aa), (aa, None)], alld, scale)
+    return units + [("mean", m[:-len(r" \\")].split(" & ") + [""])]
+
+
+GAP = r"@{\hspace{1.5em}}"
+
+
+def two_up(units, pages, stretch, hdr, setup):
+    """Bodies of `pages` floats, each two side-by-side halves of one 8-column tabular (same scale both sides).
+    Splits balance row counts. A half that starts mid-block repeats the block heading with "(cont.)"."""
+    n, k = len(units), 2 * pages
+    cuts = [0]
+    for i in range(1, k):
+        c = max(round(n * i / k), cuts[-1] + 1)
+        while c < n and units[c][0] == "mean":  # the mean row stays with its block
+            c += 1
+        while c - 1 > cuts[-1] and units[c - 1][0] == "head":  # no heading at the foot of a half
+            c -= 1
+        cuts.append(c)
+    cuts.append(n)
+    halves, cur = [], None
+    for a, b in zip(cuts, cuts[1:]):
+        h = list(units[a:b])
+        if h and h[0][0] != "head" and cur is not None:
+            h.insert(0, ("head", cur + " (cont.)"))
+        halves.append(h)
+        cur = next((t for kind, t in reversed(units[:b]) if kind == "head"), cur)
+
+    def seg(u, right):
+        if u is None:
+            return " & & & "
+        kind, x = u
+        if kind == "head":
+            return r"\multicolumn{4}{@{}l%s}{\textit{%s}}" % ("" if right else GAP, x)
+        return " & ".join(x)
+
+    hd = r"Dataset & SPO-GBT & AA-GBT & \shortstack{SPO clearly\\beats AA}"
+    out = []
+    for p in range(pages):
+        L, R = halves[2 * p], halves[2 * p + 1]
+        lines = [r"\renewcommand{\arraystretch}{%g}%%" % stretch] if stretch != 1 else []
+        lines += [r"\resizebox{\linewidth}{!}{%", r"\begin{tabular}{lrrc" + GAP + "lrrc}", r"\toprule",
+                  hd + " & " + hd + r" \\", r"\cmidrule(lr){1-4}\cmidrule(lr){5-8}"]
+        for i in range(max(len(L), len(R))):
+            l, r = (L[i] if i < len(L) else None), (R[i] if i < len(R) else None)
+            rule = lambda u: u is not None and i > 0 and u[0] in ("head", "mean")  # noqa: E731
+            # \cline adds no vertical space, so the rows of both halves stay level (a \cmidrule would push both)
+            rules = (r"\cline{1-4}" if rule(l) else "") + (r"\cline{5-8}" if rule(r) else "")
+            if rules:
+                lines.append(rules)
+            lines.append(seg(l, False) + " & " + seg(r, True) + r" \\")
+        lines += [r"\bottomrule", r"\end{tabular}}"]
+        out.append(kdd28.add_setup(GEN + PM + hdr + "\n".join(lines) + "\n", setup))
+    return out
+
+
 def suite_arg(s):
     try:
         evalsuite.load_suite(s)
@@ -381,6 +458,8 @@ def main():
     ap.add_argument("--derived", default=FLOAT + "/derived", help="cc18_/extra_{shapes,categoricals}.csv, extra_label_std.csv")
     ap.add_argument("--single_arraystretch", type=float, default=1.0, help="row height factor, single-machine bodies")
     ap.add_argument("--dist_arraystretch", type=float, default=1.0, help="row height factor, distributed body")
+    ap.add_argument("--spo_aa_pages", type=int, default=2, help="floats of tab:accuracy-spo-vs-aa-single-machine")
+    ap.add_argument("--spo_aa_arraystretch", type=float, default=1.0, help="row height factor, SPO vs AA bodies")
     ap.add_argument("--beats_aa", default=FLOAT + "/derived/spo_clearly_beats_aa_per_dataset.csv",
                     help="select_spo_clearly_beats_aa.py output: check-mark column, empty string = no column")
     a = ap.parse_args()
@@ -446,103 +525,99 @@ def main():
     set_shapes(a.wide_dataset_shapes, a.dataset_categoricals, set(wspec["datasets"]))
     main_blocks = lambda sa: [(cols(sa, y, h), fold_n(spec), by_src, f"Mean ({len(ds)} datasets)", None, "spaa"),  # noqa: E731
                               (cols(sa, wy, wh), fold_n(wspec), [(wlab, wds)], f"Mean ({len(wds)} wide datasets)", None, "wide")]
+    S = lambda f: stats(f, "single:SPO")  # noqa: E731
+    A = lambda f: stats(f, "single:AA")  # noqa: E731
+    # tab:accuracy-spo-vs-aa-single-machine (user 2026-12-05): own float, Hao SPO vs AA, every dataset, two halves per page
+    sa = spo_aa_block(S(h), A(y), fold_n(spec), by_src, f"Mean ({len(ds)} datasets)", None, "spaa", chk)
+    wseeds = "" if wide_ydf_seeds == ydf_seeds else f", AA-GBT {n(len(wide_ydf_seeds))}"
+    sa += spo_aa_block(S(wh), A(wy), fold_n(wspec), [(r"OpenML ${\ge}100$ columns" + wseeds, wds)],
+                       f"Mean ({len(wds)} wide datasets)", None, "wide", chk)
     (out / "table_accuracy_hao_vs_ydf_params_single_machine_body.tex").write_text(
-        body(hdr, groups(single_arms), main_blocks(single_arms), None, setup, a.single_arraystretch, chk))  # no all-41 mean (user 2026-11-21)
+        body(hdr, groups(single_arms), main_blocks(single_arms), None, setup, a.single_arraystretch))  # no all-41 mean (user 2026-11-21)
     mpt.SHAPES.clear(), mpt.CATS.clear()  # CC18 shares names with SPAA sets (other files, other shapes)
     set_shapes(f"{a.derived}/cc18_shapes.csv", f"{a.derived}/cc18_categoricals.csv")
+    sa += spo_aa_block(S(ch), A(cy), fold_n(cspec), [("OpenML CC18 (10 CV folds)", cds)], f"Mean ({len(cds)} CC18 datasets)",
+                       None, "cc18", chk)
     # AutoML block (2026-11-23): Hao SPO and AA only, the screen's selected classification sets, eval-suite subset
     sel, ads, ay, ah, afolds = load_automl(a.automl_eval_suite)
     if set(ads) & set(cds):
         sys.exit(f"ERROR: AutoML block shares datasets with CC18: {sorted(set(ads) & set(cds))}")
-    acols = [(None, None), (stats(ah, "single:SPO"), stats(ay, "single:AA")), (None, None), (None, None), (stats(ay, "single:AA"), None)]
     automl_shapes(ads)
     if chk is not None:
         chk.update({(p, "automl", d): (bool(s) if p == HAO else None) for d, s in zip(sel.dataset, sel.selected_a) if d in ads
                     for p in (YDF, HAO)})
+    sa += spo_aa_block(S(ah), A(ay), afolds, [(r"OpenML AutoML ${\ge}100$ columns$^{\dagger}$", ads)],
+                       f"Mean ({len(ads)} AutoML datasets)", None, "automl", chk)
     # trunk block (2026-11-29): Hao SPO and AA only, 3 synthetic trunks, eval-suite subset, display names from TRUNKS
     tpass, tds, ty, th, tfolds = load_trunks(a.trunk_eval_suite)
-    tcols = [(None, None), (stats(th, "single:SPO"), stats(ty, "single:AA")), (None, None), (None, None), (stats(ty, "single:AA"), None)]
     if chk is not None:
         chk.update({(p, "trunk", d): (tpass[d] if p == HAO else None) for d in tds for p in (YDF, HAO)})
+    sa += spo_aa_block(S(th), A(ty), tfolds, [("Synthetic trunk", tds)], f"Mean ({len(tds)} trunk datasets)", None, "trunk", chk)
     (out / "table_accuracy_hao_vs_ydf_params_single_machine_cc18_body.tex").write_text(body(
-        f"% source: YDF = kdd28_ydf, Hao = kdd28_hao, mean over seeds 1-5, eval suite {a.cc18_eval_suite}, {rel(CC18_INPUTS)}\n"
-        f"% source (AutoML block): Hao SPO + YDF AA, seeds 1-5, eval suite {a.automl_eval_suite} (subset {', '.join(ads)}), "
-        f"{rel(AUTOML_INPUTS)}\n"
-        f"% source (trunk block): Hao SPO + YDF AA, seeds 1-5, eval suite {a.trunk_eval_suite} (subset {', '.join(tds)}), "
-        f"{rel(TRUNK_INPUTS)}\n",
+        f"% source: YDF = kdd28_ydf, Hao = kdd28_hao, mean over seeds 1-5, eval suite {a.cc18_eval_suite}, {rel(CC18_INPUTS)}\n",
         groups(single_arms), [(cols(single_arms, cy, ch), fold_n(cspec), [("OpenML CC18 (binary, 10 CV folds)", cds)],
-                               f"Mean ({len(cds)} CC18 datasets)", None, "cc18"),
-                              (acols, afolds, [(r"OpenML AutoML Benchmark ${\ge}100$ columns$^{*}$ (5 CV folds)", ads)],
-                               f"Mean ({len(ads)} AutoML datasets)", None, "automl"),
-                              (tcols, tfolds, [("Synthetic trunk (5 CV folds)", tds)],
-                               f"Mean ({len(tds)} trunk datasets)", None, "trunk")], None,
-        f"% eval suite {a.cc18_eval_suite}, profiles {YDF}.cc18_*, {HAO}.cc18_*, seeds 1-5\n"
-        f"% AutoML block: eval suite {a.automl_eval_suite}, {HAO}.distacc_single_spo + {YDF}.distacc_single_aa, seeds 1-5\n"
-        f"% trunk block: eval suite {a.trunk_eval_suite}, {HAO}.distacc_single_spo + {YDF}.distacc_single_aa, seeds 1-5",
-        a.single_arraystretch, chk))
+                               f"Mean ({len(cds)} CC18 datasets)", None, "cc18")], None,
+        f"% eval suite {a.cc18_eval_suite}, profiles {YDF}.cc18_*, {HAO}.cc18_*, seeds 1-5", a.single_arraystretch))
     mpt.SHAPES.clear(), mpt.CATS.clear()
     set_shapes(f"{a.derived}/extra_shapes.csv", f"{a.derived}/extra_categoricals.csv")
-    # BeyondArena blocks (2026-11-30), mc_reg body (the CC18 body fills its page): Hao SPO and AA only, eval-suite subsets
-    bpass, _, by, bh, bfolds = load_beyondarena(a.beyondarena_eval_suite, BA_CLS, BA_CLS_INPUTS, "test_auc")
-    bcols = [(None, None), (stats(bh, "single:SPO"), stats(by, "single:AA")), (None, None), (None, None), (stats(by, "single:AA"), None)]
-    if chk is not None:
-        chk.update({(p, "beyondarena", d): (bpass[d] if p == HAO else None) for d in BA_CLS for p in (YDF, HAO)})
-    rpass, rstd, bry, brh, brfolds = load_beyondarena(a.beyondarena_eval_suite, BA_REG, BA_REG_INPUTS, "test_rmse")
-    brcols = [(None, None), (stats(brh, "single:SPO"), stats(bry, "single:AA")), (None, None), (None, None), (stats(bry, "single:AA"), None)]
-    if chk is not None:
-        chk.update({(p, "beyondarena", d): (rpass[d] if p == HAO else None) for d in BA_REG for p in (YDF, HAO)})
-    # wide-and-tall blocks (2026-12-01): all 24 sets of the wide-tall candidate run (user), Hao SPO and AA only, rule-F check marks
-    wtpass, _, wty, wth, wtfolds = load_beyondarena(a.wide_tall_eval_suite, WT_CLS, WT_CLS_INPUTS, "test_auc", WT_SEL, WT_SHAPES, False)
-    wtcols = [(None, None), (stats(wth, "single:SPO"), stats(wty, "single:AA")), (None, None), (None, None), (stats(wty, "single:AA"), None)]
-    wrpass, wrstd, wry, wrh, wrfolds = load_beyondarena(a.wide_tall_eval_suite, WT_REG, WT_REG_INPUTS, "test_rmse", WT_SEL, WT_SHAPES, False)
-    wrcols = [(None, None), (stats(wrh, "single:SPO"), stats(wry, "single:AA")), (None, None), (None, None), (stats(wry, "single:AA"), None)]
-    if chk is not None:
-        chk.update({(p, "wide_tall", d): ({**wtpass, **wrpass}[d] if p == HAO else None) for d in WT_CLS + WT_REG for p in (YDF, HAO)})
-    # HIGGS/SUSY/YouTube-8M block (2026-12-02): Hao SPO and AA only, rule-F check marks, display names from HS_SHORT
-    hspass, _, hsy, hsh, hsfolds = load_beyondarena(a.tall_eval_suite, HS_CLS, HS_INPUTS, "test_auc", HS_SEL, HS_SHAPES, False)
-    mpt.SHORT.update(HS_SHORT)
-    hscols = [(None, None), (stats(hsh, "single:SPO"), stats(hsy, "single:AA")), (None, None), (None, None), (stats(hsy, "single:AA"), None)]
-    if chk is not None:
-        chk.update({(p, "higgs_susy_youtube8m", d): (hspass[d] if p == HAO else None) for d in HS_CLS for p in (YDF, HAO)})
+    sa += spo_aa_block(S(mh), A(my), fold_n(mspec), [(r"TabArena multiclass, majority vs.\ rest", mds)],
+                       f"Mean ({len(mds)} multiclass datasets)", None, "multiclass", chk)
+    sa += spo_aa_block(S(rh), A(ry), fold_n(rspec), [(h_, d_) for h_, (_, d_) in zip(
+        ("TabArena regression (RMSE)", "TabReD regression (RMSE)"), r_src) if d_],
+        f"Mean RMSE / label std ({len(rds)} datasets)", std, "regression", chk)
     (out / "table_accuracy_hao_vs_ydf_params_single_machine_mc_reg_body.tex").write_text(body(
         f"% source: YDF = kdd28_ydf, Hao = kdd28_hao, mean over seeds 1-5, eval suites {a.mc_eval_suite} + {a.reg_eval_suite}, "
-        f"{rel(MC_INPUTS)} + {rel(REG_INPUTS)}\n"
-        f"% source (BeyondArena blocks): Hao SPO + YDF AA, seeds 1-5, eval suite {a.beyondarena_eval_suite} "
-        f"(subset {', '.join(BA_CLS + BA_REG)}), {rel(BA_CLS_INPUTS)} + {rel(BA_REG_INPUTS)}\n", groups(single_arms),
+        f"{rel(MC_INPUTS)} + {rel(REG_INPUTS)}\n", groups(single_arms),
         [(cols(single_arms, my, mh), fold_n(mspec), [("TabArena multiclass, majority class vs.\\ rest (test AUC)", mds)],
           f"Mean ({len(mds)} multiclass datasets)", None, "multiclass"),
          (cols(single_arms, ry, rh), fold_n(rspec), [s for s in r_src if s[1]],
-          f"Mean RMSE / label std ({len(rds)} datasets)", std, "regression"),
-         (bcols, bfolds, [(r"BeyondArena$^{*}$ (test AUC, 1 holdout fold, covertype: majority class vs.\ rest)", BA_CLS)],
-          f"Mean ({len(BA_CLS)} BeyondArena datasets)", None, "beyondarena"),
-         (brcols, brfolds, [(r"BeyondArena regression$^{*}$ (test RMSE, 1 holdout fold)", BA_REG)],
-          f"Mean RMSE / label std ({len(BA_REG)} BeyondArena dataset{'s' if len(BA_REG) > 1 else ''})", rstd, "beyondarena")], None,
-        f"% eval suites {a.mc_eval_suite}, {a.reg_eval_suite}: profile arms distacc_single_* (+ --task regression), seeds 1-5\n"
-        f"% BeyondArena blocks: eval suite {a.beyondarena_eval_suite}, {HAO}.distacc_single_spo + "
-        f"{YDF}.distacc_single_aa (regression: --task regression), seeds 1-5",
-        a.single_arraystretch, chk))
-    # wide-and-tall page (2026-12-01): all 24 sets overflow the mc_reg page, own continuation float
-    (out / "table_accuracy_hao_vs_ydf_params_single_machine_wide_tall_body.tex").write_text(body(
-        f"% source (wide-and-tall blocks): Hao SPO + YDF AA, seeds 1-5, eval suite {a.wide_tall_eval_suite} "
-        f"(all {len(WT_CLS + WT_REG)} sets), {rel(WT_CLS_INPUTS)} + {rel(WT_REG_INPUTS)}\n"
-        f"% source (tall block): Hao SPO + YDF AA, seeds 1-5, eval suite {a.tall_eval_suite}, {rel(HS_INPUTS)}\n", groups(single_arms),
-        [(wtcols, wtfolds, [(r"Wide and tall (${\ge}100$ columns, ${\ge}100$k rows, test AUC, 5 CV folds, istella, mslr\_web30k, top\_tagging: shipped holdout, multiclass: majority class vs.\ rest)", WT_CLS)],
-          f"Mean ({len(WT_CLS)} wide-and-tall datasets)", None, "wide_tall"),
-         (wrcols, wrfolds, [(r"Wide and tall regression (test RMSE, 5 CV folds, TabReD *\_full: chronological 80/20 holdout)", WT_REG)],
-          f"Mean RMSE / label std ({len(WT_REG)} wide-and-tall dataset{'s' if len(WT_REG) > 1 else ''})", wrstd, "wide_tall"),
-         (hscols, hsfolds, [(r"Tall (test AUC, shipped holdout: UCI last 500k rows, YouTube-8M validate partition)", HS_CLS)],
-          f"Mean ({len(HS_CLS)} tall datasets)", None, "higgs_susy_youtube8m")], None,
-        f"% wide-and-tall blocks: eval suite {a.wide_tall_eval_suite}, {HAO}.distacc_single_spo + "
-        f"{YDF}.distacc_single_aa (regression: --task regression), seeds 1-5\n"
-        f"% tall block: eval suite {a.tall_eval_suite}, {HAO}.distacc_single_spo + {YDF}.distacc_single_aa, seeds 1-5",
-        a.single_arraystretch, chk))
+          f"Mean RMSE / label std ({len(rds)} datasets)", std, "regression")], None,
+        f"% eval suites {a.mc_eval_suite}, {a.reg_eval_suite}: profile arms distacc_single_* (+ --task regression), seeds 1-5",
+        a.single_arraystretch))
+    # BeyondArena blocks (2026-11-30): Hao SPO and AA only, eval-suite subsets
+    bpass, _, by, bh, bfolds = load_beyondarena(a.beyondarena_eval_suite, BA_CLS, BA_CLS_INPUTS, "test_auc")
+    if chk is not None:
+        chk.update({(p, "beyondarena", d): (bpass[d] if p == HAO else None) for d in BA_CLS for p in (YDF, HAO)})
+    sa += spo_aa_block(S(bh), A(by), bfolds, [(r"BeyondArena$^{\dagger}$", BA_CLS)], f"Mean ({len(BA_CLS)} BeyondArena datasets)",
+                       None, "beyondarena", chk)
+    rpass, rstd, bry, brh, brfolds = load_beyondarena(a.beyondarena_eval_suite, BA_REG, BA_REG_INPUTS, "test_rmse")
+    if chk is not None:
+        chk.update({(p, "beyondarena", d): (rpass[d] if p == HAO else None) for d in BA_REG for p in (YDF, HAO)})
+    sa += spo_aa_block(S(brh), A(bry), brfolds, [(r"BeyondArena regression$^{\dagger}$ (RMSE)", BA_REG)],
+                       f"Mean RMSE / label std ({len(BA_REG)} BeyondArena datasets)", rstd, "beyondarena", chk)
+    # wide-and-tall blocks (2026-12-01): all 24 sets of the wide-tall candidate run (user), Hao SPO and AA only, rule-F check marks
+    wtpass, _, wty, wth, wtfolds = load_beyondarena(a.wide_tall_eval_suite, WT_CLS, WT_CLS_INPUTS, "test_auc", WT_SEL, WT_SHAPES, False)
+    wrpass, wrstd, wry, wrh, wrfolds = load_beyondarena(a.wide_tall_eval_suite, WT_REG, WT_REG_INPUTS, "test_rmse", WT_SEL, WT_SHAPES, False)
+    if chk is not None:
+        chk.update({(p, "wide_tall", d): ({**wtpass, **wrpass}[d] if p == HAO else None) for d in WT_CLS + WT_REG for p in (YDF, HAO)})
+    sa += spo_aa_block(S(wth), A(wty), wtfolds, [("Wide and tall", WT_CLS)], f"Mean ({len(WT_CLS)} wide-and-tall datasets)",
+                       None, "wide_tall", chk)
+    sa += spo_aa_block(S(wrh), A(wry), wrfolds, [("Wide and tall regression (RMSE)", WT_REG)],
+                       f"Mean RMSE / label std ({len(WT_REG)} wide-and-tall datasets)", wrstd, "wide_tall", chk)
+    # HIGGS/SUSY/YouTube-8M block (2026-12-02): Hao SPO and AA only, rule-F check marks, display names from HS_SHORT
+    hspass, _, hsy, hsh, hsfolds = load_beyondarena(a.tall_eval_suite, HS_CLS, HS_INPUTS, "test_auc", HS_SEL, HS_SHAPES, False)
+    mpt.SHORT.update(HS_SHORT)
+    if chk is not None:
+        chk.update({(p, "higgs_susy_youtube8m", d): (hspass[d] if p == HAO else None) for d in HS_CLS for p in (YDF, HAO)})
+    sa += spo_aa_block(S(hsh), A(hsy), hsfolds, [("Tall", HS_CLS)], f"Mean ({len(HS_CLS)} tall datasets)", None,
+                       "higgs_susy_youtube8m", chk)
+    sa_hdr = ("% SPO = kdd28_hao.distacc_single_spo, AA = kdd28_ydf.distacc_single_aa (Hao's settings do not touch AA), seeds 1-5 "
+              f"(wide dataset eval AA: {seeds_text(wide_ydf_seeds)}), check mark = Hao row of {a.beats_aa} or the screen's rule F\n"
+              f"% sources: {rel(INPUTS)} + {rel(WIDE_INPUTS)} + {rel(CC18_INPUTS)} + {rel(AUTOML_INPUTS)} + {rel(TRUNK_INPUTS)} + "
+              f"{rel(MC_INPUTS)} + {rel(REG_INPUTS)} + {rel(BA_CLS_INPUTS)} + {rel(BA_REG_INPUTS)} + {rel(WT_CLS_INPUTS)} + "
+              f"{rel(WT_REG_INPUTS)} + {rel(HS_INPUTS)}\n")
+    sa_setup = (f"% eval suites {a.eval_suite}, {a.wide_eval_suite}, {a.cc18_eval_suite}, {a.automl_eval_suite} (subset), "
+                f"{a.trunk_eval_suite} (subset), {a.mc_eval_suite}, {a.reg_eval_suite}, {a.beyondarena_eval_suite} (subset), "
+                f"{a.wide_tall_eval_suite}, {a.tall_eval_suite}\n" + kdd28.setup_line(YDF, arms) + "\n" + kdd28.setup_line(HAO, arms))
+    for i, t in enumerate(two_up(sa, a.spo_aa_pages, a.spo_aa_arraystretch, sa_hdr, sa_setup)):
+        (out / f"table_accuracy_spo_vs_aa_single_machine{'' if i == 0 else f'_part{i + 1}'}_body.tex").write_text(t)
     mpt.SHAPES.clear(), mpt.CATS.clear()
     set_shapes(a.dataset_shapes, a.dataset_categoricals)
     set_shapes(a.wide_dataset_shapes, a.dataset_categoricals, set(wspec["datasets"]))
     mpt.SHAPE_BELOW = True  # 11 numeric columns: shape under the name keeps the font readable
     (out / "table_accuracy_hao_vs_ydf_params_distributed_body.tex").write_text(
         body(hdr, groups(dist_arms), main_blocks(dist_arms), None, setup, a.dist_arraystretch, chk))
-    print(f"wrote 5 bodies under {out} ({len(ds)} + {len(wds)} | {len(cds)} | {len(mds)} + {len(rds)} datasets)")
+    print(f"wrote {4 + a.spo_aa_pages} bodies under {out} ({len(ds)} + {len(wds)} | {len(cds)} | {len(mds)} + {len(rds)} datasets)")
 
 
 if __name__ == "__main__":

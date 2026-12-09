@@ -5,6 +5,12 @@ Results behind the KDD28 floats below (section `sec:accuracy-hao-vs-ydf-params`,
 
 - **Labels:** `tab:accuracy-hao-vs-ydf-params-single-machine`, `tab:accuracy-hao-vs-ydf-params-distributed`. Overleaf fb73e6c (2026-11-20). Metric: test ROC AUC
 - **Status:** current (appendix). Two row blocks since 2026-11-20: SPAA paper eval (33 datasets) and wide dataset eval (8 datasets: epsilon, santander_transaction, hcdr_main, dota2, vehicle_sensIT, guillermo, philippine, christine). The 33 SPAA rows are byte-identical to the one-block bodies. Mean rows: 33 SPAA sets, 8 wide sets, all 41. Mean time per block only. The separate wide table (tab:accuracy-hao-vs-ydf-params-over-100-columns) was dropped from the paper 2026-11-20, results in git history before that date. tab:accuracy-hao-vs-ydf-params, fig:accuracy-hao-vs-ydf-params and fig:column-replication-hao-vs-ydf-params (Hao-only 5-seed table and figures) were dropped 2026-11-20 (Overleaf a157f51), generator calls in git history before that date. Their `colrep_distacc` cells stay in the run dir, read by no float
+- **SPO vs AA split out (user 2026-12-05):** `tab:accuracy-spo-vs-aa-single-machine` (body
+  `table_accuracy_spo_vs_aa_single_machine_body.tex`) holds Hao SPO vs YDF AA with the Hao check marks for every dataset,
+  incl. the AutoML, trunk, BeyondArena, wide-and-tall and tall blocks, as two halves of one tabular on one page
+  (`--spo_aa_pages 1 --spo_aa_arraystretch 0.85`). It is now the paper dataset list. The Hao vs YDF bodies lost the check
+  columns and those Hao-only blocks, the wide_tall body was removed. The YDF check-mark column is no longer printed
+  (still in `derived/spo_clearly_beats_aa_per_dataset.csv`). The distributed body is unchanged. Overleaf f19551f
 - **Paper dataset list (user 2026-12-01, Overleaf 1a7dcad):** tab:all-datasets was dropped. This float and its continuations
   (CC18/AutoML/trunks, multiclass/regression/BeyondArena, wide and tall) list every dataset used plus a subset of those
   screened. TabReD rows (ecom-offers, homecredit-default, homesite-insurance, cooking-time, delivery-eta, maps-routing,
