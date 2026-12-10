@@ -49,6 +49,12 @@
 #include "yggdrasil_decision_forests/dataset/row_major_feature_matrix.h"
 #include "yggdrasil_decision_forests/dataset/vertical_dataset.h"
 #include "yggdrasil_decision_forests/dataset/vertical_dataset_io.h"
+#include "yggdrasil_decision_forests/learner/abstract_learner.h"
+#include "yggdrasil_decision_forests/learner/abstract_learner.pb.h"
+#include "yggdrasil_decision_forests/learner/distributed_decision_tree/dataset_cache/dataset_cache.pb.h"
+#include "yggdrasil_decision_forests/learner/distributed_decision_tree/load_balancer/load_balancer.h"
+#include "yggdrasil_decision_forests/learner/distributed_decision_tree/load_balancer/load_balancer.pb.h"
+#include "yggdrasil_decision_forests/learner/distributed_gradient_boosted_trees/column_placement.h"
 #include "yggdrasil_decision_forests/learner/learner_library.h"
 #include "yggdrasil_decision_forests/learner/random_forest/random_forest.pb.h"
 #include "yggdrasil_decision_forests/learner/gradient_boosted_trees/gradient_boosted_trees.h"
@@ -232,6 +238,22 @@ ABSL_FLAG(bool, oblique_categorical_axis_aligned, false,
 ABSL_FLAG(bool, allow_nan_features, false,
           "Train although numerical feature cells are NaN. Default: exit 1, "
           "since the oblique kernel has no NaN check (impute before training).");
+
+// Virtual workers: single-machine SPO sampling of distributed SPO-GBT random
+// column replication (sparse_oblique_split.virtual_workers).
+ABSL_FLAG(int, virtual_workers, 0,
+          "W > 0: emulate W distributed workers. Each node's projections are "
+          "split over W column lists (owned columns + random replicas), as "
+          "train_distributed_gbt --num_workers W does. 0 = off. Oblique only, "
+          "NUMERICAL features only.");
+ABSL_FLAG(float, virtual_column_replication, 0.f,
+          "Random column replication r in [0, 1] of the --virtual_workers "
+          "lists, as train_distributed_gbt --column_replication. Needs "
+          "--virtual_workers.");
+ABSL_FLAG(std::string, dump_virtual_worker_placement, "",
+          "Write the virtual-worker column placement (# column_placement v1, "
+          "same bytes as train_distributed_gbt --dump_column_placement) to "
+          "this path. Needs --virtual_workers.");
 
 // Histogram-based splits - Updated to match Yggdrasil implementation
 ABSL_FLAG(std::string, numerical_split_type, "Dynamic Random Histogram",
@@ -1227,6 +1249,91 @@ static bool ParseEarlyStopping(
   return Gbt::EarlyStopping_Parse(name, out);
 }
 
+// --virtual_workers: the distributed manager's ownership deal and random replica
+// rankings (LoadBalancer + column_placement), filled into the proto lists in
+// config_link.numerical_features() order. Optional dump in its file format.
+static absl::Status SetVirtualWorkers(
+    const model::proto::TrainingConfig& train_config,
+    const dataset::proto::DataSpecification& data_spec,
+    model::decision_tree::proto::DecisionTreeTrainingConfig* dt_config) {
+  namespace dgbt = model::distributed_gradient_boosted_trees::internal;
+  namespace ddt = model::distributed_decision_tree;
+  const int num_workers = absl::GetFlag(FLAGS_virtual_workers);
+  const float replication = absl::GetFlag(FLAGS_virtual_column_replication);
+  model::proto::TrainingConfigLinking link;
+  absl::Status s =
+      model::AbstractLearner::LinkTrainingConfig(train_config, data_spec, &link);
+  if (!s.ok()) return s;
+  const std::vector<int> features(link.features().begin(), link.features().end());
+  if (features.empty()) {
+    return absl::InvalidArgumentError("--virtual_workers: no input features");
+  }
+  // Cache metadata as the distributed SPO cache writes it: max_unique_values_
+  // for_discretized_numerical = 0 bins only constant columns (cost 1 + 1e-6).
+  ddt::dataset_cache::proto::CacheMetadata cache_metadata;
+  for (int col = 0; col < data_spec.columns_size(); col++) cache_metadata.add_columns();
+  for (const int feature : features) {
+    const auto& column = data_spec.columns(feature);
+    if (column.type() != dataset::proto::NUMERICAL) {
+      return absl::InvalidArgumentError(absl::StrCat(
+          "--virtual_workers: input feature \"", column.name(), "\" is ",
+          dataset::proto::ColumnType_Name(column.type()),
+          ". Only NUMERICAL features are supported: the distributed ownership "
+          "cost of non-numerical columns is unverified"));
+    }
+    auto* numerical = cache_metadata.mutable_columns(feature)->mutable_numerical();
+    const bool constant = column.numerical().has_min_value() &&
+                          column.numerical().has_max_value() &&
+                          column.numerical().min_value() ==
+                              column.numerical().max_value();
+    numerical->set_discretized(constant);
+    if (constant) numerical->set_num_discretized_values(1);
+  }
+  // The DGBT manager turns dynamic balancing off for SPO (ownership is fixed).
+  ddt::proto::LoadBalancerOptions balancer_options;
+  balancer_options.set_dynamic_balancing_frequency_iteration(-1);
+  balancer_options.set_dynamic_balancing_frequency_seconds(-1);
+  auto balancer_or = ddt::LoadBalancer::Create(features, num_workers,
+                                               cache_metadata, balancer_options);
+  if (!balancer_or.ok()) return balancer_or.status();
+  auto& balancer = balancer_or.value();
+  const int64_t seed = train_config.random_seed();
+  auto rankings_or =
+      dgbt::RandomReplicaRankings(seed, data_spec, features, balancer);
+  if (!rankings_or.ok()) return rankings_or.status();
+  const auto& rankings = rankings_or.value();
+  if (replication > 0) {
+    s = dgbt::SetReplicasFromRankings(replication, rankings, data_spec,
+                                      features, &balancer);
+    if (!s.ok()) return s;
+  }
+  // List w = held columns (owned + replicas), in numerical_features() order.
+  auto* sos = dt_config->mutable_sparse_oblique_split();
+  sos->clear_virtual_workers();
+  std::vector<char> held(data_spec.columns_size());
+  for (int w = 0; w < num_workers; w++) {
+    std::fill(held.begin(), held.end(), 0);
+    for (const int col : balancer.HeldFeaturesPerWorker(w)) held[col] = 1;
+    auto* list = sos->add_virtual_workers();
+    for (const int col : link.numerical_features()) {
+      if (held[col]) list->add_columns(col);
+    }
+    LOG(INFO) << "virtual worker " << w << ": " << list->columns_size()
+              << " columns (" << balancer.FeaturesPerWorker(w).size()
+              << " owned)";
+  }
+  const std::string dump_path = absl::GetFlag(FLAGS_dump_virtual_worker_placement);
+  if (!dump_path.empty()) {
+    auto text_or = dgbt::FormatColumnPlacement(
+        rankings, data_spec, balancer, absl::StrCat("source: random seed=", seed));
+    if (!text_or.ok()) return text_or.status();
+    s = file::SetContent(dump_path, text_or.value());
+    if (!s.ok()) return s;
+    LOG(INFO) << "Virtual-worker column placement written to " << dump_path;
+  }
+  return absl::OkStatus();
+}
+
 // Never silently ignore a flag (2026-11-03): an explicit flag that has no
 // effect under the chosen configuration fails the run.
 static void CheckNoIgnoredFlags() {
@@ -1295,7 +1402,22 @@ static void CheckNoIgnoredFlags() {
   const bool has_cats = !absl::GetFlag(FLAGS_categorical_columns).empty();
   NEED(oblique_categorical_axis_aligned, oblique && has_cats,
        "needs --feature_split_type Oblique and --categorical_columns");
+  const int vw = absl::GetFlag(FLAGS_virtual_workers);
+  NEED(virtual_workers, oblique || vw == 0, "needs --feature_split_type Oblique");
+  NEED(virtual_column_replication, vw > 0, "needs --virtual_workers");
+  NEED(dump_virtual_worker_placement, vw > 0, "needs --virtual_workers");
 #undef NEED
+  QCHECK_GE(vw, 0) << "--virtual_workers must be >= 0";
+  const float vcr = absl::GetFlag(FLAGS_virtual_column_replication);
+  QCHECK(vcr >= 0.f && vcr <= 1.f)
+      << "--virtual_column_replication must be in [0, 1], got " << vcr;
+  // Distributed SPO refuses include_axis_aligned_splits, and so do lists of size 1.
+  QCHECK(vw == 0 || !absl::GetFlag(FLAGS_oblique_also_axis_aligned))
+      << "--virtual_workers cannot be combined with --oblique_also_axis_aligned "
+         "(distributed sparse oblique splits refuse it too)";
+  QCHECK(vw == 0 || !has_cats)
+      << "--virtual_workers needs NUMERICAL features only: the distributed "
+         "ownership cost of categorical columns is unverified";
   // Sparse oblique projects NUMERICAL columns only: mixed models are opt-in.
   QCHECK(!has_cats || !oblique || absl::GetFlag(FLAGS_oblique_categorical_axis_aligned))
       << "--categorical_columns with --feature_split_type Oblique: sparse oblique "
@@ -1809,9 +1931,25 @@ int main(int argc, char** argv) {
               << (spo ? (so.include_axis_aligned_splits() ? "true" : "false") : "-")
               << " spo_weights="
               << (!spo ? "-" : so.has_binary() ? "BINARY"
-                     : so.has_continuous() ? "CONTINUOUS" : "OTHER");
+                     : so.has_continuous() ? "CONTINUOUS" : "OTHER")
+              << (absl::GetFlag(FLAGS_virtual_workers) > 0
+                      ? absl::StrCat(
+                            " virtual_workers=",
+                            absl::GetFlag(FLAGS_virtual_workers),
+                            " virtual_column_replication=",
+                            absl::GetFlag(FLAGS_virtual_column_replication))
+                      : std::string());
   }
   if (print_params_only) return 0;
+
+  if (absl::GetFlag(FLAGS_virtual_workers) > 0) {
+    const absl::Status vw_status =
+        SetVirtualWorkers(train_config, data_spec, dt_config);
+    if (!vw_status.ok()) {
+      std::cerr << "Error: " << vw_status.message() << "\n";
+      return 1;
+    }
+  }
 
   // -----------Done Configuring Model. Start Training-----------
 

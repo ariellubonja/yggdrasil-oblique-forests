@@ -92,6 +92,12 @@ ROWS = {  # per-table CSV columns, as in the scripts each table mirrors (stamps 
                              "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,placement_sha,machine",
     "colrep_placement_reg": "dataset,fold,strategy,replication,workers,threads,rc,test_rmse,"
                             "num_conditions,num_oblique,num_multi_col,held_cols,train_s,wall_s,git,log,bin_sha,placement_sha,machine",
+    # single-machine virtual workers (2026-12-10): colrep_<grid> placement in train_oblique_forest, workers = virtual W
+    "colrep_vw_distacc": "dataset,fold,replication,workers,threads,rc,test_acc,test_auc,test_logloss,"
+                         "held_cols,train_s,wall_s,git,log,bin_sha,machine",
+    "colrep_vw_cc18": "dataset,fold,replication,workers,threads,rc,test_acc,test_auc,test_logloss,"
+                      "held_cols,train_s,wall_s,git,log,bin_sha,machine",
+    "colrep_vw_reg": "dataset,fold,replication,workers,threads,rc,test_rmse,held_cols,train_s,wall_s,git,log,bin_sha,machine",
     "cross_network": "dataset,seed,workers,threads,trees,max_depth,rc,test_acc,test_auc,test_logloss,num_conditions,"
                      "num_oblique,num_multi_col,held_cols,ship_bytes_in,ship_bytes_out,ship_cols_in,ship_s_max,"
                      "ship_s_sum,cross_worker_splits,train_s,wall_s,git,log",
@@ -106,6 +112,7 @@ KEYS = {"distacc": ("dataset", "fold", "arm"), "distacc_stamped": ("dataset", "f
         "colrep_placement": ("dataset", "fold", "strategy", "workers", "replication"),
         "colrep_placement_cc18": ("dataset", "fold", "strategy", "workers", "replication"),
         "colrep_placement_reg": ("dataset", "fold", "strategy", "workers", "replication"),
+        **{t: ("dataset", "fold", "workers", "replication") for t in ("colrep_vw_distacc", "colrep_vw_cc18", "colrep_vw_reg")},
         "cross_network": ("dataset", "seed")}
 
 
@@ -139,6 +146,8 @@ def parse_log(path, dist):
         out["test_rmse"] = g(r"test-rmse:(\S+)")  # --task regression (2026-11-20)
         out["train_s"] = g(r"Training block took: ([0-9.e+-]+)")
         out["num_trees"] = g(r"model-num-trees:(\d+)") or g(r"Final model num-trees:(\d+)")  # first: harness >= 2026-11-04
+        vw = re.findall(r"virtual worker \d+: (\d+) columns \((\d+) owned\)", txt)  # --virtual_workers lists
+        out["held_cols"] = ";".join(f"{o}+{int(n) - int(o)}" for n, o in vw)
     return out
 
 
@@ -460,6 +469,33 @@ def build_cells(a):
     if "colrep_reg" in tables:
         for d, k, tr, te in tab_folds():
             colrep_arms(d, k, tr, te, "colrep_reg", "label", "REGRESSION")
+    def vw_arms(d, k, tr, te, table, label, task):  # single machine, --virtual_workers W at every r of colrep_vw_<grid>
+        prof = f"{PR}.colrep_vw_{a.colrep_grid or 'w16_r0_to_100pct'}"
+        vp = kdd28.load_profile(prof)
+        nf = shape(tr)[0]
+        for w in (list(map(int, a.workers.split(","))) if a.workers else vp["virtual_workers"]):
+            if 0 < nf < w:  # as the distributed colrep cells: no worker without columns
+                few_cols.add((table, d, nf, w))
+                continue
+            for r in vp["virtual_column_replication"]:
+                single(table, (d, k, w, float(r)), vp["profile"], tr, te, label, a.seed,
+                       spo_split(prof) + ["--virtual_workers", str(w), "--virtual_column_replication", str(r)]
+                       + (["--task", "regression"] if task else []),
+                       os.path.join(a.out, table, "models", f"{d}__f{k}__vw{w}__r{rtag(r)}"), a.single_threads, {},
+                       cost(tr, False) * (3 if task else 1), ydf=False)
+                cells[-1].expect = {"virtual_workers": w, "virtual_column_replication": float(r)}
+    if "colrep_vw_distacc" in tables:
+        for d, k, tr, te in tab_folds():
+            vw_arms(d, k, tr, te, "colrep_vw_distacc", "label", None)
+    if "colrep_vw_cc18" in tables:
+        for d in sorted(x for x in os.listdir(a.cc18_10fold) if os.path.isdir(os.path.join(a.cc18_10fold, x))):
+            lbl = json.load(open(os.path.join(a.cc18_10fold, d, "meta.json")))["label_col"]
+            for k in kdd28.load_profile(f"{PR}.cc18_aa")["folds"]:
+                tr, te = (os.path.join(a.cc18_10fold, d, f"fold{k}_{s}.csv") for s in ("train", "test"))
+                vw_arms(d, k, tr, te, "colrep_vw_cc18", lbl, None)
+    if "colrep_vw_reg" in tables:
+        for d, k, tr, te in tab_folds():
+            vw_arms(d, k, tr, te, "colrep_vw_reg", "label", "regression")
     if "cc18_dist" in tables:  # CC18 10 folds, distributed (2026-11-21)
         ds = sorted(d for d in os.listdir(a.cc18_10fold) if os.path.isdir(os.path.join(a.cc18_10fold, d)))
         ds.sort(key=lambda d: -cost(os.path.join(a.cc18_10fold, d, "fold0_train.csv"), False))
@@ -653,7 +689,8 @@ def main():
             "colrep_distacc": "tab_folds", "colrep_distacc_stamped": "tab_folds", "reg": "tab_folds", "reg_dist": "tab_folds", "cc18_dist": "cc18_10fold",
             "colrep_reg": "tab_folds", "colrep_cc18": "cc18_10fold", **{t: "cat_columns" for t in CAT_TABLES},
             "colrep_w32_large": "large_csvs", "colrep": "cc18_fold0", "cross_network": "cc18_fold0", "cc18": "cc18_10fold",
-            "colrep_placement": "placement_root", "colrep_placement_cc18": "placement_root", "colrep_placement_reg": "placement_root"}
+            "colrep_placement": "placement_root", "colrep_placement_cc18": "placement_root", "colrep_placement_reg": "placement_root",
+            "colrep_vw_distacc": "tab_folds", "colrep_vw_cc18": "cc18_10fold", "colrep_vw_reg": "tab_folds"}
     for t in a.tables.split(","):
         if t not in need:
             ap.error(f"unknown table {t!r} (known: {', '.join(need)})")

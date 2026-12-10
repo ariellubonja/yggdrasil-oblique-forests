@@ -15,7 +15,13 @@
 
 #include "yggdrasil_decision_forests/learner/decision_tree/training.h"
 
+#include <algorithm>
+#include <functional>
+#include <mutex>
+#include <numeric>
+#include <random>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -23,6 +29,7 @@
 #include "gtest/gtest.h"
 #include "absl/log/log.h"
 #include "absl/status/status.h"
+#include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
 #include "yggdrasil_decision_forests/dataset/data_spec.h"
 #include "yggdrasil_decision_forests/dataset/data_spec.pb.h"
@@ -857,6 +864,237 @@ TEST(SplitExamplesInPlace, Base) {
 
   EXPECT_THAT(example_split.positive_examples.inactive, ElementsAre(0, 1));
   EXPECT_THAT(example_split.negative_examples.inactive, ElementsAre(2, 3));
+}
+
+// Virtual workers: a 31-column dataset (label + 30 NUMERICAL), P = F = 30.
+class VirtualWorkersTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    config_.set_task(model::proto::Task::CLASSIFICATION);
+    config_link_.set_label(0);
+    ASSERT_OK_AND_ASSIGN(
+        auto label_col,
+        dataset_.AddColumn("l", dataset::proto::ColumnType::CATEGORICAL));
+    label_col->mutable_categorical()->set_is_already_integerized(true);
+    label_col->mutable_categorical()->set_number_of_unique_values(3);
+    for (int f = 1; f <= kNumFeatures; f++) {
+      ASSERT_OK(dataset_
+                    .AddColumn(absl::StrCat("f", f),
+                               dataset::proto::ColumnType::NUMERICAL)
+                    .status());
+      config_link_.add_numerical_features(f);
+      config_link_.add_features(f);
+    }
+    ASSERT_OK(dataset_.CreateColumnsFromDataspec());
+    utils::RandomEngine rnd(1234);
+    std::uniform_real_distribution<float> unif;
+    for (int row = 0; row < kNumRows; row++) {
+      std::unordered_map<std::string, std::string> example;
+      example["l"] = (row % 2 == 0) ? "1" : "2";
+      for (int f = 1; f <= kNumFeatures; f++) {
+        example[absl::StrCat("f", f)] = absl::StrCat(unif(rnd));
+      }
+      dataset_.AppendExample(example);
+    }
+    selected_examples_.resize(kNumRows);
+    std::iota(selected_examples_.begin(), selected_examples_.end(), 0);
+    weights_.assign(kNumRows, 1.f);
+
+    dt_config_.set_min_examples(1);
+    dt_config_.mutable_internal()->set_sorting_strategy(
+        proto::DecisionTreeTrainingConfig::Internal::IN_NODE);
+    auto* sos = dt_config_.mutable_sparse_oblique_split();
+    sos->set_num_projections_exponent(1);  // P = F = 30.
+    sos->mutable_binary();
+  }
+
+  // Lists by worker. Columns are 1..30.
+  void SetLists(const std::vector<std::vector<int>>& lists) {
+    lists_ = lists;
+    auto* sos = dt_config_.mutable_sparse_oblique_split();
+    sos->clear_virtual_workers();
+    for (const auto& list : lists) {
+      auto* vw = sos->add_virtual_workers();
+      for (const int col : list) vw->add_columns(col);
+    }
+  }
+
+  // Runs one node's search, serial (num_threads <= 1) or through the in-node
+  // parallel job split. Returns the sampled projections.
+  std::vector<internal::Projection> RunNode(const int num_threads) {
+    EXPECT_OK(internal::CheckVirtualWorkers(dt_config_, config_link_));
+    auto label_data_or = dataset_.MutableColumnWithCastWithStatus<
+        dataset::VerticalDataset::CategoricalColumn>(0);
+    EXPECT_OK(label_data_or.status());
+    auto* label_data = label_data_or.value();
+    ClassificationLabelStats label_stats(label_data->values());
+    label_stats.num_label_classes = 3;
+    label_stats.label_distribution.SetNumClasses(3);
+    for (const auto example_idx : selected_examples_) {
+      label_stats.label_distribution.Add(label_data->values()[example_idx],
+                                         weights_[example_idx]);
+    }
+    std::vector<internal::Projection> sampled;
+    std::mutex mutex;
+    const std::function<void(const internal::Projection&)> hook =
+        [&](const internal::Projection& projection) {
+          std::lock_guard<std::mutex> lock(mutex);
+          sampled.push_back(projection);
+        };
+    internal::SetVirtualWorkerProjectionHookForTesting(&hook);
+    auto processor = CreateSplitterFinderStreamProcessor(num_threads);
+    InternalTrainConfig internal_config;
+    internal_config.split_finder_processor = processor.get();
+    proto::Node parent;
+    proto::NodeCondition best_condition;
+    PerThreadCache cache;
+    utils::RandomEngine random(7);
+    const auto found =
+        num_threads > 1
+            ? FindBestConditionConcurrentManager(
+                  dataset_, selected_examples_, weights_, config_,
+                  config_link_, dt_config_, parent, internal_config,
+                  label_stats, {}, &best_condition, &random, &cache)
+            : FindBestConditionManager(dataset_, selected_examples_, weights_,
+                                       config_, config_link_, dt_config_,
+                                       parent, internal_config, label_stats,
+                                       {}, &best_condition, &random, &cache);
+    internal::SetVirtualWorkerProjectionHookForTesting(nullptr);
+    EXPECT_OK(found.status());
+    return sampled;
+  }
+
+  // Worker whose list holds every column of "projection", -1 if none or many.
+  int OwnerOf(const internal::Projection& projection) const {
+    int owner = -1;
+    for (int w = 0; w < lists_.size(); w++) {
+      bool all_in = true;
+      for (const auto& item : projection) {
+        all_in &= std::find(lists_[w].begin(), lists_[w].end(),
+                            item.attribute_idx) != lists_[w].end();
+      }
+      if (all_in) {
+        if (owner != -1) return -1;
+        owner = w;
+      }
+    }
+    return owner;
+  }
+
+  // Disjoint lists: each projection maps to exactly one worker, and the
+  // per-worker counts are floor(P/W) + (w < P mod W), 0 for an empty list.
+  void CheckCounts(const std::vector<internal::Projection>& sampled,
+                   const bool ordered) {
+    const int num_workers = lists_.size();
+    std::vector<int> counts(num_workers, 0);
+    int last_owner = 0;
+    for (const auto& projection : sampled) {
+      const int owner = OwnerOf(projection);
+      ASSERT_GE(owner, 0) << "projection spans several lists";
+      counts[owner]++;
+      if (ordered) {
+        EXPECT_GE(owner, last_owner) << "worker order broken";
+        last_owner = owner;
+      }
+    }
+    for (int w = 0; w < num_workers; w++) {
+      const int expected =
+          lists_[w].empty()
+              ? 0
+              : internal::VirtualWorkerProjections(kNumFeatures, num_workers, w);
+      EXPECT_EQ(counts[w], expected) << "worker " << w;
+    }
+  }
+
+  static constexpr int kNumFeatures = 30;
+  static constexpr int kNumRows = 64;
+  dataset::VerticalDataset dataset_;
+  model::proto::TrainingConfig config_;
+  model::proto::TrainingConfigLinking config_link_;
+  proto::DecisionTreeTrainingConfig dt_config_;
+  std::vector<UnsignedExampleIdx> selected_examples_;
+  std::vector<float> weights_;
+  std::vector<std::vector<int>> lists_;
+};
+
+std::vector<int> Range(const int begin, const int end) {
+  std::vector<int> r(end - begin);
+  std::iota(r.begin(), r.end(), begin);
+  return r;
+}
+
+TEST(VirtualWorkerProjections, MatchesDistributedFormula) {
+  int sum = 0;
+  for (int w = 0; w < 7; w++) sum += internal::VirtualWorkerProjections(30, 7, w);
+  EXPECT_EQ(sum, 30);
+  EXPECT_EQ(internal::VirtualWorkerProjections(30, 7, 0), 5);
+  EXPECT_EQ(internal::VirtualWorkerProjections(30, 7, 1), 5);
+  EXPECT_EQ(internal::VirtualWorkerProjections(30, 7, 2), 4);
+  EXPECT_EQ(internal::VirtualWorkerProjections(3, 8, 3), 0);
+  EXPECT_EQ(internal::VirtualWorkerProjections(30, 1, 0), 30);
+}
+
+// W = 4: shares 8, 8, 7, 7. Worker 1 has one column, worker 2 none.
+TEST_F(VirtualWorkersTest, SerialCountsWithEmptyAndSingletonLists) {
+  SetLists({Range(1, 9), {9}, {}, Range(10, 31)});
+  CheckCounts(RunNode(/*num_threads=*/1), /*ordered=*/true);
+}
+
+// W = 7: shares 5, 5, 4, 4, 4, 4, 4 (remainder 2).
+TEST_F(VirtualWorkersTest, SerialCountsWithRemainder) {
+  SetLists({Range(1, 5), Range(5, 9), Range(9, 13), Range(13, 17),
+            Range(17, 21), Range(21, 26), Range(26, 31)});
+  CheckCounts(RunNode(/*num_threads=*/1), /*ordered=*/true);
+}
+
+// 4 threads split P = 30 into 3 jobs of 10: job edges 10, 20 fall inside the
+// workers' shares (edges 8, 16, 23 for W = 4).
+TEST_F(VirtualWorkersTest, ParallelJobSplitCounts) {
+  SetLists({Range(1, 9), {9}, {}, Range(10, 31)});
+  CheckCounts(RunNode(/*num_threads=*/4), /*ordered=*/false);
+  SetLists({Range(1, 5), Range(5, 9), Range(9, 13), Range(13, 17),
+            Range(17, 21), Range(21, 26), Range(26, 31)});
+  CheckCounts(RunNode(/*num_threads=*/4), /*ordered=*/false);
+}
+
+// Overlapping lists (replicas): every projection stays inside one list.
+TEST_F(VirtualWorkersTest, OverlappingListsSingleListPerProjection) {
+  const std::vector<std::vector<int>> lists = {
+      {1, 2, 3, 4, 5, 20, 21}, {6, 7, 8, 9, 10, 1, 2}, {11, 12, 13, 14, 15, 6}};
+  SetLists(lists);
+  for (const int num_threads : {1, 4}) {
+    const auto sampled = RunNode(num_threads);
+    EXPECT_EQ(sampled.size(), kNumFeatures);
+    for (const auto& projection : sampled) {
+      bool in_some_list = false;
+      for (const auto& list : lists) {
+        bool all_in = true;
+        for (const auto& item : projection) {
+          all_in &= std::find(list.begin(), list.end(), item.attribute_idx) !=
+                    list.end();
+        }
+        in_some_list |= all_in;
+      }
+      EXPECT_TRUE(in_some_list);
+    }
+  }
+}
+
+TEST_F(VirtualWorkersTest, CheckRejectsBadLists) {
+  SetLists({{1, 2}, {3, 3}});
+  EXPECT_THAT(internal::CheckVirtualWorkers(dt_config_, config_link_),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  SetLists({{1, 2}, {0}});  // The label column.
+  EXPECT_THAT(internal::CheckVirtualWorkers(dt_config_, config_link_),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  SetLists({{}, {}});
+  EXPECT_THAT(internal::CheckVirtualWorkers(dt_config_, config_link_),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  SetLists({{1}, {2, 3}});
+  dt_config_.mutable_sparse_oblique_split()->set_include_axis_aligned_splits(
+      true);
+  EXPECT_THAT(internal::CheckVirtualWorkers(dt_config_, config_link_),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

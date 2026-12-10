@@ -9,17 +9,35 @@ package(
 # Library
 # =======
 
+# Column placement (ownership + replica rankings), also used by the
+# single-machine virtual-worker harness.
+cc_library_ydf(
+    name = "column_placement",
+    srcs = ["column_placement.cc"],
+    hdrs = ["column_placement.h"],
+    deps = [
+        "//yggdrasil_decision_forests/dataset:data_spec_cc_proto",
+        "//yggdrasil_decision_forests/learner/distributed_decision_tree/load_balancer",
+        "//yggdrasil_decision_forests/utils:random",
+        "//yggdrasil_decision_forests/utils:status_macros",
+        "@com_google_absl//absl/container:flat_hash_map",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/status",
+        "@com_google_absl//absl/status:statusor",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
 cc_library_ydf(
     name = "dgbt",
     srcs = [
-        "column_placement.cc",
         "distributed_gradient_boosted_trees.cc",
     ],
     hdrs = [
-        "column_placement.h",
         "distributed_gradient_boosted_trees.h",
     ],
     deps = [
+        ":column_placement",
         ":common",
         ":dgbt_cc_proto",
         ":worker_cc_proto",

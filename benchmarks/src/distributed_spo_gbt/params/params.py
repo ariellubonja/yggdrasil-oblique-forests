@@ -70,6 +70,8 @@ CHECK_ONLY = {"column_shipping": "column_shipping"}
 DIST_CHECK = {"column_replication": ("column_replication", 0), "column_shipping": ("column_shipping", False),
               "max_unique_discretized": ("max_unique_discretized", None), "force_numerical": ("force_numerical", None),
               "workers": ("num_workers", None), "column_placement": ("column_placement", "-")}
+# Single-machine virtual workers (2026-12-10): profile field -> log key. Printed only when on, so absent = 0.
+SINGLE_CHECK = {"virtual_workers": "virtual_workers", "virtual_column_replication": "virtual_column_replication"}
 # column_placement: sha256 of --column_placement_file ("-" = none). A colrep_<strategy> profile names its strategy,
 # the run script passes the cell's file sha as expect={"column_placement": sha} (CSV column placement_sha).
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
@@ -482,6 +484,11 @@ def effective_mismatches(profile, eff, ctx=None, expect=None):
                 continue  # AA arm: no in-worker oblique settings
             elif _match(want, got, ctx or {}) is False:
                 out.append(f"{field}={got or '<empty>'} (profile: {_fmt(want) or 'null'})")
+    else:  # train_oblique_forest: virtual workers off unless the profile (or the cell) sets them
+        for field, key in SINGLE_CHECK.items():
+            want, got = exp.get(field, 0), _norm(eff.get(key, "0"))
+            if _match(want, got, ctx or {}) is False:
+                out.append(f"{field}={got} (profile: {_fmt(want)})")
     for c in STAMP[1:]:
         if FIELD[c] not in exp:
             continue

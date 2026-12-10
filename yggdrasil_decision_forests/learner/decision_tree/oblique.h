@@ -47,6 +47,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -74,6 +75,9 @@ namespace decision_tree {
 // for the best sparse oblique split for different objectives / loss functions.
 // These methods only differ by the type of the "label_stats" argument.
 
+// "first_projection_idx": node-wide index of this call's first projection, when
+// "override_num_projections" runs one chunk of the node's projections. Only
+// virtual workers read it.
 // Classification.
 absl::StatusOr<bool> FindBestConditionOblique(
     const dataset::VerticalDataset& train_dataset,
@@ -86,7 +90,7 @@ absl::StatusOr<bool> FindBestConditionOblique(
     const ClassificationLabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     proto::NodeCondition* best_condition, utils::RandomEngine* random,
-    SplitterPerThreadCache* cache);
+    SplitterPerThreadCache* cache, int first_projection_idx = 0);
 
 // Regression with hessian term.
 absl::StatusOr<bool> FindBestConditionOblique(
@@ -100,7 +104,8 @@ absl::StatusOr<bool> FindBestConditionOblique(
     const RegressionHessianLabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     const NodeConstraints& constraints, proto::NodeCondition* best_condition,
-    utils::RandomEngine* random, SplitterPerThreadCache* cache);
+    utils::RandomEngine* random, SplitterPerThreadCache* cache,
+    int first_projection_idx = 0);
 
 // Regression.
 absl::StatusOr<bool> FindBestConditionOblique(
@@ -114,7 +119,7 @@ absl::StatusOr<bool> FindBestConditionOblique(
     const RegressionLabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     proto::NodeCondition* best_condition, utils::RandomEngine* random,
-    SplitterPerThreadCache* cache);
+    SplitterPerThreadCache* cache, int first_projection_idx = 0);
 
 // Computes the number of projections to test i.e.
 // num_projections = min(max_num_projections,
@@ -319,6 +324,28 @@ void SampleProjection(const absl::Span<const int>& features,
                       internal::Projection* projection,
                       int8_t* monotonic_direction, utils::RandomEngine* random,
                       bool exclude_single_feature = false);
+
+// Projections of virtual worker "worker" out of "total". Duplicate of
+// distributed_decision_tree::ProjectionsForWorker (decision_tree cannot depend
+// on that library): floor(total/W) + (worker < total % W), W <= 1 = total.
+inline int VirtualWorkerProjections(const int total, const int num_workers,
+                                    const int worker) {
+  if (total <= 0) return 0;
+  if (num_workers <= 1) return total;
+  return total / num_workers + (worker < total % num_workers ? 1 : 0);
+}
+
+// Checks sparse_oblique_split.virtual_workers against the linked features: each
+// list holds distinct NUMERICAL input features. OK when the lists are empty.
+absl::Status CheckVirtualWorkers(
+    const proto::DecisionTreeTrainingConfig& dt_config,
+    const model::proto::TrainingConfigLinking& config_link);
+
+// Test-only: "hook" (nullptr = none) sees every projection sampled under
+// virtual workers, from any thread. Set it only while no training runs.
+void SetVirtualWorkerProjectionHookForTesting(
+    const std::function<void(const Projection&)>* hook);
+const std::function<void(const Projection&)>* VirtualWorkerProjectionHook();
 
 // Converts a Projection object + float threshold into a proto condition of the
 // same semantic. `projection` cannot be empty.

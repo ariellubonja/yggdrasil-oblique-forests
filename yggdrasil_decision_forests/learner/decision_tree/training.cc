@@ -1352,7 +1352,7 @@ absl::StatusOr<SplitterWorkResponse> FindBestConditionFromSplitterWorkRequest(
             internal_config, request.common->label_stats,
             request.num_oblique_projections_to_run, request.common->constraints,
             response.condition.get(), &request.splitter_cache->random,
-            request.splitter_cache));
+            request.splitter_cache, request.first_oblique_projection_idx));
 
     // An oblique split cannot be invalid.
     response.status = found_oblique_condition
@@ -1440,7 +1440,8 @@ absl::StatusOr<bool> FindBestConditionOblique(
     const LabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     const NodeConstraints& constraints, proto::NodeCondition* best_condition,
-    utils::RandomEngine* random, SplitterPerThreadCache* cache) {
+    utils::RandomEngine* random, SplitterPerThreadCache* cache,
+    const int first_projection_idx) {
   switch (config.task()) {
     case model::proto::Task::CLASSIFICATION: {
       const auto& class_label_stats =
@@ -1448,7 +1449,8 @@ absl::StatusOr<bool> FindBestConditionOblique(
       return FindBestConditionOblique(
           train_dataset, selected_examples, weights, config, config_link,
           dt_config, parent, internal_config, class_label_stats,
-          override_num_projections, best_condition, random, cache);
+          override_num_projections, best_condition, random, cache,
+          first_projection_idx);
     } break;
     case model::proto::Task::REGRESSION:
       if (internal_config.hessian_score) {
@@ -1458,14 +1460,15 @@ absl::StatusOr<bool> FindBestConditionOblique(
             train_dataset, selected_examples, weights, config, config_link,
             dt_config, parent, internal_config, reg_label_stats,
             override_num_projections, constraints, best_condition, random,
-            cache);
+            cache, first_projection_idx);
       } else {
         const auto& reg_label_stats =
             utils::down_cast<const RegressionLabelStats&>(label_stats);
         return FindBestConditionOblique(
             train_dataset, selected_examples, weights, config, config_link,
             dt_config, parent, internal_config, reg_label_stats,
-            override_num_projections, best_condition, random, cache);
+            override_num_projections, best_condition, random, cache,
+            first_projection_idx);
       }
       break;
     default:
@@ -1851,7 +1854,8 @@ absl::StatusOr<bool> FindBestConditionConcurrentManager(
   //
   auto build_request =
       [&](const int job_idx, const int attribute_idx,
-          const int num_oblique_projections_to_run) -> SplitterWorkRequest {
+          const int num_oblique_projections_to_run,
+          const int first_oblique_projection_idx = 0) -> SplitterWorkRequest {
     DCHECK_NE(attribute_idx != -1, num_oblique_projections_to_run != -1);
     DCHECK(!cache->available_cache_idxs.empty());
     const int32_t cache_idx = cache->available_cache_idxs.back();
@@ -1868,7 +1872,8 @@ absl::StatusOr<bool> FindBestConditionConcurrentManager(
         /*splitter_cache=*/&cache->splitter_cache_list[cache_idx],
         /*common=*/&common,
         /*seed=*/(*random)(),
-        /*num_oblique_projections_to_run=*/num_oblique_projections_to_run);
+        /*num_oblique_projections_to_run=*/num_oblique_projections_to_run,
+        /*first_oblique_projection_idx=*/first_oblique_projection_idx);
   };
 
   int next_job_to_schedule = 0;
@@ -1892,7 +1897,9 @@ absl::StatusOr<bool> FindBestConditionConcurrentManager(
     processor.Submit(build_request(
         next_job_to_schedule++,
         /*attribute_idx=*/-1,
-        /*num_oblique_projections_to_run=*/num_projections_in_request));
+        /*num_oblique_projections_to_run=*/num_projections_in_request,
+        /*first_oblique_projection_idx=*/oblique_job_idx *
+            num_oblique_projections_per_oblique_job));
   }
 
   // Schedule some non-oblique jobs if threads are still available.
@@ -5168,6 +5175,8 @@ absl::Status DecisionTreeTrain(
         "(actual)"));
   }
 
+  RETURN_IF_ERROR(internal::CheckVirtualWorkers(dt_config, config_link));
+
   // Decide if execution should happen in single-thread or concurrent mode.
 
   std::optional<std::vector<UnsignedExampleIdx>> leaf_examples;
@@ -5804,6 +5813,11 @@ absl::Status GrowTreeLocalBFS(
       // Fused-per-level CPU Apply. Sample projections per node, preserving
       // ordinary Sparse Oblique RF semantics (SYMMETRIC_DW1: one shared draw
       // per depth), then precompute each node's slab before the split search.
+      if (dt_config.sparse_oblique_split().virtual_workers_size() > 0) {
+        return absl::InvalidArgumentError(
+            "sparse_oblique_split.virtual_workers is not implemented in the DW1 depthwise "
+            "kernel: build without --config=depthwise_1_pass / symmetric_dw1");
+      }
       const int num_proj = GetNumProjections(
           dt_config, config_link.numerical_features_size());
       const float projection_density = std::clamp(
@@ -6128,6 +6142,11 @@ absl::Status GrowTreeLocalBFS(
       // CatBoost-style symmetric trees: sample K projections ONCE per depth,
       // shared across nodes. The depth's selected examples aggregate to the bag,
       // so the sweep becomes stride-1 instead of a per-node scattered gather.
+      if (dt_config.sparse_oblique_split().virtual_workers_size() > 0) {
+        return absl::InvalidArgumentError(
+            "sparse_oblique_split.virtual_workers is not implemented in the symmetric "
+            "kernel: build without --config=symmetric_optimized");
+      }
       const int num_proj = GetNumProjections(
           dt_config, config_link.numerical_features_size());
       const float projection_density = std::clamp(

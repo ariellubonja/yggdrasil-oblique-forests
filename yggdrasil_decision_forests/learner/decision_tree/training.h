@@ -211,6 +211,8 @@ struct SplitterWorkRequest {
   // If not -1, search for oblique split. In this case "attribute_idx" should be
   // -1.
   int num_oblique_projections_to_run;
+  // Node-wide index of the job's first oblique projection (virtual workers).
+  int first_oblique_projection_idx;
 
   // Copy is not allowed.
   SplitterWorkRequest(SplitterWorkManagerData manager_data,
@@ -218,14 +220,16 @@ struct SplitterWorkRequest {
                       SplitterPerThreadCache* splitter_cache,
                       SplitterWorkRequestCommon* common,
                       utils::RandomEngine::result_type seed,
-                      int num_oblique_projections_to_run)
+                      int num_oblique_projections_to_run,
+                      int first_oblique_projection_idx = 0)
       : manager_data(manager_data),
         best_score(best_score),
         attribute_idx(attribute_idx),
         splitter_cache(splitter_cache),
         common(common),
         seed(seed),
-        num_oblique_projections_to_run(num_oblique_projections_to_run) {}
+        num_oblique_projections_to_run(num_oblique_projections_to_run),
+        first_oblique_projection_idx(first_oblique_projection_idx) {}
   SplitterWorkRequest(const SplitterWorkRequest&) = delete;
   SplitterWorkRequest& operator=(const SplitterWorkRequest&) = delete;
   SplitterWorkRequest(SplitterWorkRequest&&) = default;
@@ -975,7 +979,8 @@ absl::StatusOr<bool> FindBestConditionOblique(
     const LabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     const NodeConstraints& constraints, proto::NodeCondition* best_condition,
-    utils::RandomEngine* random, SplitterPerThreadCache* cache);
+    utils::RandomEngine* random, SplitterPerThreadCache* cache,
+    int first_projection_idx = 0);
 
 // End of the FindBestCondition specialization.
 // =============================================================================

@@ -300,6 +300,16 @@ message DecisionTreeTrainingConfig {
     // This option is not supported by Isolation Forests.
     // Field 12 is upstream's number; the fork already uses 12 (dynamic_split_threshold).
     optional bool include_axis_aligned_splits = 13 [default = false];
+
+    // Single-machine copy of distributed SPO column-replication sampling: worker
+    // w samples floor(P/W) + (w < P mod W) of a node's P projections from its
+    // list, density projection_density_factor / |list|. Empty = off.
+    repeated VirtualWorker virtual_workers = 14;
+
+    message VirtualWorker {
+      // Column indices (NUMERICAL input features) this worker samples from.
+      repeated int32 columns = 1 [packed = true];
+    }
   }
 
   message MHLDObliqueSplit {

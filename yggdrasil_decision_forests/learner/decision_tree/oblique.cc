@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <numeric>
@@ -35,6 +36,7 @@
 #include "absl/random/random.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
 #include "Eigen/Dense"
 #include "Eigen/Eigenvalues"
@@ -226,7 +228,8 @@ absl::StatusOr<bool> FindBestConditionSparseObliqueTemplate(
     const LabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     const NodeConstraints& constraints, proto::NodeCondition* best_condition,
-    utils::RandomEngine* random, SplitterPerThreadCache* cache) {
+    utils::RandomEngine* random, SplitterPerThreadCache* cache,
+    const int first_projection_idx) {
   if (!weights.empty()) {
     DCHECK_EQ(weights.size(), train_dataset.nrow());
   }
@@ -367,19 +370,108 @@ absl::StatusOr<bool> FindBestConditionSparseObliqueTemplate(
   {
 /* #endregion */
 
+
+  // User's original sketch, kept for reference. Superseded by the virtual-worker code below.
+//   // Distributed SPO column-replication can be expressed as biased single-machine SPO
+//   //  sampling, provided the dataset fits on 1 machine.
+//   // Experimental. Following math in Dist SPO paper destined for KDD27
+//   if (biased_sampling) {
+//     // Placeholder variables - need to include in the harness or fetch
+//     float replication_factor = 0.1;
+//     int n_workers = 16;
+//     int n_features = features.size();
+//
+//     // choice of 'Random', 'Prior Model', etc. Leave implementing others for later
+//     std::string replication_strategy = 'Random';
+//
+//     // Random - any column is equally likely to be 'replicated'
+//
+//     // The goal is to have a method mathematically identical to Dist SPO w/ Col-Rep
+//     // These need to remain fixed across training. Can't do this per-node
+//     // Maybe do this in constructor, or pre-Main Loop section
+//     if (replication_strategy == 'Random') {
+//       // TODO ensure replicated_columns is unique set
+//
+//       // build set of replicated features
+//       replicated_columns = [];
+//       for w_i in workers {
+//         // Floyds would need to change if replication_strategy != 'Random'
+//         replicated_columns.append(FloydsSampler(sample int(r * w_i.features()) from  w_i.features()));
+//         // TODO need to think about duplicates. does Floyds allow duplicates?
+//       }
+//       
+//       // "Copy" replicated features to all Workers
+//       for w_i in workers {
+//         w_i.features += replicated_columns;
+//       }
+//
+//       assert each worker contains F/W + (W-1) * r * F/W 
+//
+//
+//       // SampleProjections as normal from virtual worker W_i.
+//       // Pass projections along to ApplyProjection
+//     }
+//
+//     
+//
+//     // Alternatively, pass per-feature weights to SampleProjection
+//     // Goal: post-SampleProjection, method should be unchanged
+//   }
+
+  // Virtual workers: node-wide projection g belongs to worker vw_idx while
+  // g < vw_end, worker 0's share first. P is the node total even when this
+  // call runs one chunk (override_num_projections) starting at g = first.
+  const auto& virtual_workers = oblique_config.virtual_workers();
+  const int num_virtual_workers = virtual_workers.size();
+  int vw_total = 0;
+  int vw_idx = 0;
+  int vw_end = 0;
+  if (num_virtual_workers > 0) {
+    vw_total = GetNumProjections(dt_config, num_numerical_features);
+    vw_end = internal::VirtualWorkerProjections(vw_total, num_virtual_workers,
+                                                /*worker=*/0);
+  }
+
 // MAIN LOOP
   for (int projection_idx = 0; projection_idx < num_projections;
        projection_idx++) {
+    // Virtual workers only swap the candidate columns and the density.
+    absl::Span<const int> sample_features = config_link.numerical_features();
+    float sample_density = projection_density;
+    if (num_virtual_workers > 0) {
+      const int global_idx = first_projection_idx + projection_idx;
+      while (vw_idx < num_virtual_workers && global_idx >= vw_end) {
+        if (++vw_idx < num_virtual_workers) {
+          vw_end += internal::VirtualWorkerProjections(
+              vw_total, num_virtual_workers, vw_idx);
+        }
+      }
+      if (vw_idx >= num_virtual_workers) {
+        return absl::InternalError(
+            "Virtual workers: projection index past the node's total");
+      }
+      const auto& columns = virtual_workers[vw_idx].columns();
+      if (columns.empty()) continue;  // As a worker without local columns.
+      sample_features = absl::MakeConstSpan(columns.data(), columns.size());
+      sample_density = std::clamp(oblique_config.projection_density_factor() /
+                                      static_cast<float>(columns.size()),
+                                  0.f, 1.f);
+    }
     // Generate a current_projection.
     int8_t monotonic_direction;
     {
       CHRONO_SCOPE_COARSE(
           ::yggdrasil_decision_forests::chrono_prof::kSampleProjection);
-      SampleProjection(config_link.numerical_features(), dynamic_dt_config,
-                       train_dataset.data_spec(), config_link, projection_density,
+      SampleProjection(sample_features, dynamic_dt_config,
+                       train_dataset.data_spec(), config_link, sample_density,
                        &current_projection, &monotonic_direction, random,
                        /*exclude_single_feature=*/
                        oblique_config.include_axis_aligned_splits());
+    }
+    if (num_virtual_workers > 0) {
+      if (const auto* hook = internal::VirtualWorkerProjectionHook()) {
+        (*hook)(current_projection);
+      }
     }
 
     // Pre-compute the result of the current_projection.
@@ -890,13 +982,14 @@ absl::StatusOr<bool> FindBestConditionOblique(
     const ClassificationLabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     proto::NodeCondition* best_condition, utils::RandomEngine* random,
-    SplitterPerThreadCache* cache) {
+    SplitterPerThreadCache* cache, const int first_projection_idx) {
   switch (dt_config.split_axis_case()) {
     case proto::DecisionTreeTrainingConfig::kSparseObliqueSplit:
       return FindBestConditionSparseObliqueTemplate<ClassificationLabelStats>(
           train_dataset, selected_examples, weights, config, config_link,
           dt_config, parent, internal_config, label_stats,
-          override_num_projections, {}, best_condition, random, cache);
+          override_num_projections, {}, best_condition, random, cache,
+          first_projection_idx);
     case proto::DecisionTreeTrainingConfig::kMhldObliqueSplit:
       return FindBestConditionMHLDObliqueTemplate<ClassificationLabelStats>(
           train_dataset, selected_examples, weights, config, config_link,
@@ -919,14 +1012,16 @@ absl::StatusOr<bool> FindBestConditionOblique(
     const RegressionHessianLabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     const NodeConstraints& constraints, proto::NodeCondition* best_condition,
-    utils::RandomEngine* random, SplitterPerThreadCache* cache) {
+    utils::RandomEngine* random, SplitterPerThreadCache* cache,
+    const int first_projection_idx) {
   switch (dt_config.split_axis_case()) {
     case proto::DecisionTreeTrainingConfig::kSparseObliqueSplit:
       return FindBestConditionSparseObliqueTemplate<
           RegressionHessianLabelStats>(
           train_dataset, selected_examples, weights, config, config_link,
           dt_config, parent, internal_config, label_stats,
-          override_num_projections, constraints, best_condition, random, cache);
+          override_num_projections, constraints, best_condition, random, cache,
+          first_projection_idx);
     case proto::DecisionTreeTrainingConfig::kMhldObliqueSplit:
       return FindBestConditionMHLDObliqueTemplate<RegressionHessianLabelStats>(
           train_dataset, selected_examples, weights, config, config_link,
@@ -949,13 +1044,14 @@ absl::StatusOr<bool> FindBestConditionOblique(
     const RegressionLabelStats& label_stats,
     const std::optional<int>& override_num_projections,
     proto::NodeCondition* best_condition, utils::RandomEngine* random,
-    SplitterPerThreadCache* cache) {
+    SplitterPerThreadCache* cache, const int first_projection_idx) {
   switch (dt_config.split_axis_case()) {
     case proto::DecisionTreeTrainingConfig::kSparseObliqueSplit:
       return FindBestConditionSparseObliqueTemplate<RegressionLabelStats>(
           train_dataset, selected_examples, weights, config, config_link,
           dt_config, parent, internal_config, label_stats,
-          override_num_projections, {}, best_condition, random, cache);
+          override_num_projections, {}, best_condition, random, cache,
+          first_projection_idx);
     case proto::DecisionTreeTrainingConfig::kMhldObliqueSplit:
       return FindBestConditionMHLDObliqueTemplate<RegressionLabelStats>(
           train_dataset, selected_examples, weights, config, config_link,
@@ -968,6 +1064,64 @@ absl::StatusOr<bool> FindBestConditionOblique(
 }
 
 namespace internal {
+
+namespace {
+const std::function<void(const Projection&)>* virtual_worker_hook = nullptr;
+}  // namespace
+
+void SetVirtualWorkerProjectionHookForTesting(
+    const std::function<void(const Projection&)>* hook) {
+  virtual_worker_hook = hook;
+}
+
+const std::function<void(const Projection&)>* VirtualWorkerProjectionHook() {
+  return virtual_worker_hook;
+}
+
+absl::Status CheckVirtualWorkers(
+    const proto::DecisionTreeTrainingConfig& dt_config,
+    const model::proto::TrainingConfigLinking& config_link) {
+  const auto& oblique_config = dt_config.sparse_oblique_split();
+  if (oblique_config.virtual_workers().empty()) {
+    return absl::OkStatus();
+  }
+  if (oblique_config.include_axis_aligned_splits()) {
+    return absl::InvalidArgumentError(
+        "sparse_oblique_split.virtual_workers does not support "
+        "include_axis_aligned_splits=true (distributed SPO refuses it too)");
+  }
+  int max_column = -1;
+  for (const int feature : config_link.numerical_features()) {
+    max_column = std::max(max_column, feature);
+  }
+  // owner_stamp[c]: -1 not a numerical feature, else last worker that listed c.
+  std::vector<int> owner_stamp(max_column + 1, -1);
+  for (const int feature : config_link.numerical_features()) {
+    owner_stamp[feature] = -2;
+  }
+  bool any_column = false;
+  for (int w = 0; w < oblique_config.virtual_workers_size(); w++) {
+    for (const int column : oblique_config.virtual_workers(w).columns()) {
+      if (column < 0 || column > max_column || owner_stamp[column] == -1) {
+        return absl::InvalidArgumentError(absl::StrCat(
+            "sparse_oblique_split.virtual_workers[", w, "] lists column ",
+            column, ", which is not a NUMERICAL input feature"));
+      }
+      if (owner_stamp[column] == w) {
+        return absl::InvalidArgumentError(
+            absl::StrCat("sparse_oblique_split.virtual_workers[", w,
+                         "] lists column ", column, " twice"));
+      }
+      owner_stamp[column] = w;
+      any_column = true;
+    }
+  }
+  if (!any_column) {
+    return absl::InvalidArgumentError(
+        "sparse_oblique_split.virtual_workers: every list is empty");
+  }
+  return absl::OkStatus();
+}
 
 void SampleProjection(const absl::Span<const int>& features,
                       const proto::DecisionTreeTrainingConfig& dt_config,

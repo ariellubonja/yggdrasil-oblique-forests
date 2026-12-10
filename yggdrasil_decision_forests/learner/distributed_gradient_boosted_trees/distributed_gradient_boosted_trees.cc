@@ -360,6 +360,15 @@ absl::Status SetDefaultHyperParameters(
           "Distributed sparse oblique splits do not support "
           "include_axis_aligned_splits=true");
     }
+    // Single-machine emulation of column replication, not read here.
+    if (spe_config->gbt()
+            .decision_tree()
+            .sparse_oblique_split()
+            .virtual_workers_size() > 0) {
+      return absl::InvalidArgumentError(
+          "sparse_oblique_split.virtual_workers is single-machine only. The "
+          "distributed learner uses in_worker_oblique.column_replication");
+    }
     auto* balancer = spe_config->mutable_load_balancer();
     if (balancer->dynamic_balancing_frequency_iteration() != -1 ||
         balancer->dynamic_balancing_frequency_seconds() != -1) {

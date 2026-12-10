@@ -320,6 +320,13 @@ absl::Status SetRandomSplitNumericalSparseOblique(
     const dataset::VerticalDataset& train_dataset,
     const absl::Span<const UnsignedExampleIdx> selected_examples,
     decision_tree::NodeWithChildren* node, utils::RandomEngine* rnd) {
+  if (config.if_config->decision_tree()
+          .sparse_oblique_split()
+          .virtual_workers_size() > 0) {
+    return absl::InvalidArgumentError(
+        "sparse_oblique_split.virtual_workers is not supported by Isolation "
+        "Forests");
+  }
   decision_tree::internal::Projection current_projection;
   const float projection_density = config.if_config->decision_tree()
                                        .sparse_oblique_split()
