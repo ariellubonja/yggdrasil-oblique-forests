@@ -182,6 +182,10 @@ Claude Code is the hub and this repo is the source of truth.
   **Cost of distributed cells is not train_s x threads (measured 2026-11-30):** CPU per cell barely grows with W (Mac, 100-tree
   trunk cell: W = 4 41.5 CPU-s, W = 32 82 CPU-s, waiting workers block), so that formula overstates W = 16 and W = 32. Estimate from
   measured CPU-s or cells/min instead (`ariel_notes/results/2026-11-30_mt_worker_cpu_load_probe_w4_vs_w32_trunk/advisor/`).
+- **Runs over $200 need the user's OK (user directive, 2026-12-10):** before launching any proposed run (EC2, Vertex, any
+  paid compute), estimate its total on-demand cost (all boxes, whole run, setup included). Over $200: stop, show the estimate
+  and its basis, and wait for an explicit yes. Applies also when a running job's projected total crosses $200 (efficiency-review
+  switches included). Under $200: proceed.
 - **Agents may start EC2 instances on their own and must stop them when the job is done (2026-11-02):**
   `aws ec2 stop-instances --instance-ids <id>` (stop, never terminate; "ariel" boxes only) after mirroring the
   results off. Auto-stop is a backstop, not the plan.

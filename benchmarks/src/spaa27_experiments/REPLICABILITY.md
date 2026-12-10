@@ -268,3 +268,39 @@ EPSILON rows on the regenerated test CSV. Timing on this instance vs the study's
 comparable — REPLICABILITY.md §7). Result CSV:
 `benchmarks/results/runtime/speedup_map_by_dataset/replication/replication_avx512_256.csv`
 (+ `run.log`); per-run harness logs in `/home/ubuntu/spo_vs_gbt/logs/replication/`.
+
+## 11. Changes since the study that affect replication (audited 2026-12-10, main @ 025a72b3)
+
+Smoke A/B on the SPAA box (ip-172-31-19-4, inputs hash-checked): 98 recorded rows (Table 9 RF and GBT on
+diabetes f0, credit-g f3, ecom-offers f0, HR_Analytics f0, Bioresponse f0; Table 6 HIGGS d6, trunk 1M x 512
+d10, Epsilon d16; Table 7 GiveMeSomeCredit, trunk 1M x 32). The SPAA binaries (`bin/`, 6885c576) reproduce
+every recorded accuracy exactly. Driver `spaa_head_check.py`, results
+`/home/ubuntu/spo_vs_gbt/runs/2026-12-10_spaa_head_vs_spaa_binaries/`.
+
+1. **5e42cd20 (2026-10-31) "Oblique conditions: explicit fma" changes models.** It switches
+   `EvalCondition*` (example partition after a split, and serving) to `std::fma` but not the training
+   kernel `ProjectionEvaluator::Evaluate`. On icx the two can disagree at the threshold: unmodified main
+   logs "effective split of examples does not match" and trains different models (7 of the first 36
+   smoke cells, test AUC moved by up to 0.004). main with only 5e42cd20 reverted is byte-identical to
+   the SPAA binaries on all 98 cells, train times within ~1 %. To replicate, build main + the revert
+   (`git revert --no-commit 5e42cd20`), as in `ariel_notes/results/2026-12-10_spaa_equal_width_baseline/`.
+   Mac builds are unaffected (per the commit message).
+2. **Harness defaults changed (9dc54c93, 2026-11-03).** `--num_projections_exponent` 0.5 -> 2,
+   `--max_num_projections` 1000 -> 6000, `--projection_density_factor` 1.5 -> 2. The recorded `cmd`
+   strings rely on the old defaults, so verbatim re-runs on main train different models. Pin
+   `--num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5` (the
+   *_fullproj GBT rows: add only the density). Axis-aligned rows with the default
+   `--num_candidate_attributes 0` take their candidate count from the exponent and cap too, so pin those
+   two for `aa_rf_exact`. `spaa_head_check.pin_spaa_flags` does this.
+3. **Categorical NaN handling (85a50988, 2026-12-05).** The study folds of Diabetes130US and
+   HR_Analytics filled categorical NaN with the training-fold mean code. Current fold code uses the
+   training-fold mode and `make_folds` refuses the old behaviour, so regenerated folds differ for those
+   two datasets. Replication uses the hash-checked study folds.
+4. **`arms.py` vs recorded rows.** `spo_rf_dyn256_vec` suite rows (Table 9) used
+   `--dynamic_split_threshold 250`; `arms.py` now says 1000 (the Table 6 value). Python-arm rows used the
+   library-default bins; `PY_HIST_BINS` defaults to 64 since 2026-09-25, so replicate them with
+   `PY_HIST_BINS=default` (12/12 re-run rows matched).
+5. **Harness strictness (e3279f20, 48dafb42).** Flags with no effect now abort, and NaN feature cells
+   abort unless `--allow_nan_features`. The recorded `cmd`s still run (the folds are imputed).
+6. **Paths.** Scripts moved `benchmarks/evaluation/spo_vs_gbt/` -> `benchmarks/src/spaa27_experiments/`
+   (fd1f0727), so the script entries in `MANIFEST/inputs.sha256` fail; data and fold entries pass.
