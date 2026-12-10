@@ -60,6 +60,12 @@ TabReD                                   | skipped (no ~/.kaggle/kaggle.json: ne
    `/etc/default/grub.d/99-disable-smt.cfg`, so no reboot is needed and it survives one.
    Works on metal and non-metal instances alike (no console visit). `bazel shutdown` follows
    so the server re-reads the core count.
+   **Turbo is left on** (the script never touches it): the SPAA paper timings were recorded with
+   turbo ON (SPAA `turbostat.log`: busy-core clock median 3200 MHz vs 2400 MHz base, 8488C).
+   Verified 2026-12-10 on m7i.metal-24xl, SMT off: turbo on reproduces recorded `train_s` within
+   0-3.6 % (7/7 cells), turbo off is 1.43x slower (median, 33 cells). Check before timing runs:
+   `cat /sys/devices/system/cpu/intel_pstate/no_turbo` must print `0`. Evidence:
+   `ariel_notes/results/2026-12-10_spaa_replication_smoke_m7i_spaa_binaries_576cc1dd_vs_main_e18251fe/`.
 6. **Build** — `bazel build -c opt //examples:train_oblique_forest`.
 7. **Python env** — uv, `.venv` on Python 3.12, `benchmarks/data/requirements.txt`
    + `certifi pyarrow` (for `download_epsilon.py`).

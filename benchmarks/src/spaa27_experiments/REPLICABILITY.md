@@ -108,7 +108,10 @@ Measured on the rep-0 vs rep-2 pairs of the huge tier (22 pairs, all 11 headline
   ⇒ default `--time-tol 0.15`; runs under 2 s are not time-checked.
 - Preconditions for the timing bound: the box is otherwise idle (no `run_all.sh` lock,
   no other training binary; `replicate_check.py` refuses to start if the lock is held),
-  48 threads, same instance type (m7i.metal-24xl, Xeon 8488C, 48 cores, 377 GB). A
+  48 threads, SMT off, **turbo on** (`intel_pstate/no_turbo` = 0: the study's `logs/turbostat.log`
+  shows a 3200 MHz median busy clock vs 2400 MHz base. Rechecked 2026-12-10: turbo on reproduces
+  `train_s` within 0-3.6 % on 7/7 cells, turbo off is 1.43x slower), same instance type
+  (m7i.metal-24xl, Xeon 8488C, 48 cores, 377 GB). A
   different core count changes YDF RF times roughly ∝ cores and changes nothing in
   accuracy for RF; for GBT and python arms a different thread count may change
   accuracy in the last digits.
