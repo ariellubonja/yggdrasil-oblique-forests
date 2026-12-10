@@ -391,19 +391,15 @@ absl::StatusOr<bool> FindBestConditionSparseObliqueTemplate(
 //     // Maybe do this in constructor, or pre-Main Loop section
 //     if (replication_strategy == 'Random') {
 //       // TODO ensure replicated_columns is unique set
+
+        // features_per_worker = [...]
 //
 //       // build set of replicated features
-//       replicated_columns = [];
-//       for w_i in workers {
-//         // Floyds would need to change if replication_strategy != 'Random'
-//         replicated_columns.append(FloydsSampler(sample int(r * w_i.features()) from  w_i.features()));
-//         // TODO need to think about duplicates. does Floyds allow duplicates?
-//       }
-//       
-//       // "Copy" replicated features to all Workers
-//       for w_i in workers {
-//         w_i.features += replicated_columns;
-//       }
+        // for w_i in workers {
+        //   features_to_sample = all_features - w_i.features;
+        //   features_to_sample.shuffle();
+        //   w_i.features += features_to_sample[:lround(r * features_to_sample.size())];
+        // }
 //
 //       assert each worker contains F/W + (W-1) * r * F/W 
 //

@@ -351,3 +351,28 @@ ARMS_GBT_FULLPROJ: dict[str, dict] = {
                 "spo_gbt_rand_scalar", "spo_gbt_rand256_scalar")
 }
 ARMS.update(ARMS_GBT_FULLPROJ)
+
+# Equal Width histogram baseline (added 2026-12-10, user request). Closed-form bin index, same
+# code in every binary config, so the `default` binary. The SPAA projection values are pinned
+# because the harness defaults changed after 6885c576 (exponent 0.5 -> 2, max 1000 -> 6000,
+# density 1.5 -> 2). Rows come from run_equal_width.py (derived from the recorded Random rows).
+_EW64 = ["--numerical_split_type", "Equal Width", "--histogram_num_bins", "64"]
+_EW256 = ["--numerical_split_type", "Equal Width", "--histogram_num_bins", "256"]
+_SPAA_RF_PROJ = ["--num_projections_exponent", "0.5", "--max_num_projections", "1000",
+                 "--projection_density_factor", "1.5"]
+_SPAA_GBT_PROJ = _FULL_PROJ + ["--projection_density_factor", "1.5"]
+ARMS_EQUAL_WIDTH: dict[str, dict] = {
+    "spo_rf_ew64": {"family": "rf", "engine": "ydf_fork", "binary": "default",
+                    "ydf_flags": _OBLIQUE + _EW64 + _SPAA_RF_PROJ,
+                    "trees": 240, "tree_depth": -1, "min_examples": None, "py_ctor": None},
+    "spo_rf_ew256": {"family": "rf", "engine": "ydf_fork", "binary": "default",
+                     "ydf_flags": _OBLIQUE + _EW256 + _SPAA_RF_PROJ,
+                     "trees": 240, "tree_depth": -1, "min_examples": None, "py_ctor": None},
+    "spo_gbt_ew64_fullproj": {"family": "gbt", "engine": "ydf_fork", "binary": "default",
+                              "ydf_flags": _OBLIQUE + _EW64 + _BOOSTING + _SPAA_GBT_PROJ,
+                              "trees": 300, "tree_depth": 6, "min_examples": None, "py_ctor": None},
+    "spo_gbt_ew256_fullproj": {"family": "gbt", "engine": "ydf_fork", "binary": "default",
+                               "ydf_flags": _OBLIQUE + _EW256 + _BOOSTING + _SPAA_GBT_PROJ,
+                               "trees": 300, "tree_depth": 6, "min_examples": None, "py_ctor": None},
+}
+ARMS.update(ARMS_EQUAL_WIDTH)

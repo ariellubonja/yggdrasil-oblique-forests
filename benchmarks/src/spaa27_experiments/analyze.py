@@ -1872,17 +1872,21 @@ _PIVOT_GBT_LABELS = {"spo_gbt_rand_scalar": "SPO-GBT Random Hist. (64 bins)",
                      "spo_gbt_rand256_scalar": "SPO-GBT Random Hist. (256 bins)",
                      "spo_gbt_rand_vec": "SPO-GBT AVX-2 R. Hist. (64 bins, ours)",
                      "spo_gbt_rand256_vec": "SPO-GBT AVX-512 R. Hist. (256 bins, ours)",
+                     "spo_gbt_ew64": "SPO-GBT Equal Width Hist. (64 bins)",
+                     "spo_gbt_ew256": "SPO-GBT Equal Width Hist. (256 bins)",
                      # Suite runs (2026-09-04) used library-default bins (no PY_HIST_BINS yet).
                      "xgboost": "XGBoost (256 bins)", "lightgbm": "LightGBM (255 bins)",
                      "catboost": "CatBoost (254 bins)"}
 # Scalar-binner GBT arms (arms.py ARMS_GBT_HIST, outside ARM_ORDER): shown in the
 # accuracy pivot only, in the same column order as their RF counterparts.
-_PIVOT_GBT_EXTRA = ["spo_gbt_rand_scalar", "spo_gbt_rand256_scalar"]
+_PIVOT_GBT_EXTRA = ["spo_gbt_rand_scalar", "spo_gbt_rand256_scalar", "spo_gbt_ew64", "spo_gbt_ew256"]
+# Equal Width histogram baseline (run_equal_width.py, 2026-12-10): RF columns after Random 256.
+_PIVOT_EW_RF = ["spo_rf_ew64", "spo_rf_ew256"]
 # SPO-GBT columns read the P = F projection runs (arms.py ARMS_GBT_FULLPROJ, 2026-10-10)
 # so SPO-GBT scans as many candidates per node as AA-GBT and the libraries.
 _PIVOT_GBT_SOURCE = {a: f"{a}_fullproj" for a in (
     "spo_gbt_exact_hwy", "spo_gbt_rand_vec", "spo_gbt_rand256_vec",
-    "spo_gbt_rand_scalar", "spo_gbt_rand256_scalar")}
+    "spo_gbt_rand_scalar", "spo_gbt_rand256_scalar", "spo_gbt_ew64", "spo_gbt_ew256")}
 # Metrics whose RF and GBT tables share one float and caption (user, 2026-09-25).
 _PIVOT_MERGED = {"auc"}
 # GBT arm -> the RF column it sits under in a merged table.
@@ -1890,6 +1894,7 @@ _PIVOT_GBT_ALIGN = {"spo_gbt_exact_hwy": "spo_rf_exact_hwy", "spo_gbt_rand_vec":
                     "spo_gbt_rand_scalar": "spo_rf_rand_scalar",
                     "spo_gbt_rand256_scalar": "spo_rf_rand256_scalar",
                     "spo_gbt_rand256_vec": "spo_rf_rand256_vec", "aa_gbt_exact": "aa_rf_exact",
+                    "spo_gbt_ew64": "spo_rf_ew64", "spo_gbt_ew256": "spo_rf_ew256",
                     "xgboost": "xgboost_rf", "lightgbm": "lightgbm_rf", "catboost": "catboost_rf"}
 _PIVOT_OVERLEAF_EXTRA_LABELS = {("rf", "auc"): "tab:accuracy-rf", ("gbt", "auc"): "tab:accuracy-gbt"}
 # GBT columns starred, with the footnote below (user wording, 2026-09-25).
@@ -1904,6 +1909,8 @@ _PIVOT_GBT_STAR_FOOTNOTE = (
 _PIVOT_NO_RUN: set[str] = set()
 _PIVOT_RF_LABELS = {**_TIMING_TABLE_LABELS, "spo_rf_dyn_scalar": "SPO-RF Dyn R. Hist. (64 bins)",
                     "spo_rf_rand256_scalar": "SPO-RF Random Hist. (256 bins)",
+                    "spo_rf_ew64": "SPO-RF Equal Width Hist. (64 bins)",
+                    "spo_rf_ew256": "SPO-RF Equal Width Hist. (256 bins)",
                     "catboost_rf": "CatBoost RF mode", "lightgbm_rf": "LightGBM RF mode (255 bins)"}
 _PIVOT_RF_MARK = {"xgboost_rf": "$^\\dagger$", "catboost_rf": "$^\\dagger$"}
 _PIVOT_RF_FOOTNOTE = (
@@ -1935,6 +1942,8 @@ def _per_dataset_pivot_tex(suite: pd.DataFrame) -> str:
     rf_arms = [a for a in RF_ARMS if a not in _PIVOT_RF_DROPPED]
     rf_arms.insert(rf_arms.index("lightgbm_rf") + 1, "catboost_rf")
     rf_arms.insert(rf_arms.index("spo_rf_rand_scalar") + 1, "spo_rf_rand256_scalar")
+    for i, a in enumerate(_PIVOT_EW_RF):  # Equal Width baseline, 2026-12-10
+        rf_arms.insert(rf_arms.index("spo_rf_rand256_scalar") + 1 + i, a)
     out = [hdr]
     merged: dict[str, list] = {}
     gbt_arms = [a for a in GBT_ARMS if a not in _PIVOT_GBT_DROPPED]

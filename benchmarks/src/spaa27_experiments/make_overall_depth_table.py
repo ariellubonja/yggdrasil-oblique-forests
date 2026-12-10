@@ -38,13 +38,15 @@ ARMS = [  # (arm, header line 1, header line 2)
     ("spo_rf_exact_hwy", "Exact", "HWY"),
     ("spo_rf_rand_scalar", "Random Hist.", "scalar, 64 bins"),
     ("spo_rf_rand256_scalar", "Random Hist.", "scalar, 256 bins"),
+    ("spo_rf_ew64", "Equal Width Hist.", "64 bins"),  # added 2026-12-10
+    ("spo_rf_ew256", "Equal Width Hist.", "256 bins"),
     ("spo_rf_rand_vec", "Vec. Random Hist.", "AVX2, 64 bins"),
     ("spo_rf_rand256_vec", "Vec. Random Hist.", "AVX-512, 256 bins"),
     # ("spo_rf_dyn_scalar", "Dynamic Hist.", "scalar, 64 bins \\& HWY"),  # dropped 2026-09-14
     ("spo_rf_dyn_vec", "Vec. Dynamic Hist.", "AVX2, 64 bins \\& HWY"),
     ("spo_rf_dyn256_vec", "Vec. Dynamic Hist.", "AVX-512, 256 bins \\& HWY"),
 ]
-GROUPS = [("Baselines", 3), ("Our Methods", 4)]  # column blocks, in ARMS order
+GROUPS = [("Baselines", 5), ("Our Methods", 4)]  # column blocks, in ARMS order
 # Speedup shown beside a cell = (best of these reference arms) / cell; missing refs are skipped.
 SPEEDUP_REF = {
     "spo_rf_rand_vec": ["spo_rf_exact_hwy"],
@@ -88,10 +90,12 @@ GBT_ARMS = [
     ("spo_gbt_exact_hwy", "Exact", "HWY"),
     ("spo_gbt_rand_scalar", "Random Hist.", "scalar, 64 bins"),
     ("spo_gbt_rand256_scalar", "Random Hist.", "scalar, 256 bins"),
+    ("spo_gbt_ew64", "Equal Width Hist.", "64 bins"),  # added 2026-12-10
+    ("spo_gbt_ew256", "Equal Width Hist.", "256 bins"),
     ("spo_gbt_rand_vec", "Vec. Random Hist.", "AVX2, 64 bins"),
     ("spo_gbt_rand256_vec", "Vec. Random Hist.", "AVX-512, 256 bins"),
 ]
-GBT_GROUPS = [("Baselines", 3), ("Our Methods", 2)]
+GBT_GROUPS = [("Baselines", 5), ("Our Methods", 2)]
 GBT_SPEEDUP_REF = {"spo_gbt_rand_vec": ["spo_gbt_exact_hwy"],
                    "spo_gbt_rand256_vec": ["spo_gbt_exact_hwy"]}
 GBT_DEPTHS = [6]
