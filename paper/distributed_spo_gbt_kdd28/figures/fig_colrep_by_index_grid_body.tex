@@ -1,0 +1,32 @@
+% Column replication by index as a worker x feature grid, r = 0.2 only (F=20, W=4). Blue = own, red = replicated.
+\definecolor{gBlue}{HTML}{4285F4}%
+\definecolor{gRed}{HTML}{EA4335}%
+\begin{tikzpicture}[x=1cm,y=1cm,
+  own/.style={draw=gBlue!75!black, fill=gBlue!30},
+  cpy/.style={draw=gRed!75!black, fill=gRed!30},
+  emp/.style={draw=gray!30, fill=white}]
+\def\cw{0.38}\def\ch{0.36}\def\xo{0.55}
+\node[font=\scriptsize] at (\xo+10*\cw,0.6) {Columns Replicated by Index, $r=0.2$};
+% feature labels on top, worker rows below
+\foreach \i in {1,...,20}
+  \node[font=\tiny, anchor=south, inner sep=1pt] at (\xo+\cw*\i-\cw/2,0.02) {$f_{\i}$};
+\foreach \w in {1,...,4} {
+  \pgfmathsetmacro{\yy}{-\ch*\w}
+  \node[anchor=west, font=\scriptsize] at (0.05,\yy+\ch/2) {W\w};
+  \foreach \i in {1,...,20} {
+    \pgfmathtruncatemacro{\ow}{ceil(\i/5)}
+    \pgfmathtruncatemacro{\cp}{(\ow!=\w && mod(\i,5)==1) ? 1 : 0}
+    \pgfmathsetmacro{\xx}{\xo+\cw*(\i-1)}
+    \ifnum\ow=\w \draw[own] (\xx,\yy) rectangle ++(\cw,\ch);
+    \else\ifnum\cp=1 \draw[cpy] (\xx,\yy) rectangle ++(\cw,\ch);
+    \else \draw[emp] (\xx,\yy) rectangle ++(\cw,\ch);\fi\fi
+  }
+}
+% worker-block separators every 5 features
+\foreach \k in {0,...,4} \draw[gray!70!black, line width=0.6pt] (\xo+5*\cw*\k,0) -- ++(0,-4*\ch);
+% legend
+\draw[own] (1.4,-2.05) rectangle ++(0.3,0.2);
+\node[anchor=west, font=\scriptsize] at (1.75,-1.95) {original worker columns};
+\draw[cpy] (4.9,-2.05) rectangle ++(0.3,0.2);
+\node[anchor=west, font=\scriptsize] at (5.25,-1.95) {replicated columns};
+\end{tikzpicture}

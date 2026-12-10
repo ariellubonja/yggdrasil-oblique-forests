@@ -1,0 +1,40 @@
+% Column replication storage overhead, toy example (F=20, W=4, r=0.2).
+\definecolor{gBlue}{HTML}{4285F4}%
+\definecolor{gRed}{HTML}{EA4335}%
+\begin{tikzpicture}[x=1cm,y=1cm,>=latex,
+  panel/.style={draw=gray!70, dashed, rounded corners=4pt},
+  worker/.style={draw=gray!60, fill=white, rounded corners=2pt},
+  sq/.style={minimum size=0.4cm, inner sep=0pt, font=\tiny},
+  own/.style={sq, draw=gBlue!75!black, fill=gBlue!30},
+  cpy/.style={sq, draw=gRed!75!black, fill=gRed!30}]
+\def\xr{4.35}% left edge of the r = 0.2 panel
+\draw[panel] (0,-1.0) rectangle (3.35,-3.9);
+\draw[panel] (\xr,-1.0) rectangle (\xr+4.6,-3.9);
+\node[font=\scriptsize] at (1.675,-1.25) {Original Disjoint Columns};
+\node[font=\scriptsize] at (\xr+2.3,-1.25) {Columns Replicated by Index};
+\draw[->, thick, gray!70!black] (3.45,-2.65) -- (\xr-0.1,-2.65);
+\node[font=\scriptsize, anchor=south] at ({(3.35+\xr)/2},-2.62) {$r=0.2$};
+\foreach \y/\w in {-1.75/1, -2.35/2, -2.95/3, -3.55/4} {
+  \draw[worker] (0.15,\y-0.25) rectangle (3.2,\y+0.25);
+  \draw[worker] (\xr+0.15,\y-0.25) rectangle (\xr+4.45,\y+0.25);
+  \foreach \xs in {0, \xr} {
+    \node[anchor=west, font=\scriptsize] at (\xs+0.2,\y) {W\w};
+    \foreach \i in {0,...,4} {
+      \pgfmathtruncatemacro{\n}{5*(\w-1)+\i+1}
+      \node[own] at (\xs+0.97+0.42*\i,\y) {$f_{\n}$};
+    }
+  }
+}
+% copies: the first column of each other worker
+\foreach \y/\cols in {-1.75/{6,11,16}, -2.35/{1,11,16}, -2.95/{1,6,16}, -3.55/{1,6,11}} {
+  \foreach \c [count=\i from 0] in \cols \node[cpy] at (\xr+3.27+0.42*\i,\y) {$f_{\c}$};
+}
+% storage overhead brace under the copies
+\node[anchor=north, inner sep=0pt] at (\xr+3.69,-3.93)
+  {$\underbrace{\hspace{1.24cm}}_{\text{\scriptsize\shortstack{Storage Overhead\\$=60\%$}}}$};
+% legend
+\node[own] at (1.2,-4.95) {};
+\node[anchor=west, font=\scriptsize] at (1.45,-4.95) {original worker columns};
+\node[cpy] at (4.7,-4.95) {};
+\node[anchor=west, font=\scriptsize] at (4.95,-4.95) {replicated columns};
+\end{tikzpicture}
