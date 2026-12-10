@@ -181,7 +181,7 @@ class ProjectionEvaluator {
   // If one of the input feature of the projection is missing, this input
   // feature is replaced by the mean value of feature as computed on the
   // training dataset. This is the same logic used during inference.
-  absl::Status Evaluate(const Projection& projection,
+  __attribute__((noinline)) absl::Status Evaluate(const Projection& projection,
                         absl::Span<const UnsignedExampleIdx> selected_examples,
                         std::vector<float>* values) const;
 
