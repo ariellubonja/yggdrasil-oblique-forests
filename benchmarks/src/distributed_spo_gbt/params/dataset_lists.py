@@ -208,6 +208,17 @@ SCREENS = [("2026-11-22_wide_real_dataset_candidates_spo_vs_aa_screen_hao", "kdd
 W16_COLS = "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived/w16_columns_{}.csv"
 
 
+# Sets dropped from a builder's output, with the reason (user decisions).
+EXCLUDE = {"where_spo_beats_aa_reg_w16": {"kdd28_wide_tall_candidates": ["loan_default"]}}
+# loan_default (user 2026-12-09): f391/f627 overflow float32, distributed SPO diverges at r > 0 (MidThreshold overflow).
+
+
+def _exclude(name, parts):
+    drop = EXCLUDE.get(name, {})
+    out = {s: [d for d in v if d not in drop.get(s, [])] for s, v in parts.items()}
+    return {s: v for s, v in out.items() if v}
+
+
 def _min_cols(base_pin, task, min_cols=16):
     """base_pin minus datasets with F < min_cols (user 2026-12-03: no idle workers at W = 16). F = the W = 16 cells'
     held_cols, as select_colrep_w16_r0_to_25pct_hao.py writes it (w16_columns_<task>.csv)."""
@@ -236,7 +247,8 @@ def _suite_all(suite):
 BUILDERS = {"where_spo_beats_aa_cls": lambda: _where_spo_beats_aa("cls"),
             "where_spo_beats_aa_reg": lambda: _where_spo_beats_aa("reg"),
             "where_spo_beats_aa_cls_w16": lambda: _min_cols("where_spo_beats_aa_cls@4", "cls"),
-            "where_spo_beats_aa_reg_w16": lambda: _min_cols("where_spo_beats_aa_reg@2", "reg"),
+            "where_spo_beats_aa_reg_w16": lambda: _exclude("where_spo_beats_aa_reg_w16",
+                                                             _min_cols("where_spo_beats_aa_reg@2", "reg")),
             "where_spo_beats_aa_cls_placement_w16": lambda: _min_cols("where_spo_beats_aa_cls_placement@3", "cls"),
             "trunk_colrep_selected": lambda: _suite_all("kdd28_trunk_colrep_selected"),
             "trunk_table_selected": lambda: _suite_all("kdd28_trunk_table_selected")}

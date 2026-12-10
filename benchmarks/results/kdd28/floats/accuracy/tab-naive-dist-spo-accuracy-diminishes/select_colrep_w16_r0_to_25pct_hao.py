@@ -74,6 +74,9 @@ def pbase(g, s):
         return TT1 / "placement" / g
     return ((TT1 if s == 1 else TT25) / "placement" / g) if g == "wt_toptag" else PBASE[g]
 MIN_COLS = 16  # = W: a set with F < W leaves workers without columns (user directive 2026-12-03)
+# --rmax 1 only (where_spo_beats_aa_reg_w16@2): loan_default dropped (user 2026-12-09), f391/f627 overflow float32
+# and distributed SPO diverges at r > 0. Older outputs (pinned @1) keep it.
+DROP_R1 = {"loan_default"}
 PARMS = {"prior_model_gain": "colrep_prior_model_gain_w16_r0_to_25pct",
          "column_correlation": "colrep_column_correlation_w16_r0_to_25pct"}
 
@@ -275,6 +278,8 @@ def main():
         cols.assign(task=task, kept=cols.F >= MIN_COLS).to_csv(HERE / "derived" / f"w16_columns_{task}.csv", index=False)
         x = x[x.dataset.isin(set(cols.dataset[cols.F >= MIN_COLS]))]
         print(f"{task}: dropped F < {MIN_COLS}: " + ", ".join(f"{d} ({f})" for d, f in cols[cols.F < MIN_COLS].values))
+        if a.rmax == 1.0:
+            x = x[~x.dataset.isin(DROP_R1)]
         ds = set(x.dataset)
         r0 = pd.read_csv(d / "r0.csv").query("arm == '16:SPO'")
         r0 = pd.concat([r0[r0.dataset.isin(ds)]] + [z[z.dataset.isin(ds)] for z in np_r0[task]])

@@ -154,7 +154,8 @@
 
 \begin{todolist}
     \item Can we bias single-machine SPO to get the same results much faster?
-    \item \textbf{Concern: current Prior Model implementation requires full pre-training}
+    \item \textbf{Current Prior Model implementation Uses full pre-training}. Move to 10-tree only
+    \item[\done] Run col-rep fully to $r=1$ to confirm convergence
 \end{todolist}
 
 \textbf{\textit{Ariel TODOs by Dec-3} - Initial Partitioning Strategies Results}
@@ -175,7 +176,7 @@
     \item [\done] Big Natural Datasets: evaluating for SPO > AA.
     \par{\footnotesize\raggedright \texttt{allstate} (188k$\times$130), \texttt{amex} (459k$\times$189), \texttt{bnp} (114k$\times$131), \texttt{bosch} (1.18M$\times$4264), \texttt{college\_scorecard} (125k$\times$118), \texttt{cooking\_time} (12.8M$\times$195), \texttt{crop\_mapping} (326k$\times$174), \texttt{delivery\_eta} (17.0M$\times$225), \texttt{emnist} (132k$\times$784), \texttt{ieee\_cis} (591k$\times$455), \texttt{istella} (10.5M$\times$220), \texttt{kdd98} (191k$\times$478), \texttt{kitsune} (21.0M$\times$115), \texttt{kuzushiji49} (271k$\times$784), \texttt{loan\_default} (105k$\times$769), \texttt{maps\_routing} (13.6M$\times$987), \texttt{mslr\_web30k} (3.8M$\times$136), \texttt{nbaiot} (7.1M$\times$115), \texttt{porto\_seguro} (595k$\times$223), \texttt{prostate} (5.1M$\times$102), \texttt{springleaf} (145k$\times$1932), \texttt{top\_tagging} (2.0M$\times$800), \texttt{weather} (17.0M$\times$101), \texttt{yolanda} (400k$\times$100).\par}
     \item [\done] Understood Dist SPO-GBT (pseudocode)
-    \item Developing a method to try out our ideas in parallel. \textbf{Figured I can use Load-Balancer} w/ Claude. \textbf{Prelim results} are in for Prior Model Gain and Col Correlation
+    \item [\done] Developing a method to try out our ideas in parallel. \textbf{Figured I can use Load-Balancer} w/ Claude. \textbf{Prelim results} are in for Prior Model Gain and Col Correlation. \textbf{TODO verify Claude's code}
 \end{todolist}
 
 
@@ -251,6 +252,7 @@ Tradeoff of Extra memory vs. Accuracy: policy × amount (e.g. 120 \% storage) vs
         \item[\textcolor{cyan}{\done}] \textcolor{cyan}{AA, SPO (train\_oblique\_forest.cc default params) vs. SPO (YDF default params). Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}}
         \item[\textcolor{cyan}{\done}] \textcolor{cyan}{Richard's AA+SPO. \textbf{Include?} Didn't see much accuracy diff. Table~\ref{tab:accuracy-hao-vs-ydf-params-single-machine}}
     \end{todolist}
+    \item Richard's bug-fixed Categorical Native handling \textbf{4a52f510}
     \item \Claude{why is SPO faster than AA despite Presort time excluded?} %Opus-high then Fable-max to verify.
     \item[\textcolor{gray}{\done}] \textcolor{gray}{Plot Barrier results} See Fig.~\ref{fig:yt8m-barriers}
     \begin{todolist}
@@ -600,8 +602,8 @@ In this section we try 3 column replication strategies and measure their perform
 \captionsetup{type=figure}
 \centering
 \resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_body}\end{minipage}}
-\caption{Classification: $\Delta$ test AUC vs.\ column replication $r \le 0.5$ at \texttt{MULTI\_THREAD} $W=16$.}
-\Description{Column-replication panel at W=16 for r from 0 to 0.5, classification.}
+\caption{Classification: $\Delta$ test AUC vs.\ column replication $r \le 1$ at \texttt{MULTI\_THREAD} $W=16$.}
+\Description{Column-replication panel at W=16 for r from 0 to 1, classification.}
 \label{fig:column-replication-w16-r0-to-50pct}
 \par\smallskip\raggedright\footnotesize Datasets where SPO outperforms AA (see Table ~\ref{tab:naive-dist-spo-accuracy-diminishes}). Dots: per-dataset $\Delta$ vs. single-machine SPO. Blue band: mean with 95\% dataset bootstrap interval. Purple: column-correlation placement. Black: prior-model-gain placement, taken from a full $r = 0$ model of the same training fold. Two adjacent $r$ values can give a worker the same number of replica columns, hence some identical performance (line of dots).
 \end{minipage}\hfill
@@ -609,17 +611,17 @@ In this section we try 3 column replication strategies and measure their perform
 \captionsetup{type=figure}
 \centering
 \resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_regression_body}\end{minipage}}
-\caption{Relative $\Delta$ test RMSE vs.\ column replication $r \le 0.5$ at \texttt{MULTI\_THREAD} $W=16$.}
-\Description{Column-replication panel at W=16 for r from 0 to 0.5, regression.}
+\caption{Relative $\Delta$ test RMSE vs.\ column replication $r \le 1$ at \texttt{MULTI\_THREAD} $W=16$.}
+\Description{Column-replication panel at W=16 for r from 0 to 1, regression.}
 \label{fig:column-replication-w16-r0-to-50pct-regression}
-\par\smallskip\raggedright\footnotesize The 3 regression datasets. RMSE relative to single-machine SPO-GBT, in \%. Positive = worse. Purple dashed and black dash-dotted lines. \TODO{11 of the 950 loan\_default cells at $r > 0$ diverge (RMSE 7.8 to 136, single machine 4.0), hence the spikes in the random line at $r = 0.4$ and in the placement lines}.
+\par\smallskip\raggedright\footnotesize The 2 regression datasets. RMSE relative to single-machine SPO-GBT, in \%. Positive = worse. Purple dashed and black dash-dotted lines.
 \end{minipage}
 \par\bigskip
 \noindent\begin{minipage}{\textwidth}
 \captionsetup{type=figure}
 \centering\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_trajectories_body}
-\caption{Per-dataset test AUC (blue) and test RMSE (orange) vs.\ column replication $r \le 0.5$ at $W=16$.}
-\Description{26 small panels, one per dataset, test AUC or RMSE vs. column replication r.}
+\caption{Per-dataset test AUC (blue) and test RMSE (orange) vs.\ column replication $r \le 1$ at $W=16$.}
+\Description{25 small panels, one per dataset, test AUC or RMSE vs. column replication r.}
 \label{fig:column-replication-w16-r0-to-50pct-trajectories}
 \par\smallskip\raggedright\footnotesize Mean over folds and seeds. Band: $\pm 1$ standard error over the 5 seed means. Green dashed: single machine SPO, red dotted: AA, their values are the y ticks. In parentheses: (rows, columns, categorical columns). Purple dashed: column-correlation placement. Black dash-dotted: prior-model-gain placement (oracle from a full $r = 0$ model).
 \end{minipage}
@@ -642,7 +644,7 @@ In this section we try 3 column replication strategies and measure their perform
 \centering
 \resizebox{\linewidth}{!}{\begin{minipage}{\colrepw}\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_trunk_body}\end{minipage}}
 \caption{Trunks: $\Delta$ test AUC vs.\ column replication at $W=16$.}
-\Description{Column-replication panel at W=16 for r from 0 to 0.5 on the 43 synthetic trunks.}
+\Description{Column-replication panel at W=16 for r from 0 to 1 on the 43 synthetic trunks.}
 \label{fig:column-replication-w16-trunk}
 \par\smallskip\raggedright\footnotesize The 43 trunks of Table~\ref{tab:naive-dist-spo-accuracy-diminishes-trunk}. Purple dashed: column-correlation, black dash-dotted: prior-model-gain placement.
 \end{figure}
@@ -651,16 +653,16 @@ In this section we try 3 column replication strategies and measure their perform
 \noindent\begin{minipage}{\textwidth}
 \captionsetup{type=figure}
 \centering\input{figures/evaluation/fig_column_replication_w16_r0_to_50pct_trunk_trajectories_body}
-\caption{Trunks: per-dataset test AUC vs.\ column replication $r \le 0.5$ at \texttt{MULTI\_THREAD} $W=16$.}
+\caption{Trunks: per-dataset test AUC vs.\ column replication $r \le 1$ at \texttt{MULTI\_THREAD} $W=16$.}
 \Description{43 small panels, one per synthetic trunk, test AUC vs. column replication r.}
 \label{fig:column-replication-w16-trunk-trajectories}
-\par\smallskip\raggedright\footnotesize The 43 trunks of Figure~\ref{fig:column-replication-w16-trunk}. Lines, band and y ticks as in Figure~\ref{fig:column-replication-w16-r0-to-50pct-trajectories}. Title: generator (shift or mix), informative columns $k$, Bayes AUC, then (rows, columns, categorical columns). Sorted by number of columns, descending, then mixture first, $k$, rows, Bayes AUC. Placement lines run to $r = 0.5$ on all 43 trunks.
+\par\smallskip\raggedright\footnotesize The 43 trunks of Figure~\ref{fig:column-replication-w16-trunk}. Lines, band and y ticks as in Figure~\ref{fig:column-replication-w16-r0-to-50pct-trajectories}. Title: generator (shift or mix), informative columns $k$, Bayes AUC, then (rows, columns, categorical columns). Sorted by number of columns, descending, then mixture first, $k$, rows, Bayes AUC. Placement lines run to $r = 1$ on all 43 trunks.
 \end{minipage}
 \par\bigskip
 \noindent\begin{minipage}{\textwidth}
 \captionsetup{type=figure}
 \centering\input{figures/evaluation/fig_column_replication_sketch_body}
-\caption{}
+\caption{Hypothesis of how biased column picking is aiding Distributed SPO}
 \Description{Four sketch panels side by side for r = 0, 0.25, 0.5 and 1, x axis from good columns to bad columns. r = 0 and r = 1: flat line at mid height. r = 0.25: high on good columns, falling steeply to low on bad columns. r = 0.5: slightly above mid on good columns, falling gently to mid height.}
 \label{fig:column-replication-sketch}
 \end{minipage}
@@ -1153,7 +1155,7 @@ Single-machine results are used to test whether SPO vs. AA is more accurate, due
 \Description{Two-column table of test AUC (RMSE for regression) of our SPO-GBT and AA-GBT per dataset, with a check mark where SPO clearly beats AA.}
 \label{tab:accuracy-spo-vs-aa-single-machine}
 \input{tables/table_accuracy_spo_vs_aa_single_machine_body}
-\par\smallskip\raggedright\footnotesize SPO-GBT: our parameters, $P{=}\min(F,1000)$, density 1.5. AA-GBT: YDF defaults (our parameters do not affect it). Mean over seeds 1--5 (AA-GBT on ${\ge}100$ column datasets: seed 1). Check mark: SPO passes the test of Section~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}. SPO cells colored by $\Delta$ AUC to AA-GBT (blue higher, red lower). Regression: test RMSE (lower is better), colored by \% RMSE change (blue lower), mean row = mean of RMSE / label standard deviation. Multiclass tasks trained as majority class vs.\ rest. 5 CV folds unless noted. TabReD, BeyondArena, istella, mslr\_web30k, top\_tagging, HIGGS, SUSY and YouTube-8M use one holdout (TabReD \texttt{*\_full}: chronological 80/20, HIGGS and SUSY: last 500k rows, YouTube-8M: validate partition). Wide and tall: at least 100 columns and 100k rows. Trunk: 3 of the 65 synthetic trunks that pass are shown, the other 62 are size variations. $^{\dagger}$Screens (AutoML Benchmark: 17 datasets, BeyondArena: 16): only the ones where SPO significantly outperforms AA are listed. $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, different folds). Otherwise early stopping off, 300 trees, depth 6.
+\par\smallskip\raggedright\footnotesize SPO-GBT: our parameters, $P{=}\min(F,1000)$, density 1.5. AA-GBT: YDF defaults (our parameters don't apply). Mean over seeds 1--5 (AA-GBT on ${\ge}100$ column datasets: seed 1). Check mark: SPO passes the test of Section~\ref{sec:accuracy-spo-outperforms-aa-and-hao-vs-ydf-params}. SPO cells colored by $\Delta$ AUC to AA-GBT (blue higher, red lower). Regression: test RMSE. Mean row = mean of RMSE / label standard deviation. Multiclass tasks trained as majority class vs.\ rest. 5 CV folds unless noted. TabReD, BeyondArena, istella, mslr\_web30k, top\_tagging, HIGGS, SUSY and YouTube-8M use one holdout (TabReD \texttt{*\_full}: chronological 80/20, HIGGS and SUSY: last 500k rows, YouTube-8M: validate partition). Wide and tall: ${\ge}100$ columns and ${\ge}100$k rows. loan\_default: two columns exceed the float32 range (up to $9{\times}10^{41}$), which makes distributed SPO-GBT diverge at $r > 0$, so it is left out of the column-replication figures. Trunk: only 3 of 43 passes are shown, since the others are size variations. $^{\dagger}$Screens (AutoML Benchmark: 17 datasets, BeyondArena: 16): only the ones where SPO significantly outperforms AA are listed. $^{*}$ after a dataset name: in both TabArena and OpenML CC18 (same data, different folds). Otherwise early stopping off, 300 trees, depth 6.
 \end{minipage}
 }]
 

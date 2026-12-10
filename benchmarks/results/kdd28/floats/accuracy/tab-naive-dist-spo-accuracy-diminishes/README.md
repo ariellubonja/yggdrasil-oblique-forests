@@ -202,3 +202,9 @@ python3 benchmarks/src/distributed_spo_gbt/paper/figures/make_column_replication
 
 Every `derived/` file was rebuilt byte-identically by `select_spo_advantage.py` on 2026-11-20. Expected warnings: inputs mix
 the member suites, 45 SPAA rows predate the `oblique_also_axis_aligned` stamp.
+
+**2026-12-09, loan_default dropped from the W = 16 regression floats** (fig:column-replication-w16-r0-to-50pct-regression and the
+trajectories figure): f391 / f627 exceed float32 and distributed SPO diverges at r > 0 (diagnosis:
+`ariel_notes/results/2026-12-09_loan_default_colrep_divergence_diagnosis/README.md`). Pin `where_spo_beats_aa_reg_w16@2`,
+`select_colrep_w16_r0_to_25pct_hao.py --rmax 1` drops it (`DROP_R1`), older outputs keep it. Regression y range -2..3.
+The reason sits in the tab:accuracy-spo-vs-aa-single-machine footnote (Overleaf 672ac5b).
