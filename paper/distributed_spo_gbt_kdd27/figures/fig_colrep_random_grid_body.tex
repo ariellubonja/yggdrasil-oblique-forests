@@ -1,0 +1,30 @@
+% Random column replication as a worker x feature grid (F=20, W=4, r=0.2, seed 123456). Blue = own, red = replicated.
+\definecolor{gBlue}{HTML}{4285F4}%
+\definecolor{gRed}{HTML}{EA4335}%
+\begin{tikzpicture}[x=1cm,y=1cm,
+  own/.style={draw=gBlue!75!black, fill=gBlue!30},
+  cpy/.style={draw=gRed!75!black, fill=gRed!30},
+  emp/.style={draw=gray!30, fill=white}]
+\def\cw{0.38}\def\ch{0.36}\def\xo{0.55}
+\node[font=\scriptsize] at (\xo+10*\cw,0.6) {Columns Replicated at Random, $r=0.2$};
+\foreach \i in {1,...,20}
+  \node[font=\tiny, anchor=south, inner sep=1pt] at (\xo+\cw*\i-\cw/2,0.02) {$f_{\i}$};
+% owner of f_i: round-robin over descending index, so W = 1 + mod(20 - i, 4)
+\foreach \w/\cols in {1/{3,6,13}, 2/{1,6,16}, 3/{3,8,20}, 4/{7,10,12}} {
+  \pgfmathsetmacro{\yy}{-\ch*\w}
+  \node[anchor=west, font=\scriptsize] at (0.05,\yy+\ch/2) {W\w};
+  \foreach \i in {1,...,20} {
+    \pgfmathtruncatemacro{\ow}{1+mod(20-\i,4)}
+    \pgfmathsetmacro{\xx}{\xo+\cw*(\i-1)}
+    \ifnum\ow=\w \draw[own] (\xx,\yy) rectangle ++(\cw,\ch);
+    \else \draw[emp] (\xx,\yy) rectangle ++(\cw,\ch);\fi
+  }
+  \foreach \c in \cols \draw[cpy] (\xo+\cw*\c-\cw,\yy) rectangle ++(\cw,\ch);
+}
+\draw[gray!70!black, line width=0.6pt] (\xo,0) rectangle ++(20*\cw,-4*\ch);
+% legend
+\draw[own] (1.4,-2.05) rectangle ++(0.3,0.2);
+\node[anchor=west, font=\scriptsize] at (1.75,-1.95) {original worker columns};
+\draw[cpy] (4.9,-2.05) rectangle ++(0.3,0.2);
+\node[anchor=west, font=\scriptsize] at (5.25,-1.95) {replicated columns};
+\end{tikzpicture}
