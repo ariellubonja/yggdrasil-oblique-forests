@@ -35,7 +35,7 @@ _a = _ap.parse_intermixed_args()
 if _a.out and _a.out_pos:  # "src --out X note": the 2nd positional is the note
     _a.note, _a.out_pos = _a.out_pos, None
 SRC = pathlib.Path(_a.src).resolve()
-OUT = pathlib.Path(_a.out or _a.out_pos or ROOT / "paper/distributed_spo_gbt_kdd28/tables/table_column_replication_body.tex")
+OUT = pathlib.Path(_a.out or _a.out_pos or ROOT / "paper/distributed_spo_gbt_kdd27/tables/table_column_replication_body.tex")
 NOTE = _a.note
 if _a.single_csv:
     SINGLE = pathlib.Path(_a.single_csv).resolve()

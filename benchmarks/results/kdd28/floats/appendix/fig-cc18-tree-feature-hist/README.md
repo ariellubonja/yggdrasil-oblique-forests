@@ -18,7 +18,7 @@ Results behind the KDD28 float(s) below. Rebuild the body with the generator com
 - **Generator:** run from the repo root, writes into the paper dir (`--out` to redirect)
 
 ```
-python3 benchmarks/src/cc18_gbt_feature_study/make_fig_tree_feature_hist.py --out paper/distributed_spo_gbt_kdd28 \
+python3 benchmarks/src/cc18_gbt_feature_study/make_fig_tree_feature_hist.py --out paper/distributed_spo_gbt_kdd27 \
   --trees 1,44,86,129,172,215,257,300 --hsep 0.45cm --no_counts --k 6
 ```
 - **Inputs:** `inputs.txt` (one repo-relative path per line)

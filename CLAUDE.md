@@ -30,12 +30,16 @@ Claude Code is the hub and this repo is the source of truth.
 - **Papers** — Overleaf MCP ids (config `~/.config/overleaf-mcp/projects.json`); **always pass
   `projectName`**, there is no default:
   - `ydf-vectorized-adaptive` — SPO-RF paper, snapshot `paper/vectorized_adaptive_spaa27`.
-  - `ydf-distributed-spo-gbt` — distributed SPO-GBT paper, snapshot `paper/distributed_spo_gbt_kdd28`.
+  - `ydf-distributed-spo-gbt` — distributed SPO-GBT paper, snapshot `paper/distributed_spo_gbt_kdd27`.
   - `ydf-gpu-resident-spo` — GPU-resident SPO tree training ("Apply Projection") paper, no repo snapshot (added 2026-12-04).
     **A labmate's lead project (user directive, 2026-12-04): never read, edit or push it unless the user explicitly asks.**
   - `CV` is personal, leave it.
   **"The paper" / "my paper" = the KDD28 distributed SPO-GBT paper unless the user names another
-  (2026-11-02).** Venue renamed KDD28 → KDD28 the same day.
+  (2026-11-02).**
+  **Venue is KDD 2027, second (January) cycle (user correction, 2026-12-10):** abstract Jan 18, paper Jan 25, 2027 AoE
+  ([CFP](https://kdd2027.kdd.org/research-track-call-for-papers/#january_cycle)). Snapshot renamed to
+  `paper/distributed_spo_gbt_kdd27`. "KDD28" elsewhere (here, `kdd28_*` profiles and suites, `benchmarks/results/kdd28/`) is a
+  legacy name for this same paper. Never rename those IDs.
   The MCP (Claude Desktop only) is text-only: figures go in as pgfplots `.tex`. Prefer `write_section`
   for prose edits. Without it, edit the repo snapshot and tell the user which files changed.
   `table_*.tex` come from `benchmarks/src/utils/make_paper_accuracy_tables.py` — regenerate, never

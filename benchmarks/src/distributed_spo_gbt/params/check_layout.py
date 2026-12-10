@@ -3,7 +3,7 @@
 
   python3 check_layout.py [main.tex] [--root DIR]    # exit 1 and one ERROR line per problem, else "OK layout ..."
 main.tex default: $KDD28_MAIN_TEX, else the Overleaf MCP clone /private/tmp/overleaf-6a7c57000dd0693cd88faa33/main.tex
-when it exists, else paper/distributed_spo_gbt_kdd28/main.tex. Layout: runs/<run>/ holds each measurement once (README.md
+when it exists, else paper/distributed_spo_gbt_kdd27/main.tex. Layout: runs/<run>/ holds each measurement once (README.md
 required), floats/<section>/<float-label>/ holds README.md, inputs.txt, selection scripts and derived/. Errors: a data float
 (one that inputs a *_body file) with no dir, a float dir whose labels are not in main.tex, README fields missing, inputs.txt
 missing or naming absent files, an inputs.txt entry inside the results tree that is not in runs/ or the float's own derived/
@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "../../../.."))
 ROOT = os.path.join(REPO, "benchmarks/results/kdd28")
 CLONE = "/private/tmp/overleaf-6a7c57000dd0693cd88faa33/main.tex"
-SNAPSHOT = os.path.join(REPO, "paper/distributed_spo_gbt_kdd28/main.tex")
+SNAPSHOT = os.path.join(REPO, "paper/distributed_spo_gbt_kdd27/main.tex")
 FIELDS = ["Labels", "Status", "Runs", "Profile", "Settings", "Eval suite", "Machine", "Date", "Code", "Generator", "Inputs",
           "Raw cells"]
 FLOATS, RUNS = "floats", "runs"

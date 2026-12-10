@@ -46,7 +46,7 @@ FLOATS = "benchmarks/results/kdd28/floats"
 GEN_DIRS = ("benchmarks/src/distributed_spo_gbt/paper/tables", "benchmarks/src/distributed_spo_gbt/paper/figures")
 GEN_ROOTS = ("benchmarks/src", "benchmarks/results/kdd28")  # scanned for paper writers outside GEN_DIRS
 GEN_SKIP = ("outdated", "derived", "__pycache__")
-PAPER_MARK = re.compile(r"distributed_spo_gbt_kdd28|_body\.tex")  # source text that marks a KDD28 paper writer
+PAPER_MARK = re.compile(r"distributed_spo_gbt_kdd27|_body\.tex")  # source text that marks a KDD28 paper writer
 METRICS = ("test_auc", "test_acc", "test_rmse", "test_logloss")
 YDFPY = "ydfpy:"  # profile-column prefix of ydf Python package rows: never a bare harness profile name
 FORK_PREFIX = "fork:"  # library_source of a package matched to a fork build record (ydf_runner.provenance)
@@ -570,7 +570,7 @@ def selftest():
         body = "open('tables/table_x_body.tex', 'w').write(t)\n"
         cases.append(("study-dir body writer fails", flagged("benchmarks/src/study/table_x.py", body), True))
         cases.append(("run-dir paper writer fails", flagged(
-            f"{RUNS}/good/tab.py", "OUT = 'paper/distributed_spo_gbt_kdd28/tables'\n"), True))
+            f"{RUNS}/good/tab.py", "OUT = 'paper/distributed_spo_gbt_kdd27/tables'\n"), True))
         cases.append(("make_*.py that writes no paper output is not gated", flagged(
             "benchmarks/src/study/make_trunk_dataset.py", "print('rows')\n"), False))
         cases.append(("outdated/ body writer is not gated", flagged(

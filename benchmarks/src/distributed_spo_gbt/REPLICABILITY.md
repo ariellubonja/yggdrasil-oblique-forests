@@ -153,7 +153,7 @@ the 2026-10-22 thread sweep to `kdd28/runs/2026-10-22_in_node_parallelism/` sinc
   old-vs-new worker comparison (moved here from `runtime/GBT/` on 2026-10-26); source of
   `make_in_node_tables.py`.
 
-## D. Paper floats and what regenerates them (`paper/distributed_spo_gbt_kdd28/`, checked 2026-11-04)
+## D. Paper floats and what regenerates them (`paper/distributed_spo_gbt_kdd27/`, checked 2026-11-04)
 
 Generators emit the body only. `main.tex` owns the environments and captions. Each float dir under `benchmarks/results/kdd28/floats/`
 (`K/` below) has a README with the exact generator command, the runs it reads, the profile and its effective settings,
@@ -170,7 +170,7 @@ and an `inputs.txt`. Machine, code and raw cells: the READMEs in `benchmarks/res
 | tab:column-replication, fig:column-replication | `tables/table_column_replication_body.tex`, `figures/evaluation/fig_column_replication_body.tex` + `column_replication/*.dat` | `make_column_replication_{table,fig}.py` (defaults) | `K/outdated/tab-column-replication/` | `table2` |
 | tab:in-node-dist-vqsort-ablation, tab:setup-cost | `tables/table_in_node_ablation_body.tex`, `tables/table_setup_cost_body.tex` | `make_pf_ablation_tables.py` (each table reads only its float's `inputs.txt`) | `K/appendix/tab-in-node-dist-vqsort-ablation/`, `K/appendix/tab-setup-cost/` | `vertex_grid_pf` |
 | tab:in-node-dist-vqsort-vertex | `tables/table_in_node_threads_body.tex` | `make_in_node_tables.py` | `K/appendix/tab-in-node-dist-vqsort-vertex/` | `in_node_threads` |
-| fig:cc18-tree-feature-hist | `figures/evaluation/cc18_tree_feature_hist_body.tex` + `cc18_tree_feature_hist/*.dat` | `../cc18_gbt_feature_study/make_fig_tree_feature_hist.py --out paper/distributed_spo_gbt_kdd28 --trees 1,44,86,129,172,215,257,300 --hsep 0.45cm --no_counts --k 6` | `K/appendix/fig-cc18-tree-feature-hist/` | `cc18_feature_study` |
+| fig:cc18-tree-feature-hist | `figures/evaluation/cc18_tree_feature_hist_body.tex` + `cc18_tree_feature_hist/*.dat` | `../cc18_gbt_feature_study/make_fig_tree_feature_hist.py --out paper/distributed_spo_gbt_kdd27 --trees 1,44,86,129,172,215,257,300 --hsep 0.45cm --no_counts --k 6` | `K/appendix/fig-cc18-tree-feature-hist/` | `cc18_feature_study` |
 | tab:spo-ordinal-feature-scaling | `tables/table_spo_ordinal_feature_scaling_body.tex` | `make_spo_ordinal_feature_scaling_table.py` | `K/appendix/tab-spo-ordinal-feature-scaling/` | `kdd28_ydf` (off-paper) |
 | `figures/method/*.pdf`, `listings/in_worker_oblique` | hand-made (SVG sources in `benchmarks/results/figures/`) | - | - | - |
 

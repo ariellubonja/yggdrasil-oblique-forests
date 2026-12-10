@@ -23,7 +23,7 @@ Results behind the KDD28 float(s) below. Rebuild the body with the generator com
 
 ```
 python3 benchmarks/src/cc18_aa_spo_gbt/make_cc18_aa_spo_table.py benchmarks/results/kdd28/runs/2026-11-03_cc18_aa_spo/results.csv \
-  paper/distributed_spo_gbt_kdd28/tables/table_cc18_aa_spo_body.tex --time
+  paper/distributed_spo_gbt_kdd27/tables/table_cc18_aa_spo_body.tex --time
 ```
 - **Inputs:** `inputs.txt` (one repo-relative path per line)
   - `benchmarks/results/kdd28/runs/2026-11-03_cc18_aa_spo/results.csv`

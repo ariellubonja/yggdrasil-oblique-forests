@@ -22,7 +22,7 @@ import params as kdd28  # noqa: E402  (profile + eval-suite checks)
 
 ROOT = pathlib.Path(__file__).resolve().parents[5]
 FLOAT = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-ordinal-vs-native"
-OUT = ROOT / "paper/distributed_spo_gbt_kdd28/tables/table_ordinal_vs_native_body.tex"
+OUT = ROOT / "paper/distributed_spo_gbt_kdd27/tables/table_ordinal_vs_native_body.tex"
 ALLOWED = ["distacc_single_aa", "distacc_single_spo"]  # arms of the generator's profile the rows must match
 SEED = 1
 NFOLDS = {"TabArena": 5, "TabReD": 1}  # TabReD datasets are chronological: one holdout fold

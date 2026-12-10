@@ -19,7 +19,7 @@ _ap = argparse.ArgumentParser()
 _ap.add_argument("src", nargs="?", default=os.path.join(
     HERE, "../../results/kdd28/floats/runtime/tab-cross-network/derived/table3_results_5seed.csv"))
 _ap.add_argument("out_pos", nargs="?", metavar="out", default=os.path.join(
-    HERE, "../../../paper/distributed_spo_gbt_kdd28/tables/table_cross_network_body.tex"))
+    HERE, "../../../paper/distributed_spo_gbt_kdd27/tables/table_cross_network_body.tex"))
 _ap.add_argument("--out", default=None, help="output body path (same as the 2nd positional)")
 kdd28.add_profile_arg(_ap, __file__)
 _a = _ap.parse_args()

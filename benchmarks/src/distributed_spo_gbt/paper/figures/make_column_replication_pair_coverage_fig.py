@@ -21,7 +21,7 @@ import params as kdd28  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[5]
 DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived"
-EVAL = ROOT / "paper/distributed_spo_gbt_kdd28/figures/evaluation"
+EVAL = ROOT / "paper/distributed_spo_gbt_kdd27/figures/evaluation"
 CELLS = ROOT / ("ariel_notes/results/2026-12-01_colrep_per_dataset_accuracy_vs_pair_coverage_w4_to_w32_where_spo_beats_aa_hao/"
                 "cells.csv")  # analysis that produced the approved chart (gitignored): self-check only
 NOISY = ["homecredit-default"]  # 1 fold, per-point SE 0.2-1.0 of its SPO-AA gap: left out

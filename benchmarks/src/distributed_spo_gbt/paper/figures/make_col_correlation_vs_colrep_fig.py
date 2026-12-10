@@ -10,7 +10,7 @@ from scipy.stats import spearmanr
 
 ROOT = pathlib.Path(__file__).resolve().parents[5]
 DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived"
-FIG = ROOT / "paper/distributed_spo_gbt_kdd28/figures/evaluation"
+FIG = ROOT / "paper/distributed_spo_gbt_kdd27/figures/evaluation"
 NAME = "col_correlation_vs_colrep"
 WS = (4, 8, 16, 32)
 BLUE, GREEN = "rgb,255:red,42;green,120;blue,214", "rgb,255:red,27;green,175;blue,122"

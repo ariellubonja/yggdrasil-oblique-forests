@@ -20,7 +20,7 @@ import make_paper_tables as mpt  # noqa: E402  (ds_label, _delta_color, sources,
 
 ROOT = HERE.parents[4]
 R = ROOT / "benchmarks/results/kdd28/runs"
-OUT = ROOT / "paper/distributed_spo_gbt_kdd28/tables"
+OUT = ROOT / "paper/distributed_spo_gbt_kdd27/tables"
 FLOAT = "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine"
 YDF, HAO = "kdd28_ydf", "kdd28_hao"
 SEEDS = (1, 2, 3, 4, 5)

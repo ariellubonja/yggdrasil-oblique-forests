@@ -1,6 +1,6 @@
 # KDD28 results: measurements in runs/, paper floats in floats/ (2026-11-20)
 
-Paper: `paper/distributed_spo_gbt_kdd28/main.tex` (live copy: the Overleaf clone). How to recreate a run:
+Paper: `paper/distributed_spo_gbt_kdd27/main.tex` (live copy: the Overleaf clone). How to recreate a run:
 `benchmarks/src/distributed_spo_gbt/REPLICABILITY.md`.
 
 - `runs/<YYYY-MM-DD>_<topic>/`: MEASUREMENT. Each experiment stored once, as the harness or run script wrote it, plus a

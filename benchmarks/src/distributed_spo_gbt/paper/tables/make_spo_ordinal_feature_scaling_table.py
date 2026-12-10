@@ -19,7 +19,7 @@ import params as kdd28  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[5]
 FLOAT = ROOT / "benchmarks/results/kdd28/floats/appendix/tab-spo-ordinal-feature-scaling"
-OUT = ROOT / "paper/distributed_spo_gbt_kdd28/tables/table_spo_ordinal_feature_scaling_body.tex"
+OUT = ROOT / "paper/distributed_spo_gbt_kdd27/tables/table_spo_ordinal_feature_scaling_body.tex"
 CC18_CATS = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine/derived/cc18_categoricals.csv"
 ALLOWED = ["distacc_single_spo"]
 ARMS = ("spo_ordinal", "spo_trainstd")

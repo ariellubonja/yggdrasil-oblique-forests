@@ -14,7 +14,7 @@ import params as kdd28  # noqa: E402  (profile checks)
 
 ROOT = pathlib.Path(__file__).resolve().parents[5]
 FLOAT = ROOT / "benchmarks/results/kdd28/floats/appendix/tab-morf-youtube8m"
-OUT = ROOT / "paper/distributed_spo_gbt_kdd28/tables/table_morf_youtube8m_body.tex"
+OUT = ROOT / "paper/distributed_spo_gbt_kdd27/tables/table_morf_youtube8m_body.tex"
 SUITE, LABEL, DS, SEEDS = "kdd28_higgs_susy_youtube8m", "tab:morf-youtube8m", "youtube8m", [1, 2, 3, 4, 5]
 ARMS = [("AA-GBT", "single:AA", "kdd28_ydf", "distacc_single_aa"),  # (row name, CSV arm, profile, sub-profile)
         ("SPO-GBT", "single:SPO", "kdd28_hao", "distacc_single_spo"),

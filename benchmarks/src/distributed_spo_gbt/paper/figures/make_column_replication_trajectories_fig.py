@@ -17,7 +17,7 @@ import params as kdd28  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[5]
 DER = ROOT / "benchmarks/results/kdd28/floats/accuracy/tab-naive-dist-spo-accuracy-diminishes/derived"
-EVAL = ROOT / "paper/distributed_spo_gbt_kdd28/figures/evaluation"
+EVAL = ROOT / "paper/distributed_spo_gbt_kdd27/figures/evaluation"
 HV = "benchmarks/results/kdd28/floats/accuracy/tab-accuracy-hao-vs-ydf-params-single-machine/derived"
 # dataset shape + categorical CSVs, the ones make_where_spo_beats_aa_hao_table.py prints as "(rows, cols, cat=n)"
 SHAPE_SRC = {"cc18": (f"{HV}/cc18_shapes.csv", f"{HV}/cc18_categoricals.csv"),
