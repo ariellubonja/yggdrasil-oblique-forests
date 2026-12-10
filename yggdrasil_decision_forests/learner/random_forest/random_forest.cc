@@ -1217,6 +1217,11 @@ RandomForestLearner::TrainWithStatusImpl(
   // e.g. held-out test-set evaluation (--test_csv) or model saving
   // (--model_out_dir) in examples/train_oblique_forest.cc.
   if (std::getenv("NO_EARLY_EXIT") == nullptr) {
+    {
+      // A failed tree must not exit 0. Workers are joined, the lock is formal.
+      utils::concurrency::MutexLock lock(concurrent_fields.mutex);
+      RETURN_IF_ERROR(concurrent_fields.status);
+    }
     LOG(WARNING) << "EXITING EARLY TO SPEED UP EXPERIMENTS!";
     exit(0);
   }
