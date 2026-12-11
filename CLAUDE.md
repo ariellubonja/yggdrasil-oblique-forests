@@ -192,6 +192,10 @@ Claude Code is the hub and this repo is the source of truth.
   **Only instances with "ariel" in the Name tag, ever (user directive, 2026-11-06):** never start another box in the
   shared account, GPU boxes included. If a different machine type is needed, launch a new instance named `ariel-...`.
   **No run state in Name tags (user directive, 2026-11-06):** never prefix "stopped:" or similar. The console shows state.
+  **Busy box: find its owner first (user directive, 2026-12-11):** before using, stopping or retyping a running box, check it is
+  idle (load, training processes, tmux sessions). If not idle, find which agent or session uses it (ListAgents /
+  list_sessions, the process argv and run dir, tmux names, run READMEs) and whether it is measuring runtime. Timing is
+  sensitive: never add load to a box with a timing run in progress. Tell the user who is on it and ask before touching it.
 - **KDD28 runs source a named profile (2026-11-03)** from `benchmarks/src/distributed_spo_gbt/params/kdd28_params.json`.
   A deviation happens only through a named override (sub-profile) that lands in the arm label, the CSV row's `profile`
   column and the float's footnote. Generators refuse unstamped drift (exit 2). Scripts pre-flight with
