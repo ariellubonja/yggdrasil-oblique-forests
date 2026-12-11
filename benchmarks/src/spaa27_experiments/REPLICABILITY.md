@@ -304,3 +304,22 @@ every recorded accuracy exactly. Driver `spaa_head_check.py`, results
    abort unless `--allow_nan_features`. The recorded `cmd`s still run (the folds are imputed).
 6. **Paths.** Scripts moved `benchmarks/evaluation/spo_vs_gbt/` -> `benchmarks/src/spaa27_experiments/`
    (fd1f0727), so the script entries in `MANIFEST/inputs.sha256` fail; data and fold entries pass.
+
+## 12. Equal Width histogram baseline (2026-12-10/11)
+
+Arms `spo_rf_ew64`, `spo_rf_ew256`, `spo_gbt_ew64_fullproj`, `spo_gbt_ew256_fullproj` (`arms.py` ARMS_EQUAL_WIDTH,
+`--numerical_split_type 'Equal Width'`, `default` binary). Cells are derived by `run_equal_width.py` from the recorded
+Random Hist. rows (same dataset, fold, depth, trees, seed, 48 threads) with the SPAA projection flags pinned (§11.2).
+Binary: main 025a72b3 + revert of 5e42cd20 (§11.1), icx 2025.2.1, built on each box.
+- Table 9 (tab:auc-vs-libraries-per-dataset-auc): 612 suite rows on the SPAA box (study folds), appended to
+  `suite_results.csv`. GBT rows ran at 48 threads, as the recorded GBT rows.
+- Table 6 (tab:train-time-by-depth): 252 rows, rep 1, appended to `speedup_map.csv`. Natural datasets on the SPAA box
+  (HIGGS, SUSY, Epsilon, GiveMeSomeCredit, YouTube-8M, Jane Street) and `ariel-spaa-ew-3` (ClimSim, Shifts weather),
+  trunks on `ariel-spaa-ew-{2,4..10}`, all m7i.metal-24xl, SMT off, turbo on. Each box first re-timed one recorded cell
+  (`equal_width/calibration/`): -5.0 % .. +0.4 % vs recorded. Jane Street was rebuilt from the first 5 GCS shards
+  (`gs://ariel_ydf_bucket/big/JANE_STREET/train/`, first 10,213,190 rows), ClimSim and Shifts from their download scripts.
+  The recorded Jane Street/ClimSim/Shifts Exact d6 cells re-timed within 0.6 % on the rebuilt files (no hash exists).
+- Table 7 (tab:train-time-gbt-depth6): not run yet (thread count to be decided). `equal_width/probe_ew2_incl_gbt_48threads.csv`
+  holds 2 GBT probe cells at 48 threads, not merged.
+- Copies: `benchmarks/results/runtime/speedup_map_by_dataset/equal_width/`. Smoke A/B CSVs stay on the SPAA box under
+  `/home/ubuntu/spo_vs_gbt/runs/2026-12-10_spaa_head_vs_spaa_binaries/`.

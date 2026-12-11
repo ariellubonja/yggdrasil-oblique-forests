@@ -90,12 +90,13 @@ GBT_ARMS = [
     ("spo_gbt_exact_hwy", "Exact", "HWY"),
     ("spo_gbt_rand_scalar", "Random Hist.", "scalar, 64 bins"),
     ("spo_gbt_rand256_scalar", "Random Hist.", "scalar, 256 bins"),
-    ("spo_gbt_ew64", "Equal Width Hist.", "64 bins"),  # added 2026-12-10
-    ("spo_gbt_ew256", "Equal Width Hist.", "256 bins"),
+    # Equal Width GBT columns wait for their runs (user: GBT threads TBD, 2026-12-11):
+    # ("spo_gbt_ew64", "Equal Width Hist.", "64 bins"),
+    # ("spo_gbt_ew256", "Equal Width Hist.", "256 bins"),
     ("spo_gbt_rand_vec", "Vec. Random Hist.", "AVX2, 64 bins"),
     ("spo_gbt_rand256_vec", "Vec. Random Hist.", "AVX-512, 256 bins"),
 ]
-GBT_GROUPS = [("Baselines", 5), ("Our Methods", 2)]
+GBT_GROUPS = [("Baselines", 3), ("Our Methods", 2)]  # 5 with the Equal Width columns
 GBT_SPEEDUP_REF = {"spo_gbt_rand_vec": ["spo_gbt_exact_hwy"],
                    "spo_gbt_rand256_vec": ["spo_gbt_exact_hwy"]}
 GBT_DEPTHS = [6]
@@ -195,6 +196,8 @@ def emit_tex(df: pd.DataFrame, nrep: int, bare: bool = False) -> str:
         ]) + (["    \\ContinuedFloat"] if page else []) + [
             "    \\footnotesize",
             "    \\setlength{\\tabcolsep}{2.5pt}",
+            # Fit to the text width once the Equal Width columns widen it (2026-12-11).
+        ] + (["    \\resizebox{\\textwidth}{!}{%"] if len(ARMS) > 7 else []) + [
             "    \\begin{tabular}{l|" + "|".join("c" * n for _, n in GROUPS) + "}",
             "        \\hline",
             "        \\multirow{3}{*}{\\textbf{Dataset}} & " + " & ".join(
@@ -213,7 +216,7 @@ def emit_tex(df: pd.DataFrame, nrep: int, bare: bool = False) -> str:
             L.append("        \\hline")
         part = f"(Part {page + 1} of {npage}: {covers}.) " if npage > 1 else ""
         L += [
-            "    \\end{tabular}",
+            "    \\end{tabular}" + ("}" if len(ARMS) > 7 else ""),
             "    \\caption{" + part + CAPTION + "}",
             "    \\label{" + LABEL + ("" if page == 0 else f"-p{page + 1}") + "}",
         ] + ([] if bare else ["\\end{table*}", ""])

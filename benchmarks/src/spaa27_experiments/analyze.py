@@ -2048,8 +2048,9 @@ def _per_dataset_pivot_tex(suite: pd.DataFrame) -> str:
                    " SPO-GBT samples $F$ projections per node, SPO-RF $\\lceil\\sqrt{F}\\rceil$.")
         out.insert(1, "\\begin{table*}[p]\n\\centering\n\\scriptsize\n\\setlength{\\tabcolsep}{2pt}\n"
                    f"\\caption{{{caption}}}\n\\label{{tab:per-dataset-appendix-{key}}}\n{labels}"
-                   f"\\begin{{tabular}}{{l{'r' * len(rf_arms)}}}\n\\toprule\n"
-                   + "\n".join(body) + "\n\\bottomrule\n\\end{tabular}\n"
+                   # \\resizebox: the Equal Width columns (2026-12-11) overflow the text width.
+                   f"\\resizebox{{\\textwidth}}{{!}}{{%\n\\begin{{tabular}}{{l{'r' * len(rf_arms)}}}\n\\toprule\n"
+                   + "\n".join(body) + "\n\\bottomrule\n\\end{tabular}}\n"
                    f"\\\\[2pt]\n\\parbox{{\\linewidth}}{{\\footnotesize {_PIVOT_RF_FOOTNOTE}\\\\\n"
                    f"{_PIVOT_GBT_STAR_FOOTNOTE}}}\n"
                    "\\end{table*}\n")

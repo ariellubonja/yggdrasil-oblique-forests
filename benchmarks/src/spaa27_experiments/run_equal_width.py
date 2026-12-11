@@ -60,6 +60,10 @@ def main() -> int:
     key_cols = ["dataset", "fold", "rep", "method", "seed"] if suite else \
         ["dataset", "max_depth", "min_examples", "arm"]
     arms = [x for x in a.arms.split(",") if x]
+    hold = os.path.join(os.path.expanduser("~"), "spo_vs_gbt", "HOLD_GBT")
+    if any("gbt" in x for x in arms) and os.path.exists(hold):  # user: ask before GBT cells
+        print(f"GBT arms held by {hold}; skipping {a.arms}", flush=True)
+        return 0
     order = [d for d in a.datasets.split(",") if d] or list(dict.fromkeys(r["dataset"] for r in src))
     depths = [d for d in a.depths.split(",") if d]
     gitsha = "" if a.dry_run else open(os.path.join(a.bin_dir, "default.gitsha")).read().strip()
