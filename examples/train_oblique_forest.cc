@@ -297,6 +297,12 @@ int main(int argc, char** argv) {
 
   auto* numerical_split = dt_config->mutable_numerical_split();
   const std::string hist_type = absl::GetFlag(FLAGS_numerical_split_type);
+  // This code base has no histogram split search for oblique splits: they always run Exact.
+  if (feature_split_type == "Oblique" && hist_type != "Exact") {
+    std::cerr << "--numerical_split_type " << hist_type
+              << " is ignored by oblique splits in the May-2025 baseline (Exact only).\n";
+    return 1;
+  }
   if (hist_type == "Exact") {
     numerical_split->set_type(
         model::decision_tree::proto::NumericalSplit::EXACT);
