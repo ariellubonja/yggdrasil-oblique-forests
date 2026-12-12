@@ -34,19 +34,24 @@ KERNELS = [('ApplyProjection', 'ProjectionEvaluator::Evaluate', None),
            # May-2025 binary built before Evaluate was marked noinline: the inlined row loop shows up as a loop of the
            # driver at 'oblique.cc' with no line number (its inner item loop is at oblique.cc:1044, inside Evaluate)
            ('ApplyProjection', '[loop in yggdrasil_decision_forests::model::decision_tree::FindBestConditionSparseObliqueTemplate', r'^oblique\.cc$'),
-           ('Split search (histogram)', 'FindSplitLabelClassificationFeatureNumericalHistogram', None),
-           ('Split search (sort/scan)', 'FindSplitLabelClassificationFeatureNumericalCart', None),
+           # RF: ...LabelClassification...; GBT: ...LabelHessianRegression... (any label type)
+           ('Split search (histogram)', re.compile(r'FindSplitLabel\w*FeatureNumericalHistogram'), None),
+           ('Split search (sort/scan)', re.compile(r'FindSplitLabel\w*FeatureNumericalCart'), None),
            ('Projection sampling', 'internal::SampleProjection', None)]
 
 
 def kernel_cat(node, srcloc):
     for c, k, locre in KERNELS:
-        if k in node and (locre is None or re.match(locre, srcloc)): return c
+        hit = k.search(node) if isinstance(k, re.Pattern) else k in node
+        if hit and (locre is None or re.match(locre, srcloc)): return c
     return None
 # leaf functions whose parent frame Advisor sometimes loses (stack walk); charged by name
 LEAF_FALLBACK = [('Projection sampling', r'mersenne_twister_engine|uniform_int_distribution|binomial_distribution|bernoulli_distribution|generate_canonical|uniform_real_distribution'),
                  ('Split search (sort/scan)', r'__introsort_loop|ExampleBucket|hwy::N_|vqsort'),
-                 ('Split search (histogram)', r'GenHistogramBins|Histogram')]
+                 ('Split search (histogram)', r'GenHistogramBins|Histogram|UpperBoundIndex')]
+TRAIN_ROOT = re.compile(r'Learner::TrainWithStatusImpl')
+LOAD_RE = re.compile(r'LoadVerticalDataset|CreateDataSpec|ReadCsv|CsvReader|ExampleReader|csv::Reader|SimpleAtof|CsvRowToExample|ParseFloat|from_chars|AsciiStrCaseFold')
+LOAD_SRC = re.compile(r'^(csv\.cc|csv_example_reader\.cc|charconv\w*\.cc|train_oblique_forest\.cc|vertical_dataset_io\.cc)')
 STRIP = 'yggdrasil_decision_forests::model::decision_tree::'
 
 
@@ -60,7 +65,7 @@ def short(name):
 
 
 def read_adv(path):
-    df = pd.read_csv(path, skiprows=5)
+    df = pd.read_csv(path, skiprows=5).copy()
     df['node'] = df['Function Call Sites and Loops'].astype(str).str.strip()
     df['srcloc'] = df['Source Location'].astype(str)
     for c in df.columns:
@@ -94,14 +99,18 @@ def build_tree(topdown_csv):
             for c, pat in LEAF_FALLBACK:
                 if re.search(pat, df.at[i, 'node']): cat[i] = c; break
     df['cat'], df['kernel_node'] = cat, kern
-    tl = df[df.node.str.contains('ThreadPool::ThreadLoop') & (df.Type == 'Function')].index
+    # training block = worker threads + stack-less top-level frames + main thread under TrainWithStatusImpl,
+    # minus data loading (Advisor detaches many training frames from their thread root)
     in_train = [False] * len(df)
-    if len(tl):
-        tl = tl[0]
-        for i in range(len(df)):
-            j = i
-            while j >= 0 and j != tl: j = parent[j]
-            in_train[i] = (j == tl)
+    for i in range(len(df)):
+        j, learner, ok = i, False, df.at[i, 'node'] != 'Total'
+        while j >= 0:
+            n = df.at[j, 'node']
+            if LOAD_RE.search(n) or LOAD_SRC.match(str(df.at[j, 'srcloc'])): ok = False; break
+            if TRAIN_ROOT.search(n): learner = True
+            if n == '_start' and not learner: ok = False; break
+            j = parent[j]
+        in_train[i] = ok
     df['in_train'] = in_train
     return df
 
@@ -136,6 +145,9 @@ def load_arm(prefix, roofs_csv=None):
     loops = fn[fn.node.str.startswith('[loop in')].copy()
     tcat = tree.groupby('key').apply(lambda g: g.loc[g.self.idxmax(), 'cat'] if len(g) else 'Other')
     loops['cat'] = loops.key.map(lambda k: tcat.get(k, 'Other'))
+    # plot only loops whose time is mostly inside the training block (drops the CSV loader)
+    tfrac = (tree[tree.in_train].groupby('key').self.sum() / tree.groupby('key').self.sum()).fillna(0)
+    loops = loops[loops.key.map(lambda k: tfrac.get(k, 0) >= 0.5)]
     return dict(tree=tree, fn=fn, loops=loops, roofs=roofs, shares=shares, train_cpu_s=tot, ap=ap)
 
 
@@ -174,6 +186,7 @@ def panel(ax, arm, ops, level, title, roofs_override=None):
         fpart, loc = fnm.rsplit(' at ', 1) if ' at ' in fnm else (fnm, '')
         f = re.sub(r'<.*', '', fpart).rstrip(':').split('::')[-1]
         f = {'Evaluate': 'AP', 'FindSplitLabelClassificationFeatureNumericalHistogram': 'Hist', 'FindSplitLabelClassificationFeatureNumericalCart': 'Cart',
+             'FindSplitLabelHessianRegressionFeatureNumericalHistogram': 'Hist', 'FindSplitLabelHessianRegressionFeatureNumericalCart': 'Cart',
              'Recurse': 'VQSort', '__introsort_loop': 'std::sort', 'SampleProjection': 'SampleProj', 'FillExampleBucketSet': 'FillBuckets'}.get(f, f[:16])
         ax.annotate(f + ' @ ' + loc, (row.ai, row.perf), xytext=(6, 4), textcoords='offset points', fontsize=6.5, color='#333')
     ax.set_xscale('log'); ax.set_yscale('log'); ax.set_xlim(1e-3, 1e5 if level == 'DRAM' else 1e2); ax.set_ylim(1e-1, top * 3)

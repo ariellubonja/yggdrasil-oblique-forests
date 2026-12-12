@@ -1,0 +1,59 @@
+# Changes since the SPAA eval that touch performance or accuracy (running log)
+
+Baseline: the SPAA eval binaries. Suite rows are stamped `3752acb9`, `576cc1dd` (box-local commit, = `b1f14a7f` + the
+`bd85e57e` cherry-pick), `6885c576` and `d4afd245` (2026-09-18, the newest). Every core commit after `d4afd245` on `main`
+(`yggdrasil_decision_forests/`, `examples/`) is listed below, plus unmerged branches with measured effects.
+Replication recipe: `REPLICABILITY.md` §11.
+
+**Add a row** when a change lands or is measured: date, commit/branch, effect, evidence (run dir or check). Effect tags:
+**MODEL** = trained models differ. **DEFAULT** = model unchanged but a default changed, so verbatim SPAA `cmd`s train
+something else. **PERF** = speed only, models byte-identical. **NONE** = checked, no effect on SPAA arms.
+
+Last audited: 2026-12-12, `main` @ `e242fa9d`.
+
+## 1. On `main`, changes SPAA results
+
+| Date | Commit | Tag | What changed | Evidence |
+|---|---|---|---|---|
+| 2026-10-31 | `5e42cd20` | MODEL | `std::fma` in oblique condition evaluation (partition after a split, serving), but not in the training kernel `ProjectionEvaluator::Evaluate`. On icx the two disagree at the threshold ("effective split of examples does not match"). | Smoke on 188 runs: 24 models with different trees (23 SPO-RF, 1 SPO-GBT), 3 more inference-only diffs, AUC up to ~1e-3. Reverting it reproduces SPAA trees 24/24 and all 98 head-check cells. Mac builds unaffected. `ariel_notes/results/2026-12-10_spaa_replication_smoke_m7i_spaa_binaries_576cc1dd_vs_main_e18251fe/` |
+| 2026-10-24 | `aa4248da` | DEFAULT | Harness GBT projection exponent default 0.5 → 1 (P = F). | Commit diff |
+| 2026-10-26 | `2535d432` | DEFAULT | Harness `--num_trees` default 240 → 240 RF / 30 GBT. | Commit diff |
+| 2026-11-03 | `9dc54c93` | DEFAULT | Harness SPO defaults to YDF's: exponent 0.5 → 2, max projections 1000 → 6000, density 1.5 → 2. Also moves the AA candidate count when `--num_candidate_attributes 0`. | `REPLICABILITY.md` §11.2. Pin `--num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5` |
+| 2026-12-05 | `85a50988` (data prep) | MODEL | Categorical NaN → training-fold mode, not mean code. Regenerated folds differ for Diabetes130US and HR_Analytics (11 files each). | `REPLICABILITY.md` §11.3. Replicate on the hash-checked study folds |
+
+## 2. On `main`, checked: no model change for SPAA arms
+
+| Date | Commit | Tag | What changed | Evidence |
+|---|---|---|---|---|
+| 2026-09-24 | `55d7d64b` | NONE | Dynamic Exact/histogram switch for axis-aligned splits with DYNAMIC_* types. Oblique path unchanged. | SPAA AA arms are Exact/Random: 0 AA diffs in the 188-run smoke |
+| 2026-10-07, 11-01 | `3fcad7bc`, `b4e3223f` | NONE | `include_axis_aligned_splits` and `--oblique_also_axis_aligned`. Off by default. | Commit diff (flag-gated) |
+| 2026-11-03 to 11-29 | `e3279f20`, `0e34d94e`, `e427bfbd`, `48dafb42`, `4fc82eab` | NONE | Harness guards: dead flags and NaN cells abort, eval-suite checks, `--categorical_columns` (default empty, all NUMERICAL). | `REPLICABILITY.md` §11.5. Recorded `cmd`s still run |
+| 2026-12-03, 12-04 | `ceb72b34`, reverted by `8c8d97dc` | NONE | `axis_aligned_features`, net zero. | Revert |
+| 2026-12-10 | `e18251fe` | NONE | RF returns a failed tree's error before the benchmark `exit(0)`. | Status check only |
+| 2026-12-10 | `d9977482`, `df4e4578` | NONE | SPO virtual workers (single-machine colrep sampling). Off by default. | Model identity PASS vs `025a72b3`, 8 arms. Off-path speed A/B within noise (Mac only, EC2 unmeasured): `ariel_notes/results/2026-12-10_virtual_workers_off_path_speed_ab_mac/` |
+| 2026-11-13 to 11-29 | `a2b57654`, `3c7eba17`, `a1fccf64`, `b8da41d0`, `eee3c82d` | NONE | Comments only (0 non-comment lines in the core diff). | `git show` |
+| 2026-09-24, 10-01, 10-22 | `eb4e9cd2`, `96b0be3a`, `a5c5b060` | NONE | Harness `--task regression`, QuickScorer inference example, macOS build fix plus a comment. | Classification path untouched |
+
+Overall runtime, main vs SPAA binaries: median ratio 1.003 over 35 GBT rows ≥ 2 s. With `5e42cd20` reverted, train
+times are within ~1 % on the 98 head-check cells (`REPLICABILITY.md` §11).
+
+## 3. On `main`, distributed only (no effect on single-machine SPAA arms)
+
+`383529b4`, `64c84b65`, `13750312`, `0e37d40d`, `c309d30f`, `4d059967`, `b62f6148`, `2d31db0b`, `1b19b9e3`, `34d64d3d`,
+`5ae9026f`, `2f1fa5ba`, `6067d48c`, `fc60c458`, `de84ad27`, `76c81faa`, `cd61cc0f`, `c5ca90b9`, `7c0eebd3`, `ae5ed038`,
+`dc1a8494`, `10509539`, `63d05422`, `1311deba`, `d791f59f`, `b54ecd48`, `0bbe207c`, `c26ee2e7`, `d26b55d9`, `0ebe391e`,
+`f3540a8e` (DGBT, distributed SPO, dataset cache, GCS, gRPC, column replication). `5e42cd20` also touches distributed `oblique.cc`.
+
+## 4. Not on `main` (branches and patches with measured effects)
+
+| Date | Where | Tag | What changed | Evidence |
+|---|---|---|---|---|
+| 2026-12-11 | branch `gbt-parallel-update-predictions` (`45d4763e`, unpushed) | PERF | Port of upstream `90dcc73f`: parallel GBT prediction update. | Model identity PASS, 8 arms. SUSY AA-GBT 300 trees, 48 threads: Exact 263.9 → 186.1 s, Hist 64 215.9 → 134.9 s, test metrics identical. `ariel_notes/results/2026-12-11_gbt_parallel_update_predictions_port_susy_aa_gbt_timing/` |
+| 2026-12-11 | worktree `gbt-fast-hist` (on `45d4763e`, uncommitted) | MODEL at 2+ threads | Pre-binned row-wise histograms, subtraction, byte bins, leaf-row prediction update, branchless and parallel partition, parallel leaf sums (step 10 changes bytes), 4096-row blocks. | 1 thread byte-identical to base. SUSY 300 trees: 1 thread 313.1 → 68.4 s (XGBoost 70.8 s), 48 threads 58.0 → 9.76 s (XGBoost 4.18 s). Harness SPAA arms, 48 threads: AA-GBT Exact 188.6 → 134.6 s, Hist 64 134.1 → 96.8 s, accuracy equal to 6 digits. Fable-high verifier PASS-with-refinements. The 8-arm identity check cannot see the 2+ thread change. `ariel_notes/results/2026-12-11_ydf_aa_gbt_vs_xgboost_1thread_per_function_gap_susy/` |
+| 2026-12-11 | patch `bin_loop_variants_measurement_only.patch` (not committed) | PERF | Equal Width binner: inlined exact, and a 16-lane AVX-512 two-pass variant with a one-counter update. | Trunk 1M×512 depth 10, vs Vec Random 64: stock EW 1.46×, inlined 0.996×, 16-lane 0.949×. Byte-identical models. `ariel_notes/results/2026-12-11_ew_vs_vec_binning_cycle_breakdown/` |
+
+## 5. Open questions
+
+- 2026-12-11: two same-seed, same-thread base runs of AA-GBT Exact (SUSY, 48 threads) differed by one last-bit byte in the
+  tree nodes, which contradicts CLAUDE.md's GBT determinism note. Which field is untested. Found in the
+  `gbt-parallel-update-predictions` identity runs.

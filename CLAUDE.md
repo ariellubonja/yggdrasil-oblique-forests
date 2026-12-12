@@ -182,6 +182,8 @@ Claude Code is the hub and this repo is the source of truth.
   **Cost of distributed cells is not train_s x threads (measured 2026-11-30):** CPU per cell barely grows with W (Mac, 100-tree
   trunk cell: W = 4 41.5 CPU-s, W = 32 82 CPU-s, waiting workers block), so that formula overstates W = 16 and W = 32. Estimate from
   measured CPU-s or cells/min instead (`ariel_notes/results/2026-11-30_mt_worker_cpu_load_probe_w4_vs_w32_trunk/advisor/`).
+- **Memory-fit tests: largest dataset first (user directive, 2026-12-11):** when a run checks whether cells fit in RAM, run the
+  most memory-hungry dataset first. Run the smaller ones only if it OOMs (if the largest fits, the smaller ones do too).
 - **Runs over $200 need the user's OK (user directive, 2026-12-10):** before launching any proposed run (EC2, Vertex, any
   paid compute), estimate its total on-demand cost (all boxes, whole run, setup included). Over $200: stop, show the estimate
   and its basis, and wait for an explicit yes. Applies also when a running job's projected total crosses $200 (efficiency-review
@@ -192,6 +194,9 @@ Claude Code is the hub and this repo is the source of truth.
   **Only instances with "ariel" in the Name tag, ever (user directive, 2026-11-06):** never start another box in the
   shared account, GPU boxes included. If a different machine type is needed, launch a new instance named `ariel-...`.
   **No run state in Name tags (user directive, 2026-11-06):** never prefix "stopped:" or similar. The console shows state.
+  **Renamed boxes get their original name back (user directive, 2026-12-11):** a box renamed for an experiment returns to
+  its original Name tag (e.g. `ariel-ydf-1`) when the experiment is done, before it is stopped. Note the original name in the
+  run README when renaming. Docs and memory name a box by its original name plus instance id.
   **Busy box: find its owner first (user directive, 2026-12-11):** before using, stopping or retyping a running box, check it is
   idle (load, training processes, tmux sessions). If not idle, find which agent or session uses it (ListAgents /
   list_sessions, the process argv and run dir, tmux names, run READMEs) and whether it is measuring runtime. Timing is
@@ -223,8 +228,8 @@ Claude Code is the hub and this repo is the source of truth.
 ## Distributed GBT
 
 - **KDD28 accuracy tables run in-process on EC2 (user decision, 2026-11-03):** distributed accuracy arms of
-  tab:dist-accuracy, tab:column-replication, tab:cross-network use MULTI_THREAD workers on `ariel-dist-accuracy-1`
-  (i-0f90f7764082bf21a). Timing stays Vertex only. Same-seed reruns are bit-identical for RF. GBT, single
+  tab:dist-accuracy, tab:column-replication, tab:cross-network use MULTI_THREAD workers on `ariel-ydf-1`
+  (i-0f90f7764082bf21a, named `ariel-dist-accuracy-1` 2026-11-03 to 2026-11-04). Timing stays Vertex only. Same-seed reruns are bit-identical for RF. GBT, single
   or distributed, also needs the same thread count (tested 2026-11-03, 2026-11-19).
 - **Accuracy runs may shard over several EC2 boxes (user directive, 2026-11-20):** accuracy is identical across AWS
   instance types with the same Linux and compiler (user-tested). After the smoke test, split big queues over several

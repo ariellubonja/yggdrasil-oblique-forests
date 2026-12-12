@@ -271,6 +271,8 @@ comparable — REPLICABILITY.md §7). Result CSV:
 
 ## 11. Changes since the study that affect replication (audited 2026-12-10, main @ 025a72b3)
 
+Running log of every later code change and its effect: `CHANGES_SINCE_SPAA_EVAL.md` (this directory).
+
 Smoke A/B on the SPAA box (ip-172-31-19-4, inputs hash-checked): 98 recorded rows (Table 9 RF and GBT on
 diabetes f0, credit-g f3, ecom-offers f0, HR_Analytics f0, Bioresponse f0; Table 6 HIGGS d6, trunk 1M x 512
 d10, Epsilon d16; Table 7 GiveMeSomeCredit, trunk 1M x 32). The SPAA binaries (`bin/`, 6885c576) reproduce
