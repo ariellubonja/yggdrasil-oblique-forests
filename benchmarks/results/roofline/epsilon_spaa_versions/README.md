@@ -51,3 +51,18 @@ finder when the split type is not EXACT). Branches `roofline/may2025` b4223dab, 
 Smoke test: on each binary Random 256 trains different trees than Exact. Figure
 `roofline_rf_epsilon_rand256_versions_L1_mixed.png`, rows `rf_epsilon_rand256_versions` in `summary.csv`.
 Uninstrumented training block (s): May-2025 106.4, + Highway 106.7, + our PRs 38.5, fork Vec Random 22.7, Vec Dynamic 10.5.
+
+## Call stacks (`STACKS=1`, 2026-12-13, ariel-ydf-2)
+
+All 11 RF runs (Exact and Random 256, every version) rerun with `--collect=roofline --stacks` and
+`--report=roofline --with-stack`, in `stacks/`. The report then carries Advisor's call tree with inclusive (total)
+metrics per node. `collapse_advisor_roofline_html.py` pre-collapses the kernel functions so Advisor's own viewer draws
+each as one dot (regenerate the `*.collapsed.html` copies with it). `--stacks` slows the FLOP pass ~3-4x: the May-based
+Random-256 runs took 2 h 06 min and 2 h 11 min.
+
+Collapsed totals are usable for the fork only. The May-2025-based binaries grow trees by recursion (`NodeTrain` calls
+itself, training.cc:4684/4694 on `roofline/may2025`), so each kernel is split over one call-tree node per depth (5 to 11
+nodes), and Advisor's stack walk detaches most of their time. Their per-node ratios are meaningless (e.g. 1.6 s against
+1.36 TB). The fork has upstream's iterative grower (72106329, "Use stack instead of recursion for local training").
+For arms 1-3 use the flat per-kernel sums of the non-stack runs. `filter_advisor_roofline_html.py` drops loops under a
+self-time share (`--min-pct`) from any report.
