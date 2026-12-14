@@ -9,6 +9,11 @@ s = open(a.src).read()
 start = s.index('({"rooflineData"') + 1
 obj, end = json.JSONDecoder().raw_decode(s, start)
 rd = obj['rooflineData']
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from advisor_training_only import training_only, rebase_program_total
+print(f'dropped {training_only(rd, a.src)} non-training loops (data loading, setup)')
+rebase_program_total(rd, a.src)
 total = rd['programTotal'][0]['selfTime']
 keep = [l for l in rd['loops'] if l.get('selfTime', 0) >= a.min_pct / 100 * total]
 print(f"{len(keep)} of {len(rd['loops'])} loops kept (self time >= {a.min_pct}% of {total:.1f} s), "

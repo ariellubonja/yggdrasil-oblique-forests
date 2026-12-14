@@ -15,6 +15,11 @@ s = open(a.src).read()
 start = s.index('({"rooflineData"') + 1
 obj, end = json.JSONDecoder().raw_decode(s, start)
 rd = obj['rooflineData']
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from advisor_training_only import training_only, rebase_program_total
+training_only(rd, a.src)   # never chart data loading
+rebase_program_total(rd, a.src)
 rd['minX'], rd['maxX'], rd['minY'], rd['maxY'] = a.xmin, a.xmax, a.ymin, a.ymax
 keep = set(a.keep_roofs.split(','))   # drop AMX, VNNI, DP, Int64, scalar-bandwidth roofs
 for g in rd['allRoofs']:
@@ -38,7 +43,9 @@ css = f"""<style>
 html, body {{ width: {a.w}px; height: {a.h}px; overflow: hidden; margin: 0 }}
 .top_report_area, #summary_info_bar, #roofline_zoom_toolbar, #roofline_menu_button, .idvcroofline_settings_holder,
 #roofline_summary, #roofline_frame_settings, .frame_settings_area, #roofline_legend, #SVG_0_ForegroundLayer,
-.idvcsplitter_horz_splitter {{ display: none !important }}
+.idvcsplitter_horz_splitter, .total_point, .idvcroofline_total_line, .idvcchart_roofline_center_marker,
+.idvcroofline_total_value_tick, .idvcroofline_total_value_tick_active, .idvcroofline_histogram_slider, .idvcroofline_histogram_slider_active {{ display: none !important }}
+/* whole-program point hidden: it includes data loading */
 /* pull the chart up into the space of the hidden header and toolbars */
 .content {{ top: 26px !important; border: none !important }} #roofline_content {{ top: 0 !important }}
 #panel_title {{ font: bold 15px Helvetica, Arial, sans-serif; text-align: center; padding: 6px 0 0 0 }}

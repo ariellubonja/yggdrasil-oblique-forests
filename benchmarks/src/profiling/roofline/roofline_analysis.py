@@ -50,7 +50,11 @@ LEAF_FALLBACK = [('Projection sampling', r'mersenne_twister_engine|uniform_int_d
                  ('Split search (sort/scan)', r'__introsort_loop|ExampleBucket|hwy::N_|vqsort'),
                  ('Split search (histogram)', r'GenHistogramBins|Histogram|UpperBoundIndex')]
 TRAIN_ROOT = re.compile(r'Learner::TrainWithStatusImpl')
-LOAD_RE = re.compile(r'LoadVerticalDataset|CreateDataSpec|ReadCsv|CsvReader|ExampleReader|csv::Reader|SimpleAtof|CsvRowToExample|ParseFloat|from_chars|AsciiStrCaseFold')
+# data loading / setup frames; string ops only when the frame itself is one (not a string argument)
+LOAD_RE = re.compile(r'^std::(__cxx11::basic_string|vector<std::__cxx11::basic_string|_Destroy<std::__cxx11::basic_string'
+                     r'|_Vector_base<std::__cxx11::basic_string)|fast_csv|LoadVerticalDataset|CreateDataSpec|DataSpecCreator'
+                     r'|UpdateDataSpec|AsciiStr|ProtoSizeInByte|ReadCsv|CsvReader|ExampleReader|csv::Reader|SimpleAtof'
+                     r'|CsvRowToExample|ParseFloat|from_chars')
 LOAD_SRC = re.compile(r'^(csv\.cc|csv_example_reader\.cc|charconv\w*\.cc|train_oblique_forest\.cc|vertical_dataset_io\.cc)')
 STRIP = 'yggdrasil_decision_forests::model::decision_tree::'
 

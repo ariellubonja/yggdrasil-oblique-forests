@@ -4,14 +4,18 @@ A collapsed node is drawn by Advisor's own viewer at its inclusive (total) metri
 Usage: collapse_advisor_roofline_html.py in.html out.html [--pattern REGEX]   (default: the SPO kernel functions)"""
 import argparse, json, re
 
-KERNELS = (r'(ProjectionEvaluator::Evaluate|FindSplitLabel\w*FeatureNumerical(Cart|Histogram)\w*|internal::SampleProjection'
-           r'|LoadVerticalDataset|ParseNumericCsv|CreateDataSpec\w*)(<.*>)?$')
+KERNELS = (r'(ProjectionEvaluator::Evaluate|FindSplitLabel\w*FeatureNumerical(Cart|Histogram)\w*|internal::SampleProjection)(<.*>)?$')
 p = argparse.ArgumentParser(); p.add_argument('src'); p.add_argument('dst'); p.add_argument('--pattern', default=KERNELS)
 a = p.parse_args()
 s = open(a.src).read()
 start = s.index('({"rooflineData"') + 1
 obj, end = json.JSONDecoder().raw_decode(s, start)
 rd = obj['rooflineData']
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from advisor_training_only import training_only, rebase_program_total
+training_only(rd, a.src)   # never chart data loading
+rebase_program_total(rd, a.src)
 assert rd.get('withCallstacks'), 'report has no call stacks: collect with --stacks, report with --with-stack'
 pat = re.compile(a.pattern); n = 0
 for node in rd['loops']:
