@@ -57,3 +57,23 @@ times are within ~1 % on the 98 head-check cells (`REPLICABILITY.md` §11).
 - 2026-12-11: two same-seed, same-thread base runs of AA-GBT Exact (SUSY, 48 threads) differed by one last-bit byte in the
   tree nodes, which contradicts CLAUDE.md's GBT determinism note. Which field is untested. Found in the
   `gbt-parallel-update-predictions` identity runs.
+
+## 6. Before the SPAA eval: May-2025 upstream → the fork (added 2026-12-14)
+
+The starting point is upstream YDF `2d1454cc` (2025-05-28), rebuilt as branch `roofline/may2025` (+ benchmark harness,
+noinline `Evaluate`). The fork sits on upstream `b506e72f` (2026-05-12). Branches `roofline/may2025-hwy` and
+`roofline/may2025-hwy-ourprs` rebuild the intermediate states (README in `benchmarks/results/roofline/epsilon_spaa_versions/`).
+Speed numbers: Epsilon 400k×2000, SPO-RF 48 trees / SPO-GBT 30 trees, 48 threads, m7i, uninstrumented Advisor survey pass.
+
+| Date | Commit / PR | Where | Tag | What changed | Evidence |
+|---|---|---|---|---|---|
+| 2025-07-11 | PR #199 (`79db9614`) | upstream | MODEL + PERF | Floyd/Binomial projection sampling replaces O(F) per-feature draws (RNG draws change). | May-2025 RF Exact: sampling 38 % of training CPU, 4 % after the PRs (roofline `summary.csv`) |
+| 2026-02-04 | `72106329` | upstream | NONE (RF Exact) | Tree growing by an explicit stack instead of `NodeTrain` recursion. Arms 1-3 keep the recursion. | Fork (stack) with the entropy table off == arm 3 (recursive) byte-for-byte, trunk 20k×256, 1 and 8 trees. Recursion breaks Advisor's call-stack totals (roofline README) |
+| 2026-03-17 | `7a12471d` | upstream | PERF (model effect untested) | Highway VQSort with flat example buffers in the Exact finder. | RF Exact 42.3 → 30.2 s, GBT 39.3 → 11.0 s (arm 1 → 2). No effect on histogram arms (Random 256: 106.4 vs 106.7 s) |
+| 2026-05-07 | PR #354 (`0a54b57c`) | upstream | PERF | VQSort in `GenHistogramBins`. | Removes the `std::sort` dots from the Random-256 roofline |
+| 2026-05-30 | `f7de8700` | fork only | MODEL (last bits) + PERF | count·log(count) lookup table for unweighted binary entropy in the Exact finder. Split scores move in the last bits and flip exact ties. | Root score 0.0397435 vs 0.0397436, first divergence at a 14-row node. Table off → byte-identical to arm 3 (roofline README) |
+| 2026-10-21 | PR #356 (`258e9b2b`) | upstream (fork earlier) | PERF | Faster histogram threshold selection. | Random 256 with PRs #199/#354/#356/#403/#409: 106.7 → 38.5 s |
+| 2026-10-30 | PR #403 (`88a9607e`) | upstream (fork earlier) | PERF | `ProjectionEvaluator` cached across nodes instead of an O(F) rebuild per node. | Part of the 106.7 → 38.5 s and 30.2 → 12.9 s (RF Exact) steps |
+| open | PR #409 | fork (single-thread manager only) | MODEL + PERF | Lazy prefix Fisher-Yates for candidate attributes on a scratch RNG. The fork's multi-threaded manager keeps the eager O(F) shuffle (TODO in `training.cc`). | Multi-threaded GBT: fork ≠ arm 3 from the root. 1 thread: byte-identical |
+| open (approved 2026-11) | PR #245 | fork (own version) | MODEL (new path) | Histogram split search for oblique splits. Before it, upstream oblique splits always ran Exact and ignored `numerical_split.type`. | Core commits backported to `roofline/*` for the Random-256 arms. May-2025 harness silently ignored `Random` before `c158ba21` |
+| 2026 | fork | fork only | PERF | Vectorized histogram binning (AVX2 64 / AVX-512 256, PR #583 open) and Dynamic histograms. | Random 256: scalar 32.6 s, Vec 22.7 s, Vec Dynamic 10.5 s (fork, RF) |
