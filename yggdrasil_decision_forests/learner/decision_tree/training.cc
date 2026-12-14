@@ -1566,13 +1566,10 @@ absl::StatusOr<bool> FindBestConditionConcurrentManager(
           GetNumProjections(dt_config, config_link.numerical_features_size());
 
       if (num_oblique_projections > 0) {
-        // Arbitrary minimum number of oblique projections to test in each job.
-        // Because oblique jobs are expensive (more than non oblique jobs), it
-        // is not efficient to create a request with too little work to do.
-        //
-        // In most real cases, this parameter does not matter as the limit is
-        // effectively constraint by the number of threads.
-        const int min_projections_per_request = 10;
+        // One job per thread, up to one projection per job (was >= 10 per job,
+        // which capped small-P SPO-GBT at ceil(P/10) threads). The job count is
+        // recomputed so the last job never gets <= 0 projections.
+        const int min_projections_per_request = 1;
 
         DCHECK_GE(num_threads, 1);
         num_oblique_jobs = std::min(
@@ -1581,6 +1578,9 @@ absl::StatusOr<bool> FindBestConditionConcurrentManager(
                 min_projections_per_request);
         num_oblique_projections_per_oblique_job =
             (num_oblique_projections + num_oblique_jobs - 1) / num_oblique_jobs;
+        num_oblique_jobs = (num_oblique_projections +
+                            num_oblique_projections_per_oblique_job - 1) /
+                           num_oblique_projections_per_oblique_job;
       }
     } else if (dt_config.split_axis_case() ==
                proto::DecisionTreeTrainingConfig::kMhldObliqueSplit) {
