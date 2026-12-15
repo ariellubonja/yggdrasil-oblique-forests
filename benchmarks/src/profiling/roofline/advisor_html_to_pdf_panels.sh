@@ -11,9 +11,15 @@ i=0; panels=()
 for spec in "$@"; do
   title=${spec%%=*}; src=${spec#*=}; i=$((i+1))
   python3 "$HERE/advisor_html_panel.py" "$src" "$TMP/p$i.html" --title "$title" --w "$W" --h "$H" \
-    ${PANEL_ARGS:-} --xmin "${XMIN:--2}" --xmax "${XMAX:-1.3}" --ymin "${YMIN:--1}" --ymax "${YMAX:-4}"
-  "$CHROME" --headless=new --disable-gpu --no-pdf-header-footer --window-size=$W,$H --virtual-time-budget=10000 \
-    --print-to-pdf="$TMP/p$i.pdf" "file://$TMP/p$i.html" >/dev/null 2>&1
+    ${PANEL_ARGS:-} --xmin "${XMIN:--2}" --xmax "${XMAX:-1.45}" --ymin "${YMIN:-0}" --ymax "${YMAX:-3.9}"
+  # render on screen, save the frozen DOM (scripts removed by the page), print that copy: print layout cannot redraw it
+  { echo '<!DOCTYPE html>'; "$CHROME" --headless=new --disable-gpu --hide-scrollbars --window-size=$W,$H \
+      --virtual-time-budget=10000 --dump-dom "file://$TMP/p$i.html" 2>/dev/null; } > "$TMP/s$i.html"
+  grep -q 'data-frozen="1"' "$TMP/s$i.html" || { echo "panel $i did not freeze" >&2; exit 1; }
+  # icons inline as data:image/svg+xml URLs carry their own <style>: URL-encode <> so they cannot close the stylesheet
+  python3 -c "import re,sys; p=sys.argv[1]; s=open(p).read(); open(p,'w').write(re.sub(r'(data:image/svg\+xml;utf8,)(.*?)(\"\))', lambda m: m.group(1)+m.group(2).replace('<','%3C').replace('>','%3E')+m.group(3), s, flags=re.S))" "$TMP/s$i.html"
+  "$CHROME" --headless=new --disable-gpu --no-pdf-header-footer --window-size=$W,$H \
+    --print-to-pdf="$TMP/p$i.pdf" "file://$TMP/s$i.html" >/dev/null 2>&1
   panels+=("$TMP/p$i.pdf")
 done
 pdfjam --quiet --nup ${#panels[@]}x1 --noautoscale false --papersize "{$((W*${#panels[@]}))px,${H}px}" "${panels[@]}" -o "$TMP/all.pdf"

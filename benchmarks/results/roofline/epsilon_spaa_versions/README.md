@@ -66,3 +66,15 @@ nodes), and Advisor's stack walk detaches most of their time. Their per-node rat
 1.36 TB). The fork has upstream's iterative grower (72106329, "Use stack instead of recursion for local training").
 For arms 1-3 use the flat per-kernel sums of the non-stack runs. `filter_advisor_roofline_html.py` drops loops under a
 self-time share (`--min-pct`) from any report.
+
+## Stack-grower backport and the paper figure (2026-12-14, ariel-ydf-2)
+
+`stacks_stackgrower/`: arms 1-3 rebuilt on `roofline/*-stackgrower` (72106329 backported) and rerun with `--stacks`.
+Models are byte-identical to the recursive builds (`identity/`), and May-2025 training is 42.4 s vs 42.3 s. The
+collapsed per-function totals are now sound. `stacks/adv_rf_fork_rand64.*` adds fork Vec. Random 64.
+
+`roofline_rf_epsilon_versions_advisor_functions.pdf` (Fig. `fig:roofline-versions` in the SPAA paper since 2026-12-14)
+is Advisor's own render, one dot per kernel function, built by `advisor_html_to_pdf_panels.sh` with
+`PANEL_ARGS="--collapse --min-pct 1 --labels --legend --colour-ths 5,20"`, x 0.02-20, y 1-8000. Dots are weighted by
+CPU (self) time share, not Advisor's default elapsed share (whole seconds, too coarse). Colours: green <=5 %,
+yellow <=20 %, red above. The loop-level `roofline_rf_epsilon_versions_advisor.pdf` is the earlier paper figure.
