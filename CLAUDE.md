@@ -95,7 +95,8 @@ Claude Code is the hub and this repo is the source of truth.
 - **Hao's params are the SPO default for every new run (user directive, 2026-11-29):** profile `kdd28_hao`, P = F per node
   (exponent 1, max 1000, density 1.5, min 1, BINARY), single machine, distributed (split across workers) and ydf Python
   runs alike. AA is unaffected. Supersedes the YDF-default rules below (2026-11-03), which stay only to reproduce
-  `kdd28_ydf` runs. Under P = F the `min(T, ceil(P/10))` gate bites for F ≤ 10 (slower, same models once threads are pinned).
+  `kdd28_ydf` runs. **Oblique job cap removed (user directive, 2026-12-14, `3db9a005`):** jobs = min(T, P), no longer min(T, ceil(P/10)). GBT models
+  at 2+ threads differ from earlier runs wherever ceil(P/10) < T (e.g. SPAA settings on HIGGS/SUSY).
 - **Superseded SPO-default rules (2026-10-24, 2026-11-03; superseded 2026-11-29 by Hao's params):** harness YDF proto defaults,
   the projection-budget defaults, the >10-projection gate fix and distributed P = min(F², 6000) apply only to reproduce `kdd28_ydf`
   runs. Text: `oblique_context/runs_and_datasets.md` "Superseded rules". Current harness facts: explicit flags are honoured, an

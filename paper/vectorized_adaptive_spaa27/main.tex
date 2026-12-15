@@ -175,7 +175,7 @@ We overhaul SPO training in YDF, first by fixing inefficiencies in the released 
 \ccsdesc[300]{Computing methodologies~Classification and regression trees}
 \ccsdesc[300]{Computing methodologies~Parallel algorithms}
 
-\keywords{Random Forests, Tree Ensembles, Performance Optimization, Vectorization, GPU}
+\keywords{Random Forests, Tree Ensembles, Performance Optimization, Vectorization}
 
 % \section*{Self-Assessment of Relevance}
 
@@ -204,17 +204,27 @@ We overhaul SPO training in YDF, first by fixing inefficiencies in the released 
 
 \section{Work log - Weekly TODOs}
 
-\textbf{\textit{Ariel TODOs by Dec-16} - SPAA improvements for HPDC}
+\textbf{\textit{Ariel TODOs by Dec-16} - HPDC improvements}
 
 \begin{todolist}
-    \item Design section: editing pass to make it more substantial. Randal does a pass after
-    \item Roofline: 1--2 figures, functions not loops. Apply Projection, Sample Projection, split search (histogram). Before $\rightarrow$ after, or trajectory
-    \item Dynamic threshold microbenchmark. Validate it picks values on the flat plateaus of the end-to-end sweep. Also run the sweep at depth 16
-    \item Strong scaling: cheap runs at 1--8 and 48--192 threads first, then decide
+    \item \textcolor{gray}{[Wed. Morning] Editing pass \textbf{esp. design section} to make it more substantial. Randal does a pass after}
+    \item \textbf{16:30 - Roofline}: 1--2 figures, functions not loops. Apply Projection, Sample Projection, split search (histogram). Before $\rightarrow$ after, or trajectory
+    \begin{todolist}
+        \item [\done] RF
+        \item GBT
+    \end{todolist}
+    \item \textbf{19:30 Scaling}: Strong scaling at 48--192 threads, then 1 tree at  1--8.
+    \begin{itemize}
+        \item GBT Strong scaling (w/ parallel pred. update)
+    \end{itemize}
     \item XGBoost exact and XGBoost with runtime histograms. No XGBoost fork, no big effort on pre-histogramming in YDF
-    \item Rerun GBT results with Richard's parallel prediction update
-    \item Equal width: no deeper evaluation. Frame as a less general upper bound we come close to
-    \item No more distributed experiments for now. GPU code merge as a background task
+    \begin{todolist}
+        \item [\done] XGBoost always pre-sorts or pre-histograms. Can't make XGBoost features at runtime
+        \item Why is XGBoost-Exact so slow?
+    \end{todolist}
+    \item Profile GBT and w/ optimizations: parallel prediction update + Thread scaling optimization + other change from GBT profiling
+    \item Dynamic threshold microbenchmark. Validate it picks values on the flat plateaus of the end-to-end sweep. Also run the sweep at depth 16
+    \item Equal width: use vectorized as lower bound. Editorial, write our vectorized is more principled, and just slightly more expensive
 \end{todolist}
 
 \section{Introduction}
@@ -309,7 +319,7 @@ Oblique decision trees split on linear combinations of features rather than on a
 % Para 2 -- how axis-aligned libraries find splits, and why none of it transfers. Merges the old presort and GPU paragraphs.
 Axis-aligned learners find splits either exactly or with histograms. Exact splitting sorts the candidate feature's values within the node or scans a pre-sorted index of the whole column: ranger~\cite{wright2017ranger}, XGBoost's exact method~\cite{chen2016xgboost} and YDF~\cite{ydf} pre-sort, and scikit-learn's forests sort in the node~\cite{pedregosa2011scikit}. Histogram splitting, the default in LightGBM~\cite{ke2017lightgbm}, CatBoost~\cite{prokhorenkova2018catboost}, XGBoost's histogram method~\cite{chen2016xgboost}, TF Boosted Trees~\cite{ponomareva2017tf} and Spark MLlib~\cite{meng2016mllib}, quantizes every feature once before training into a fixed number of bins, so that filling a node's histogram is a scatter-add over stored bin indices with no search in the loop. XGBoost's local proposal variant~\cite{chen2016xgboost} and YDF's histogram splits~\cite{ydf} instead recompute bin boundaries per node, from the node's quantiles, its value range, or at random. Further savings come from sharing work across nodes: histogram subtraction derives one child's histogram from the parent's~\cite{ke2017lightgbm}, CatBoost's oblivious trees split every node of a level on the same feature and bin grid~\cite{prokhorenkova2018catboost}, and GPU trainers assemble partial histograms per thread block~\cite{wenthundergbm19,xu2025scalagbm}. 
 
-% Para 4 -- SIMD bin lookup is known (PANDA, DB range partitioning); state exactly what is ours.
+
 % Para 4 -- SIMD bin lookup is known; state exactly what is ours.
 Resolving a key against a register of boundaries with one compare and a population count is established: per tree level in $k$-ary search~\cite{schlegel2009k} and in cache-resident range indexes~\cite{polychroniou_comprehensive_2014}, and in PANDA as a two-level SIMD scan over histogram boundaries~\cite{patwary_panda_2016}. All three build their boundaries once, then bin everything against them. Sparse oblique splits draw new boundaries for every projection at every node, so the structure is rebuilt per histogram and may serve only a few hundred lookups. Our lookup is sized for this: $B = W^2$ bins, two compare-and-count steps, one extra register, and an index, mathematically identical to \texttt{std::upper\_bound} (Section~\ref{v2:method:vectorization}).
 
@@ -501,7 +511,7 @@ Jane Street~\cite{jane-street-real-time-market-data-forecasting}       & reg$^*$
 \label{tab:natural-datasets}
 \end{table}
 
-\paragraph{Hardware and software} All timings come from one AWS m7i.metal-24xl instance (Intel Xeon Platinum 8488C, 48 physical cores, 384\,GiB, Ubuntu 24.04) running YDF compiled with Intel ICX 2025.2.1 and AVX-512 enabled, with 48 threads. Random forests train one tree per thread; gradient-boosted trees parallelize the split search within each tree. Times cover training only: dataset loading and model serialization are excluded.
+\paragraph{Hardware and software} All timings come from one AWS m7i.metal-24xl instance (Intel Xeon Platinum 8488C, 48 physical cores, 384\,GiB, Ubuntu 24.04) running YDF compiled with Intel ICX 2025.2.1 and AVX-512 enabled, with 48 threads (SMT off, Turbo Boost on). Random forests train one tree per thread; gradient-boosted trees parallelize the split search within each tree. Times cover training only: dataset loading and model serialization are excluded.
 
 \paragraph{Learners} SPO-RF: 240 trees, bootstrap sampling with replacement and a bag size equal to the number of rows, \code{min\_examples}=1, maximum depth 6, 10, 16, 20, 24 or unlimited (purity). SPO-GBT: 300 trees of depth 6, shrinkage 0.1, \code{min\_examples}=5. In GBT, every node scans all $F$ features (axis-aligned methods) or samples $F$ projections (sparse oblique methods). In RF, each node samples $\lceil\sqrt{F}\rceil$ features (axis-aligned) or sparse projections (SPO), with at most 1000. All SPO projections in turn sample 1.5 features each. All other parameters are YDF defaults.
 
@@ -573,6 +583,26 @@ At purity the trend completes (Tables~\ref{tab:train-time-by-depth},~\ref{tab:tr
 \end{figure*}
 
 Figure~\ref{fig:speedup-heatmap} places every dataset by rows and features and colors it by the speedup of vectorized dynamic histograms (AVX2, 64 bins) over Exact at depth 6, depth 16 and purity; the shading interpolates between the measured points and predicts the speedup for a dataset of a given size. Two regularities of Table~\ref{tab:train-time-by-depth} shape the map. First, the speedup grows with the number of rows at every depth. On the Trunk shapes at depth 6 it rises from 1.4$\times$ at 15k rows through 1.6$\times$ at 150k and 1.6--1.7$\times$ at 1--1.5M to 1.9$\times$ at 4.5M, and the 10M-row natural datasets reach 1.8--2.0$\times$; at purity the same progression reads 1.1$\times$, 1.2$\times$, 1.2--1.3$\times$, 1.25$\times$ and 1.2--1.5$\times$. Second, the number of features barely matters: with 150k rows the depth-6 speedup is 1.56, 1.56, 1.55 and 1.60$\times$ at 4096, 40k, 160k and 400k features, and with 1.5M rows 1.71, 1.71 and 1.69$\times$ at 4096, 16384 and 40k. The feature count scales the projection sampling and evaluation, which every split finder pays alike, whereas the choice between histogram and sort acts on the $n$ projected values of a node. The widest shapes, 15k$\times$400k and 15k$\times$1.6M, are the least favourable (1.4$\times$ at depth 6, 1.1$\times$ at purity) because their split search is a minor share of the runtime (Section~\ref{sec:res-depth6}).
+
+\subsection{Weak Scaling}
+
+\begin{figure}[h]
+    \centering
+    % Generated by benchmarks/src/utils/make_weak_scaling_figure.py -- regenerate, never hand-edit.
+    \input{figures/results/rf_weak_scaling_efficiency.tex}
+    \caption{Weak scaling of SPO-RF training time with five trees per thread. Shaded region - two CPU sockets.}
+    \Description{Line plot of weak-scaling efficiency against thread count, both on log scales, for HIGGS, SUSY and YouTube-8M. Efficiency stays above 0.7 up to 96 threads and drops in the shaded two-socket region.}
+    \label{fig:rf-weak-scaling}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    % Generated by benchmarks/src/utils/make_gbt_strong_scaling_figure.py -- regenerate, never hand-edit.
+    \input{figures/results/gbt_strong_scaling_speedup.tex}
+    \caption{Strong scaling of SPO-GBT (300 trees): training time on one thread over training time on $T$ threads. Each dataset stops scaling near $T = P$, the number of projections per node (HIGGS 6, SUSY 5, YouTube-8M 34).}
+    \Description{Log-log plot of speedup against thread count for HIGGS, SUSY and YouTube-8M with a dashed ideal line. HIGGS and SUSY level off near 3x from 8 threads, YouTube-8M near 8x from 48 threads.}
+    \label{fig:gbt-strong-scaling}
+\end{figure}
 
 \subsection{Roofline}
 
@@ -690,7 +720,7 @@ responsibility for the accuracy of the content, references, data, and figures.
 \caption{Datasets used, by source. Categorical columns are numbered ordinally (in order of appearance, categories are assigned incremental numbers). NaNs are column mean imputed. Multi-class classification problems was converted to 1-vs-all binary classification. Eight datasets appear in both CC18 and TabArena. }
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-bin = binary classification, mul = multi-class classification, reg = regression, $^\dagger$ datasets were truncated to fit into memory.
+bin = binary classification, mul = multi-class classification, reg = regression, $^\dagger$ datasets were truncated along rows to fit into memory (size after truncation).
 \label{tab:all-datasets}
 \begin{tabular}[t]{@{}l c r r@{}}
 \toprule
