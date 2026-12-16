@@ -78,3 +78,33 @@ is Advisor's own render, one dot per kernel function, built by `advisor_html_to_
 `PANEL_ARGS="--collapse --min-pct 1 --labels --legend --colour-ths 5,20"`, x 0.02-20, y 1-8000. Dots are weighted by
 CPU (self) time share, not Advisor's default elapsed share (whole seconds, too coarse). Colours: green <=5 %,
 yellow <=20 %, red above. The loop-level `roofline_rf_epsilon_versions_advisor.pdf` is the earlier paper figure.
+
+## Time accounting fixes, GBT, frame pointers, depth runs (2026-12-14 to 2026-12-16)
+
+**Legend and dot times come from the top-down CSV**, not the HTML tree, which holds only ~60-65 % of the CPU time
+(fork Vec. Dynamic 64: 300 vs 465 CPU-s, the latter ~98 % of 48 cores). `advisor_html_panel.py` matches nodes by name.
+Accounting bugs found and fixed, all measured:
+1. Shared thread-start frames are inclusive of the CSV-loading threads: dropping loading nodes now subtracts their
+   inclusive time from every ancestor (`advisor_training_only.py`). Panels 4-5 of the full-depth figure were ~35 CPU-s off.
+2. Stack-detached frames (Advisor lost the stack, frame hangs off the root) are given to where the same function runs
+   with an intact stack, in proportion: kernel callers, non-kernel callers, or data loading (then dropped from training).
+3. A root frame is a thread start only if its subtree reaches `TrainWithStatusImpl` or a `ThreadLoop`. Without frame
+   pointers, start frames and detached libc leaves are both `func@0x...` (4-5 CPU-s of CSV parsing leaked into SPO-GBT).
+4. A missing top-down report is an error, never a silent fallback to HTML times.
+A Fable-high verifier recomputed every depth-20 legend number independently: all match within 0.5 s after fixes 2-3.
+`--target-pct 90` adds functions, largest first, until the dots show 90 % of training. Legends state the detached share.
+Dot positions stay Advisor's own, from the intact part of each kernel.
+
+**Frame pointers** (`framepointer_test/`, `FRAMEPTR=1` in `build_spaa_versions.sh`): May-2025 RF full depth, share of
+training under a kernel 72.8 % -> 80.1 %, RNG under SampleProjection 46 % -> 71 %. Training 41.8 vs 42.4 s.
+
+**GBT** (`gbt_latest_stacks/`, fork `3db9a005` with parallel UpdatePredictions and the lifted P/10 job cap, no frame
+pointers): 30 trees, depth 6, P = sqrt(F), axis-aligned (`aagbt`) and SPO, Exact and Vec. Random 64. Training block:
+SPO 3.2 / 2.6 s, axis-aligned 49.9 / 31.0 s. Figure `roofline_gbt_epsilon_latest_advisor_functions.pdf` shows 94-99.5 %.
+
+**RF depth 16 / 20 / 24** (`rf_depth_framepointer/`, all 5 arms, frame-pointer builds, same commits as the full-depth
+figure): FLOP pass paused for its first 1150 s (`TC_RESUME_S`), which skips most of the instrumented single-threaded
+CSV load (~200 rows/s instrumented, ~620 paused). Verified per cell that collection resumes before training starts.
+15 cells on ariel-ydf-2 and ariel-ydf-3, ~3.3 h, ~$35. The depth-20 figure is `fig:roofline-versions` in the SPAA
+paper since 2026-12-16 (Overleaf 13e3d83). Its Exact baseline (panel 3, + our PRs) is not the paper's fork Exact,
+which was 8 % faster at full depth: the roofline's 1.10x Vec. Random gain vs the paper's 1.02x is a hypothesis-level gap.

@@ -36,6 +36,13 @@ def _drop_tree(rd):
             i = L[i].get('parent')
         return False
     keep = [i for i, n in enumerate(L) if n['name'] == 'Total' or not loading(i)]
+    ks = set(keep)
+    for i in range(len(L)):   # shared roots (start_thread) are inclusive of loading threads: subtract dropped subtrees
+        p = L[i].get('parent')
+        if i in ks or p is None or p not in ks: continue
+        while p is not None and 0 <= p < len(L):
+            for k in ('totalTime', 'totalElapsedTime'): L[p][k] = L[p].get(k, 0) - L[i].get(k, 0)
+            p = L[p].get('parent')
     before = len(L); keep_tree_nodes(rd, keep)
     return before - len(rd['loops'])
 
