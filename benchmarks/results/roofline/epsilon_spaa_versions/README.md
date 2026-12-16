@@ -108,3 +108,15 @@ CSV load (~200 rows/s instrumented, ~620 paused). Verified per cell that collect
 15 cells on ariel-ydf-2 and ariel-ydf-3, ~3.3 h, ~$35. The depth-20 figure is `fig:roofline-versions` in the SPAA
 paper since 2026-12-16 (Overleaf 13e3d83). Its Exact baseline (panel 3, + our PRs) is not the paper's fork Exact,
 which was 8 % faster at full depth: the roofline's 1.10x Vec. Random gain vs the paper's 1.02x is a hypothesis-level gap.
+
+## SPO-GBT versions roofline, P = F (2026-12-16, ariel-ydf-3)
+
+`gbt_versions_pf_framepointer/`: SPO-GBT on Epsilon, 30 trees, depth 6, 48 threads, **P = F** (exponent 1, max 1000,
+as in the paper; `run_spaa_versions.sh` now sets it for `gbt`), frame-pointer builds, call stacks. Arms: May-2025
+(`a76bb316`), + Highway (`41250e0a`), + our PRs **with** parallel UpdatePredictions and the lifted job cap
+(`roofline/may2025-hwy-ourprs-stackgrower-gbtfixes` = `f8f9b13cb`, cherry-picks of `45d4763e5` and `cd71c26ad`;
+5-tree models byte-identical to `3b0289e3`, `identity/`), fork Exact and Vec. Random 64 (`3db9a005`). The May harness
+hard-codes validation 0 and early stopping NONE. Training (survey): 111.6 / 29.7 / 29.0 / 29.5 / 22.3 s.
+Figure `roofline_spo_gbt_epsilon_versions_advisor_functions.pdf` (4 panels, fork Exact omitted) is
+`fig:roofline-versions-gbt` in the SPAA paper (Overleaf aee1b53), 98-99.7 % of training shown per panel.
+`gbt_latest_stacks/` used P = sqrt(F): its SPO-GBT panels are superseded (the axis-aligned ones stand).

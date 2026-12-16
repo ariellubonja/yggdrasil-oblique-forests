@@ -27,6 +27,6 @@ build() { # arm ref bazel extra...   ONLY="fork ..." builds just those arms
 B65="env USE_BAZEL_VERSION=6.5.0 bazel"
 build may2025      origin/roofline/may2025$SG            "$B65" --config=linux_cpp17
 build may2025_hwy  origin/roofline/may2025-hwy$SG        "$B65" --config=linux_cpp17
-build ourprs       origin/roofline/may2025-hwy-ourprs$SG "$B65" --config=linux_cpp17
+build ourprs       ${OURPRS_REF:-origin/roofline/may2025-hwy-ourprs$SG} "$B65" --config=linux_cpp17   # OURPRS_REF: e.g. the -gbtfixes branch
 build fork         $FORK_REF                          bazel
 echo "BUILD_ALL_DONE $(date -u +%FT%TZ)"

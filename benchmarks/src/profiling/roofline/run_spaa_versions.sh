@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Advisor roofline (no cache sim, L1 CARM) of the SPAA code versions on Epsilon 400k x 2000.
 # Usage: run_spaa_versions.sh <out_dir> <model>:<arm>...   model rf|gbt (SPO)|aagbt (axis-aligned GBT), arm see case below.
-# SPAA projection params pinned (P = ceil(sqrt F), max 1000, density 1.5). INTERVAL=100 for May-2025 (README).
+# SPAA projection params pinned: RF P = ceil(sqrt F), GBT P = F; max 1000, density 1.5. INTERVAL=100 for May-2025 (README).
 OUT=$1; shift
 set +u; source /opt/intel/oneapi/setvars.sh >/dev/null 2>&1
 set -uo pipefail
 DATA="--input_mode csv --train_csv /home/ubuntu/yggdrasil-oblique-forests/benchmarks/data/epsilon_normalized_train.csv --label_col label"
 SPO="--feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5"
+# SPO-GBT uses P = F (exponent 1, as in the paper), never sqrt(F)
+SPO_GBT="--feature_split_type Oblique --num_projections_exponent 1 --max_num_projections 1000 --projection_density_factor 1.5"
 COMMON="--num_threads=48 --seed=1"
 RF_TREES=${RF_TREES:-48}; GBT_TREES=${GBT_TREES:-30}; RF_DEPTH=${RF_DEPTH:--1}
 DTAG=""; [[ $RF_DEPTH != -1 ]] && DTAG="_d$RF_DEPTH"   # depth-limited RF runs get their own file names
@@ -37,7 +39,7 @@ for cell in "$@"; do
     fork_rand64) BIN=$OUT/bin/fork; ARGS="--numerical_split_type Random --histogram_num_bins 64 $FORKGBT"; IV=${INTERVAL:-20} ;;
     *) echo "bad arm $arm"; exit 2 ;;
   esac
-  S=$SPO; [[ $model == aagbt ]] && S=""   # SPO-only flags are a hard error with axis-aligned
+  S=$SPO; [[ $model == gbt ]] && S=$SPO_GBT; [[ $model == aagbt ]] && S=""   # SPO-only flags are a hard error with axis-aligned
   P=$OUT/adv_${model}${DTAG}_${arm}
   rm -rf "$P"
   echo "=== $(date -u +%FT%TZ) START $model$DTAG $arm $(cat $BIN.gitsha | cut -c1-8)" | tee -a $OUT/run.log
