@@ -29,4 +29,5 @@ build may2025      origin/roofline/may2025$SG            "$B65" --config=linux_c
 build may2025_hwy  origin/roofline/may2025-hwy$SG        "$B65" --config=linux_cpp17
 build ourprs       ${OURPRS_REF:-origin/roofline/may2025-hwy-ourprs$SG} "$B65" --config=linux_cpp17   # OURPRS_REF: e.g. the -gbtfixes branch
 build fork         $FORK_REF                          bazel
+build fork_scalar  $FORK_REF                          bazel --config=disable_std_upper_bound_vectorization   # "Random Hist. scalar"
 echo "BUILD_ALL_DONE $(date -u +%FT%TZ)"
