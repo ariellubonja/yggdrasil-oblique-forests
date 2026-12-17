@@ -1487,8 +1487,9 @@ _TIMING_TABLE_FOOTNOTE = (
     "Random Forest mode. This explains the slow performance of the two methods. CatBoost does "
     "not support Random Forest (Bagged) mode.\\\\\n"
     "$^*$ These methods benefit from features being fixed throughout training (no random "
-    "projections), and can use optimizations like pre-sorting. It is unclear to us why YDF's "
-    "AA-GBT does not benefit to a similar extent.")
+    "projections), and can use optimizations like pre-histogramming and histogram subtraction. "
+    "While YDF's AA-GBT does have pre-histogramming, it only achieves 2x. Most of the benefit "
+    "comes from histogram subtraction, which is not yet supported in YDF.")
 # Arms whose column headers carry the footnote's dagger / star.
 _TIMING_TABLE_MARK = {"xgboost_rf": "$^\\dagger$", "lightgbm_rf": "$^\\dagger$", "catboost_rf": "$^\\dagger$",
                       "aa_gbt_exact": "$^*$", "xgboost": "$^*$", "lightgbm": "$^*$",
@@ -1497,7 +1498,11 @@ _TIMING_TABLE_MARK = {"xgboost_rf": "$^\\dagger$", "lightgbm_rf": "$^\\dagger$",
 # CatBoost has no RF mode; Dynamic GBT not run (only pays off below depth 6): columns of dashes.
 _TIMING_TABLE_NO_RUN = {"catboost_rf", "spo_gbt_dyn_none", "spo_gbt_dyn256_none"}
 # Arms with no large_results run, taken from speedup_map.csv (same 300 trees, depth 6, 48 threads).
-_TIMING_TABLE_FROM_SPM = {"spo_gbt_rand_scalar": ("gbt", 6)}  # arm -> (family, depth)
+# SPO-GBT columns read the P = F runs (as tab:train-time-gbt-depth6). arm -> (family, depth, speedup_map arm).
+_TIMING_TABLE_FROM_SPM = {"spo_gbt_exact_hwy": ("gbt", 6, "spo_gbt_exact_hwy_fullproj"),
+                          "spo_gbt_rand_scalar": ("gbt", 6, "spo_gbt_rand_scalar_fullproj"),
+                          "spo_gbt_dyn_vec": ("gbt", 6, "spo_gbt_rand_vec_fullproj"),
+                          "spo_gbt_dyn256_vec": ("gbt", 6, "spo_gbt_rand256_vec_fullproj")}
 _TIMING_TABLE_SPM_DS = {"HIGGS": "higgs_10500000", "SUSY": "SUSY", "EPSILON": "EPSILON"}
 _TIMING_TABLE_FAMILY = {"rf": "Random Forest (full-depth)", "gbt": "Gradient Boosted Trees (depth 6)"}
 _TIMING_TABLE_GROUPS = (
@@ -1789,9 +1794,9 @@ def _timing_table_tex(block: pd.DataFrame, large_summary: pd.DataFrame,
 
     spm_time: dict[tuple[str, str], float] = {}
     if spm is not None and not spm.empty:
-        for m, (fam, depth) in _TIMING_TABLE_FROM_SPM.items():
+        for m, (fam, depth, src) in _TIMING_TABLE_FROM_SPM.items():
             for ds in datasets:
-                g = spm[(spm["arm"] == m) & (spm["max_depth"] == depth) & (spm["status"] == "OK")
+                g = spm[(spm["arm"] == src) & (spm["max_depth"] == depth) & (spm["status"] == "OK")
                         & (spm["dataset"] == _TIMING_TABLE_SPM_DS.get(ds, ds))]
                 if len(g):
                     spm_time[(ds, m)] = float(g["train_s"].median())
@@ -1837,7 +1842,8 @@ def _timing_table_tex(block: pd.DataFrame, large_summary: pd.DataFrame,
         # XGBoost/LightGBM numbers; kept, flagged as not like-for-like).
         "\\caption{Training time comparison to popular libraries using GBT (Boosting) and "
         "Random Forests (bagging). These are not like-for-like comparisons (see footnote), "
-        "but are included in expectation of high interest in such a comparison.}\n"
+        "but are included in expectation of high interest in such a comparison. "
+        "\\TODO{Expand to Dist SPO dataset eval}}\n"
         "% Important Ariel Sept-24-2026. Confirmed these numbers. XGboost says \"XGBRFClassifier "
         "is deprecated and \"does not implement a conventional random forest\"\n"
         "% LGBM runs single-threaded, parallelizes within a tree\n"

@@ -58,6 +58,24 @@ def run(argv: list[str], log: str, timeout: int) -> dict:
             "logloss": m.group(3) if m else None}
 
 
+def set_flag(argv: list[str], flag: str, n: int | None) -> list[str]:
+    """Replace the recorded value of flag (either spelling) with n."""
+    if n is None:
+        return argv
+    out, skip = [], False
+    for x in argv:
+        if skip:
+            skip = False
+            continue
+        if x.startswith(flag + "="):
+            continue
+        if x == flag:
+            skip = True
+            continue
+        out.append(x)
+    return out + [f"{flag}={n}"]
+
+
 def find_row(rows: list[dict], sel: dict) -> dict:
     hits = [r for r in rows if all(str(r.get(k)) == str(v) for k, v in sel["match"].items())
             and r.get("status", "OK") == "OK"]
@@ -74,6 +92,10 @@ def main() -> int:
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--compare", required=True, help="path to compare_models.sh")
     ap.add_argument("--timeout", type=int, default=7200)
+    ap.add_argument("--num-threads", type=int, default=None, help="override the recorded thread count")
+    ap.add_argument("--num-trees", type=int, default=None, help="override the recorded tree count")
+    ap.add_argument("--path-map", action="append", default=[], metavar="OLD=NEW",
+                    help="replace path prefix OLD with NEW in the recorded argv (e.g. study folds moved)")
     ap.add_argument("--skip-base", action="store_true", help="head only (timing replication)")
     a = ap.parse_args()
     os.makedirs(os.path.join(a.out_dir, "logs"), exist_ok=True)
@@ -92,9 +114,17 @@ def main() -> int:
     for sel in cells:
         rows = cache.setdefault(sel["csv"], list(csv.DictReader(open(sel["csv"]))))
         rec = find_row(rows, sel)
-        argv = shlex.split(rec["cmd"])
+        argv = set_flag(set_flag(shlex.split(rec["cmd"]), "--num_threads", a.num_threads),
+                        "--num_trees", a.num_trees)
+        for m in a.path_map:
+            o, n = m.split("=", 1)
+            argv = [x.replace(o, n, 1) if x.startswith(o) else x for x in argv]
         binary = os.path.basename(argv[0])
         key = "_".join(str(v) for v in sel["match"].values()).replace("/", "-")
+        if a.num_threads is not None:
+            key += f"_t{a.num_threads}"
+        if a.num_trees is not None:
+            key += f"_n{a.num_trees}"
         base_argv = [os.path.join(a.base_bin_dir, binary)] + argv[1:]
         head_argv = pin_spaa_flags([os.path.join(a.head_bin_dir, binary)] + argv[1:])
         res = {}

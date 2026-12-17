@@ -53,6 +53,12 @@ times are within ~1 % on the 98 head-check cells (`REPLICABILITY.md` §11).
 | 2026-12-11 | worktree `gbt-fast-hist` (on `45d4763e`, uncommitted) | MODEL at 2+ threads | Pre-binned row-wise histograms, subtraction, byte bins, leaf-row prediction update, branchless and parallel partition, parallel leaf sums (step 10 changes bytes), 4096-row blocks. | 1 thread byte-identical to base. SUSY 300 trees: 1 thread 313.1 → 68.4 s (XGBoost 70.8 s), 48 threads 58.0 → 9.76 s (XGBoost 4.18 s). Harness SPAA arms, 48 threads: AA-GBT Exact 188.6 → 134.6 s, Hist 64 134.1 → 96.8 s, accuracy equal to 6 digits. Fable-high verifier PASS-with-refinements. The 8-arm identity check cannot see the 2+ thread change. `ariel_notes/results/2026-12-11_ydf_aa_gbt_vs_xgboost_1thread_per_function_gap_susy/` |
 | 2026-12-11 | patch `bin_loop_variants_measurement_only.patch` (not committed) | PERF | Equal Width binner: inlined exact, and a 16-lane AVX-512 two-pass variant with a one-counter update. | Trunk 1M×512 depth 10, vs Vec Random 64: stock EW 1.46×, inlined 0.996×, 16-lane 0.949×. Byte-identical models. `ariel_notes/results/2026-12-11_ew_vs_vec_binning_cycle_breakdown/` |
 
+## 4b. Reruns that absorbed the changes above
+
+| Date | What | Evidence |
+|---|---|---|
+| 2026-12-17 | SPO-GBT rerun on c060dfc3 + revert 5e42cd20 (parallel prediction update + oblique jobs = min(T, P)): 55 tab:train-time-gbt-depth6 cells, all 918 suite GBT rows, AA-GBT large rep 0 + rep 2, merged into the SPAA CSVs. Narrow datasets 1.7-5.8x faster at 48 threads, wide F >= 4096 unchanged (kept). 1 thread: 23/23 byte-identical trees. | `benchmarks/results/runtime/speedup_map_by_dataset/gbt_rerun_2026-12-16/README.md` |
+
 ## 5. Open questions
 
 - 2026-12-11: two same-seed, same-thread base runs of AA-GBT Exact (SUSY, 48 threads) differed by one last-bit byte in the

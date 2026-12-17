@@ -3,7 +3,7 @@
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.2pt}
-\caption{Training time comparison to popular libraries using GBT (Boosting) and Random Forests (bagging). These are not like-for-like comparisons (see footnote), but are included in expectation of high interest in such a comparison.}
+\caption{Training time comparison to popular libraries using GBT (Boosting) and Random Forests (bagging). These are not like-for-like comparisons (see footnote), but are included in expectation of high interest in such a comparison. \TODO{Expand to Dist SPO dataset eval}}
 % Important Ariel Sept-24-2026. Confirmed these numbers. XGboost says "XGBRFClassifier is deprecated and "does not implement a conventional random forest"
 % LGBM runs single-threaded, parallelizes within a tree
 \label{tab:train-time-vs-libraries}
@@ -29,12 +29,12 @@ Epsilon & 59.1 & 95.1 & 68.6 & 109.8 & \textbf{50.5} & 50.7 & 52.1 & OOM & OOM &
  & \textbf{Exact} & \textbf{Random Hist.} & \textbf{Vec. Random Hist.} & \textbf{Vec. Random Hist.} & \textbf{Vec. Dynamic Hist.} & \textbf{Vec. Dynamic Hist.} & \textbf{AA-GBT}$^*$ & \textbf{XGBoost}$^*$ & \textbf{LightGBM}$^*$ & \textbf{CatBoost}$^*$ \\
  & \scriptsize HWY & \scriptsize scalar, 64 bins & \scriptsize AVX2, 64 bins & \scriptsize AVX-512, 256 bins & \scriptsize AVX2, 64 bins \& HWY & \scriptsize AVX-512, 256 bins \& HWY & \scriptsize Exact & \scriptsize  & \scriptsize  & \scriptsize  \\
 \hline
-HIGGS & 1617.9 & 2519.0 & 1242.3 & 1225.8 & --- & --- & 746.6 & 21.8 & \textbf{18.2} & 35.9 \\
-SUSY & 638.2 & 896.7 & 460.7 & 437.9 & --- & --- & 267.6 & 7.1 & \textbf{6.1} & 14.7 \\
-Epsilon & 96.6 & 159.4 & 75.2 & 74.8 & --- & --- & 490.0 & 56.1 & 52.7 & \textbf{24.0} \\
+HIGGS & 778.4 & 807.2 & 545.5 & 539.4 & --- & --- & 535.9 & 21.8 & \textbf{18.2} & 35.9 \\
+SUSY & 258.5 & 306.1 & 197.8 & 192.7 & --- & --- & 188.4 & 7.1 & \textbf{6.1} & 14.7 \\
+Epsilon & 525.0 & 828.4 & 369.5 & 386.3 & --- & --- & 476.3 & 56.1 & 52.7 & \textbf{24.0} \\
 \hline
 \end{tabular}
 \\[2pt]
 \parbox{0.92\linewidth}{\footnotesize $^\dagger$ RF implementations of this method are not directly comparable. XGBoost 3.4.1 warns that \texttt{XGBRFClassifier} is deprecated and ``does not implement a conventional random forest'', and LightGBM only parallelizes within a tree, similar to YDF-GBT, even in Random Forest mode. This explains the slow performance of the two methods. CatBoost does not support Random Forest (Bagged) mode.\\
-$^*$ These methods benefit from features being fixed throughout training (no random projections), and can use optimizations like pre-sorting. It is unclear to us why YDF's AA-GBT does not benefit to a similar extent.}
+$^*$ These methods benefit from features being fixed throughout training (no random projections), and can use optimizations like pre-histogramming and histogram subtraction. While YDF's AA-GBT does have pre-histogramming, it only achieves 2x. Most of the benefit comes from histogram subtraction, which is not yet supported in YDF.}
 \end{table*}

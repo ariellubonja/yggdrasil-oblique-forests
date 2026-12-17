@@ -342,8 +342,9 @@ ARMS.update(ARMS_GBT_HIST)
 # the cap is lifted by passing INT_MAX; the harness default of 1000 would
 # otherwise truncate Bioresponse (F = 1776). Same binaries, trees, depth,
 # min_examples and seed as the sqrt(F) arms; kept out of ARM_ORDER.
+# Density pinned to the SPAA value: the harness default moved 1.5 -> 2 after 6885c576 (9dc54c93).
 _FULL_PROJ = ["--num_projections_exponent", "1",
-              "--max_num_projections", "2147483647"]
+              "--max_num_projections", "2147483647", "--projection_density_factor", "1.5"]
 ARMS_GBT_FULLPROJ: dict[str, dict] = {
     f"{name}_fullproj": {**arm, "ydf_flags": arm["ydf_flags"] + _FULL_PROJ}
     for name, arm in ARMS.items()
@@ -360,7 +361,7 @@ _EW64 = ["--numerical_split_type", "Equal Width", "--histogram_num_bins", "64"]
 _EW256 = ["--numerical_split_type", "Equal Width", "--histogram_num_bins", "256"]
 _SPAA_RF_PROJ = ["--num_projections_exponent", "0.5", "--max_num_projections", "1000",
                  "--projection_density_factor", "1.5"]
-_SPAA_GBT_PROJ = _FULL_PROJ + ["--projection_density_factor", "1.5"]
+_SPAA_GBT_PROJ = _FULL_PROJ
 ARMS_EQUAL_WIDTH: dict[str, dict] = {
     "spo_rf_ew64": {"family": "rf", "engine": "ydf_fork", "binary": "default",
                     "ydf_flags": _OBLIQUE + _EW64 + _SPAA_RF_PROJ,
