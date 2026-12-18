@@ -325,3 +325,22 @@ Binary: main 025a72b3 + revert of 5e42cd20 (§11.1), icx 2025.2.1, built on each
   holds 2 GBT probe cells at 48 threads, not merged.
 - Copies: `benchmarks/results/runtime/speedup_map_by_dataset/equal_width/`. Smoke A/B CSVs stay on the SPAA box under
   `/home/ubuntu/spo_vs_gbt/runs/2026-12-10_spaa_head_vs_spaa_binaries/`.
+
+## 13. SPO-GBT projection count: the cap of 1000 was removed (audited 2026-12-18)
+
+SPO-GBT draws P = F projections per node with **no cap**. The paper said "capped at 1000" until 2026-12-18, when the
+method section and the Learners paragraph were corrected (Overleaf `ydf-vectorized-adaptive` commit `d7b585e`). The cap
+of 1000 is SPO-RF only (P = ceil(sqrt(F))). It binds there on one dataset, `trunk_15000_x_1600000` (sqrt(F) = 1265, P = 1000).
+
+For GBT a cap of 1000 would bind wherever F > 1000: Epsilon (2000), YouTube-8M (1152), Bioresponse (1776) and the
+trunks with F >= 2048. What each float actually ran:
+
+| Float | Source of the flags | P per node |
+|---|---|---|
+| `tab:train-time-gbt-depth6`, `tab:train-time-natural`, `tab:auc-vs-libraries-per-dataset-auc` (GBT cells) | `arms.py` ARMS_GBT_FULLPROJ: exponent 1, max 2147483647 | F, no cap. All 1539 live and 820 superseded `*_fullproj` rows record this in `cmd`, the 2026-12-16 rerun included. |
+| `tab:hist-vs-exact-summary`, GBT half | `benchmarks/src/run_hve_gbt_pf.sh`: exponent 1, max 2147483647 | F, no cap |
+| `fig:roofline-versions-gbt` (YouTube-8M) | `benchmarks/src/profiling/roofline/run_spaa_versions.sh` SPO_GBT: exponent 1, **max 1000** | **1000 of 1152. Cap still applied, open.** Logs: `spo_exponent=1 spo_max=1000` in `benchmarks/results/roofline/youtube8m_spo_gbt_pf_framepointer/`. The Epsilon GBT roofline (commented out in the paper) ran 1000 of 2000. |
+| `fig:strong-scaling-rf-gbt`, GBT panel | `benchmarks/results/runtime/spo_gbt_strong_scaling_threads_spaa_settings_m8i_metal/sweep.sh`: exponent 0.5, max 1000 | ceil(sqrt(F)): HIGGS 6, SUSY 5, YouTube-8M 34. Rerun at P = F started 2026-12-18. Update this row when it lands. |
+
+Why INT_MAX and not -1: `GetNumProjections` (oblique.cc) has no "unlimited" sentinel, see the comment above `_FULL_PROJ`
+in `arms.py`. Replication flags for these rows: §11.2.
