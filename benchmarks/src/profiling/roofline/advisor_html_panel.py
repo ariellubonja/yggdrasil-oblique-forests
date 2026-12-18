@@ -240,9 +240,12 @@ function go(){const cs=[...document.querySelectorAll('circle.roofline_loop')].fi
   t.setAttribute('y',+c.getAttribute('cy')+4); t.setAttribute('style','font:12px Helvetica,Arial,sans-serif;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:3px');
   t.textContent=lab; c.parentNode.appendChild(t);
   const cx=+c.getAttribute('cx'), cy=+c.getAttribute('cy'), r=+c.getAttribute('r');
-  const hit=b=>placed.some(p=>!(b.x+b.width<p.x||p.x+p.width<b.x||b.y+b.height<p.y||p.y+p.height<b.y));
-  const tries=[[cx+r+3,cy+4,'start'],[cx-r-3,cy+4,'end'],[cx-r,cy-r-4,'start'],[cx-r,cy+r+13,'start']];
-  for(const [x,y,anc] of tries){t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('text-anchor',anc);if(!hit(t.getBBox()))break;}
+  const sv=c.ownerSVGElement, W=sv.clientWidth||sv.width.baseVal.value, H=sv.clientHeight||sv.height.baseVal.value;
+  const hit=b=>b.x<0||b.y<0||b.x+b.width>W||b.y+b.height>H||placed.some(p=>!(b.x+b.width<p.x||p.x+p.width<b.x||b.y+b.height<p.y||p.y+p.height<b.y));
+  const tries=[[cx+r+3,cy+4,'start'],[cx-r-3,cy+4,'end'],[cx-r,cy-r-4,'start'],[cx-r,cy+r+13,'start'],
+   [cx+r,cy-r-4,'end'],[cx+r,cy+r+13,'end'],[cx+r+3,cy-r-4,'start'],[cx-r-3,cy-r-4,'end'],[cx+r+3,cy+r+13,'start'],[cx-r-3,cy+r+13,'end']];
+  let ok=false; for(const [x,y,anc] of tries){t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('text-anchor',anc);if(!hit(t.getBBox())){ok=true;break;}}
+  if(!ok){const [x,y,anc]=tries[3];t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('text-anchor',anc);}   // all hit: the old fallback (below)
   placed.push(t.getBBox());});}
 window.addEventListener('load',()=>setTimeout(go,1500));})();</script>""" % json.dumps(LABELS)
     s = s.replace('</body>', js + '</body>', 1)

@@ -12,6 +12,15 @@ for spec in "$@"; do
   title=${spec%%=*}; src=${spec#*=}; i=$((i+1))
   python3 "$HERE/advisor_html_panel.py" "$src" "$TMP/p$i.html" --title "$title" --w "$W" --h "$H" \
     ${PANEL_ARGS:-} --xmin "${XMIN:--2}" --xmax "${XMAX:-1.45}" --ymin "${YMIN:-0}" --ymax "${YMAX:-3.9}"
+done
+# MERGE="Arm 1,Arm 2,...": one panel, every arm's dots on panel 1's chart (advisor_html_merge_panels.py)
+# MERGE_DOT_NAMES=",Arm 2 dot,...": dot label per arm (empty = kernel name). MERGE_TITLE, MERGE_ARGS (e.g. --chains)
+if [ -n "${MERGE:-}" ]; then
+  python3 "$HERE/advisor_html_merge_panels.py" "$TMP/m.html" $(for k in $(seq 1 $i); do echo "$TMP/p$k.html"; done) --title "${MERGE_TITLE:-}" --arm-names "$MERGE" --dot-names "${MERGE_DOT_NAMES:-}" \
+    ${MERGE_ARGS:-}
+  mv "$TMP/m.html" "$TMP/p1.html"; i=1
+fi
+for i in $(seq 1 $i); do
   # render on screen, save the frozen DOM (scripts removed by the page), print that copy: print layout cannot redraw it
   { echo '<!DOCTYPE html>'; "$CHROME" --headless=new --disable-gpu --hide-scrollbars --window-size=$W,$H \
       --virtual-time-budget=10000 --dump-dom "file://$TMP/p$i.html" 2>/dev/null; } > "$TMP/s$i.html"
