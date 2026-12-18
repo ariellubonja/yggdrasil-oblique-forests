@@ -12,6 +12,7 @@ COPTS=(-c opt --copt=-g --strip=never --cxxopt=-O3 --copt=-march=native --repo_e
 # FRAMEPTR=1: keep frame pointers (Advisor then attaches ~7 points more of May-2025 training to its kernels, 2026-12-14)
 [[ ${FRAMEPTR:-0} == 1 ]] && COPTS+=(--copt=-fno-omit-frame-pointer --copt=-mno-omit-leaf-frame-pointer)
 SG=""; [[ ${STACKGROWER:-0} == 1 ]] && SG="-stackgrower"   # May-based branches with the 72106329 stack grower
+SG="$SG${BRANCH_SUFFIX:-}"   # BRANCH_SUFFIX=-fastcsv: May harness with the fork's single-pass CSV loader
 build() { # arm ref bazel extra...   ONLY="fork ..." builds just those arms
   local arm=$1 ref=$2 bz=$3; shift 3
   [[ -z ${ONLY:-} || " $ONLY " == *" $arm "* ]] || return 0
