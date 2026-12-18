@@ -252,6 +252,16 @@ Gradient Boosted Trees (GBT) and Random Forests (RF) remain critical components 
 
 Sparse oblique (SPO) splitting further improves the expressivity and accuracy of GBT and RF~\cite{tomita2020sparse}. While RF selects a random $\sqrt{d}$ subset of features at each node and evaluates which feature best separates the data, sparse oblique forests sample $\sqrt{d}$ random projections, consisting of a sparse linear combination of features. The stochasticity and greater expressivity of the projections makes sparse oblique trees robust to noise and on average leads to more balanced trees~\cite{tomita2020sparse}, and its interpretability makes it a strong candidate for biomedical benchmarks~\cite{might2}.
 
+% agent-added 2026-12-18: body from benchmarks/src/utils/make_spo_vs_aa_summary_table.py
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Test accuracy of SPO-GBT vs.\ axis-aligned AA-GBT by dataset family. Better/Worse: SPO differs from AA by more than 0.005 AUC or 1\% RMSE, else Tie. Sig.: better and significant (one-sided paired $t$-test over folds, Benjamini--Hochberg $q{=}0.05$). Mean: test AUC, regression RMSE / label std.}
+\label{tab:spo-vs-aa-summary}
+\input{tables/table_spo_vs_aa_summary_body}
+\end{table}
+
 % SPO motivation without the AutoML figure: YDF KDD'23 Sec. 1 (AutoML share), Sec. 3.11 + Appendix C.1 (rank1 template = SPARSE_OBLIQUE for RF and GBT), Sec. 5 (benchmark hp slower to train).
 Yggdrasil Decision Forests (YDF)~\cite{ydf} is Google's open-source implementation of decision forests, serving tens of millions of predictions per second at Google~\cite{ydf}, and offers a wide variety of GBT and RF learners, including Sparse Oblique. YDF is integrated in Google's internal AutoML systems, where it is chosen in roughly a quarter of real-world use cases~\cite{ydf}. Sparse oblique splits are in YDF's top-ranked benchmark configuration for both RF and GBT, and ranks above every untuned XGBoost~\cite{chen2016xgboost}, LightGBM~\cite{ke2017lightgbm} and scikit-learn learner~\cite{pedregosa2011scikit}. We include a similar comparison, adding CatBoost~\cite{prokhorenkova2018catboost} (see Table~\ref{tab:auc-vs-libraries-per-dataset-auc}). The YDF authors report that this configuration is significantly slower to train than their defaults (~\cite{ydf}, Table~\ref{tab:train-time-vs-libraries}). 
 
