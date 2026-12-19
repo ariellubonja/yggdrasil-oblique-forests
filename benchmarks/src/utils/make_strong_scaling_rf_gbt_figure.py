@@ -3,8 +3,9 @@
 
 RF: throughput speedup = (trees / train_s) / (1 / train_s at 1 thread, 1 tree). 1-32 threads: trees = threads;
 48-128: 960 trees (rf_strong_scaling_960_trees_and_1_tree_per_thread_m8i_metal/rf_strong.csv); 192: the weak
-sweep's 960-tree cell (rf_weak_scaling_5x_trees_per_thread_m8i_metal/weak.csv). GBT: T(1) / T(threads), 300 trees
-(spo_gbt_strong_scaling_threads_spaa_settings_m8i_metal/sweep.csv). Emits the tikzpicture only.
+sweep's 960-tree cell (rf_weak_scaling_5x_trees_per_thread_m8i_metal/weak.csv). GBT: per-tree time T(1) / T(threads), P = F,
+uncapped jobs (spo_gbt_strong_scaling_threads_p_equals_f_uncapped_vs_upstream_job_cap_m8i_metal/summary.csv): 300 trees, except
+YouTube-8M T <= 32 at 30 trees. HIGGS T = 192 uses the rerun (the first run overlapped a bazel server). Emits the tikzpicture only.
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 RES = ROOT / "benchmarks/results/runtime"
 RF_STRONG = RES / "rf_strong_scaling_960_trees_and_1_tree_per_thread_m8i_metal/rf_strong.csv"
 RF_WEAK = RES / "rf_weak_scaling_5x_trees_per_thread_m8i_metal/weak.csv"
-GBT = RES / "spo_gbt_strong_scaling_threads_spaa_settings_m8i_metal/sweep.csv"
+GBT = RES / "spo_gbt_strong_scaling_threads_p_equals_f_uncapped_vs_upstream_job_cap_m8i_metal/summary.csv"
 OUT = ROOT / "paper/vectorized_adaptive_spaa27/figures/results/strong_scaling_rf_gbt.tex"
 DATASETS = [("HIGGS", "HIGGS", "4285F4", "*"), ("SUSY", "SUSY", "EA4335", "square*"),
             ("YT8M", "YouTube-8M", "34A853", "triangle*")]
@@ -43,15 +44,22 @@ def rf_speedups() -> dict[str, dict[int, float]]:
 
 
 def gbt_speedups() -> dict[str, dict[int, float]]:
-    rows = list(csv.DictReader(GBT.open()))
-    if any(r["exit"] != "0" or r["trees"] != "300" for r in rows):
-        raise SystemExit(f"failed or non-300-tree GBT cells in {GBT}")
+    rows = [r for r in csv.DictReader(GBT.open()) if r["source"].startswith("uncapped_") and "calibration" not in r["source"]]
+    if any(r["status"] != "OK" for r in rows):
+        raise SystemExit(f"failed GBT cells in {GBT}")
     out = {}
     for key, *_ in DATASETS:
-        t = {int(r["threads"]): float(r["train_s"]) for r in rows if r["dataset"] == key}
+        t: dict[int, tuple[float, str]] = {}  # threads -> (seconds per tree, file); 300 trees and reruns win
+        for r in rows:
+            if not r["file"].startswith(key + "_T"):
+                continue
+            n, per_tree, f = int(r["threads"]), float(r["train_s"]) / int(r["trees"]), r["file"]
+            rank = (r["trees"] == "300", f.endswith("_rerun"))
+            if n not in t or rank > t[n][1]:
+                t[n] = (per_tree, rank)
         if sorted(t) != THREADS:
             raise SystemExit(f"{key}: GBT threads {sorted(t)} != {THREADS}")
-        out[key] = {n: t[1] / v for n, v in t.items()}
+        out[key] = {n: t[1][0] / v for n, (v, _) in t.items()}
     return out
 
 
