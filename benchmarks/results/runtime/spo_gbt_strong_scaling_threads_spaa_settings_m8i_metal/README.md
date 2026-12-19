@@ -32,3 +32,5 @@ off-limits boxes, one curve per machine).
 ## Open (untested)
 - What limits SUSY/HIGGS to ~3x: hypothesis, the serial per-node work outside the 5-6 oblique jobs (partition, leaf
   values, label stats). Test: coarse-chrono breakdown at T=1 vs T=48.
+
+**INVALID (2026-12-18):** exponent 0.5 instead of P = F. Superseded by `../spo_gbt_strong_scaling_threads_p_equals_f_uncapped_vs_upstream_job_cap_m8i_metal/`.
