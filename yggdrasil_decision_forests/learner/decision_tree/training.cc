@@ -14,6 +14,10 @@
  */
 
 #include "yggdrasil_decision_forests/learner/decision_tree/training.h"
+#ifdef BIN_HWY
+#include <cstdio>
+#include "yggdrasil_decision_forests/learner/decision_tree/histogram_ew_hwy.h"
+#endif
 
 #if defined(__x86_64__) && !defined(DISABLE_STD_UPPER_BOUND_VECTORIZATION)
 #define SIMD_UPPER_BOUND 1
@@ -26,7 +30,9 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <cstdlib>
+#include <limits>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -297,6 +303,49 @@ bool MinMaxNumericalAttribute(
     const absl::Span<const UnsignedExampleIdx> selected_examples,
     const absl::Span<const float> attributes, float* min_value,
     float* max_value) {
+#ifdef BIN_SIMD_MINMAX
+  // Measurement-only (2026-12-12 EW lower bound). Study branch vectorized-equal-width only.
+  // 16-lane min/max over the non-NaN values: same result as the scalar loop.
+  const size_t n = selected_examples.size();
+  const UnsignedExampleIdx* const sel = selected_examples.data();
+  const float* const a = attributes.data();
+  const __m512i viota =
+      _mm512_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+  __m512 vmin = _mm512_set1_ps(std::numeric_limits<float>::infinity());
+  __m512 vmax = _mm512_set1_ps(-std::numeric_limits<float>::infinity());
+  __mmask16 any = 0;
+  size_t i = 0;
+  for (; i + 16 <= n; i += 16) {
+    const __m512i vsel = _mm512_loadu_si512(sel + i);
+    const UnsignedExampleIdx row0 = sel[i];
+    const __mmask16 scattered = _mm512_cmpneq_epi32_mask(
+        vsel, _mm512_add_epi32(_mm512_set1_epi32(static_cast<int>(row0)), viota));
+    const __m512 x = __builtin_expect(scattered == 0, 1)
+                         ? _mm512_loadu_ps(a + row0)
+                         : _mm512_i32gather_ps(vsel, a, 4);
+    const __mmask16 ord = _mm512_cmp_ps_mask(x, x, _CMP_ORD_Q);
+    vmin = _mm512_mask_min_ps(vmin, ord, vmin, x);
+    vmax = _mm512_mask_max_ps(vmax, ord, vmax, x);
+    any = static_cast<__mmask16>(any | ord);
+  }
+  bool found = any != 0;
+  float mn = found ? _mm512_reduce_min_ps(vmin) : 0.f;
+  float mx = found ? _mm512_reduce_max_ps(vmax) : 0.f;
+  for (; i < n; i++) {
+    const float v = a[sel[i]];
+    if (std::isnan(v)) continue;
+    if (!found) {
+      mn = mx = v;
+      found = true;
+    } else {
+      if (v > mx) mx = v;
+      if (v < mn) mn = v;
+    }
+  }
+  *min_value = mn;
+  *max_value = mx;
+  return found;
+#else
   float local_min_value = 0;
   float local_max_value = 0;
   bool first = true;
@@ -314,6 +363,7 @@ bool MinMaxNumericalAttribute(
   *min_value = local_min_value;
   *max_value = local_max_value;
   return !first;
+#endif
 }
 
 // For each dictionary item of a Categorical Set attribute, computes the label
@@ -2227,6 +2277,24 @@ absl::StatusOr<bool> FindBestCondition(
   return false;
 }
 
+// Measurement-only (2026-12-11 EW vs vec cycle breakdown). Study branch vectorized-equal-width only.
+#ifdef BIN_FORCE_INLINE
+#define BIN_INL __attribute__((always_inline))
+#else
+#define BIN_INL
+#endif
+#ifdef BIN_STATS
+struct BinStats {
+  std::atomic<uint64_t> n{0}, same{0}, neg{0}, calls{0};
+  ~BinStats() {
+    fprintf(stderr, "BIN_STATS samples %llu same_bin_as_prev %llu neg %llu calls %llu\n",
+            (unsigned long long)n.load(), (unsigned long long)same.load(),
+            (unsigned long long)neg.load(), (unsigned long long)calls.load());
+  }
+};
+static BinStats g_bin_stats;
+#endif
+
 // Returns the index k of the last equal-width threshold <= a
 // (or –1 when a is smaller than the first threshold).
 ABSL_ATTRIBUTE_ALWAYS_INLINE static inline int EqualWidthThresholdIndex(
@@ -2289,7 +2357,7 @@ inline bool CpuSupportsAvx512f() {
 // Two-level SIMD upper_bound over 64 sorted thresholds: an 8-wide coarse compare
 // picks the group (`coarse8` = each group's last threshold), a second picks the
 // slot. AVX2-gated; the target attribute allows intrinsics in a non-mavx2 TU.
-__attribute__((target("avx2,popcnt"))) inline int Avx2UpperBoundIndex64(
+BIN_INL __attribute__((target("avx2,popcnt"))) inline int Avx2UpperBoundIndex64(
     const float x, const float* thr64, const float* coarse8) {
   // broadcast
   const __m256 vx = _mm256_set1_ps(x);
@@ -2306,7 +2374,7 @@ __attribute__((target("avx2,popcnt"))) inline int Avx2UpperBoundIndex64(
 }
 
 // Same scheme, 16x16 over 256 thresholds. Only called when CpuSupportsAvx512f().
-__attribute__((target("avx512f,popcnt"))) inline int Avx512UpperBoundIndex256(
+BIN_INL __attribute__((target("avx512f,popcnt"))) inline int Avx512UpperBoundIndex256(
     const float x, const float* thr256, const float* coarse16) {
   // broadcast
   const __m512 vx = _mm512_set1_ps(x);
@@ -2333,6 +2401,10 @@ struct HistogramBinner {
   float max_value = 0.f;
   int num_bins = 0;
   bool use_equal_width = false;
+#ifdef EW_VARIANT
+  // Measurement-only (2026-12-11 EW timing verification). Study branch vectorized-equal-width only.
+  float inv_width = 0.f;
+#endif
 #ifdef SIMD_UPPER_BOUND
   // Threshold copies + per-group coarse tables for the SIMD kernels. Plain
   // float arrays (not __m256/__m512 members) so the struct compiles without
@@ -2354,6 +2426,9 @@ struct HistogramBinner {
         (type == proto::NumericalSplit::HISTOGRAM_EQUAL_WIDTH ||
          type == proto::NumericalSplit::DYNAMIC_EQUAL_WIDTH_HISTOGRAM);
     scalar_thr = thr;
+#ifdef EW_VARIANT
+    inv_width = static_cast<float>(num_bins) / (max_value - min_value);
+#endif
 #ifdef SIMD_UPPER_BOUND
     // Runtime kernel selection: bin count picks the kernel shape, cpuid gates
     // the ISA. Anything else falls through to scalar std::upper_bound.
@@ -2386,6 +2461,30 @@ struct HistogramBinner {
   // Forced inline for the equal-width path: as a call (icx, clang) its
   // divisions stay in the per-sample loop, ~1.4x slower training.
   ABSL_ATTRIBUTE_ALWAYS_INLINE int Index(const float x) const {
+#ifdef EW_VARIANT
+    if (use_equal_width) {
+      // 1: hoisted reciprocal, stock division-based edge correction.
+      // 2: hoisted reciprocal, correction against stored thresholds (no div).
+      // 3: hoisted reciprocal, no correction (may move edge samples).
+      int idx = static_cast<int>(floorf((x - min_value) * inv_width - 0.5f));
+      if (idx < 0) return -1;
+      if (idx >= num_bins) idx = num_bins - 1;
+#if EW_VARIANT == 1
+      const float range = max_value - min_value;
+      const float Nf = static_cast<float>(num_bins);
+      const float jf = static_cast<float>(idx);
+      if (x < min_value + (range * (jf + 0.5f)) / Nf) return idx - 1;
+      if (idx + 1 < num_bins && x >= min_value + (range * (jf + 1.5f)) / Nf) {
+        ++idx;
+      }
+#elif EW_VARIANT == 2
+      const float* thr = scalar_thr.data();
+      if (x < thr[idx]) return idx - 1;
+      if (idx + 1 < num_bins && x >= thr[idx + 1]) ++idx;
+#endif
+      return idx;
+    }
+#endif
     if (use_equal_width) {
       const int idx = EqualWidthThresholdIndex(x, min_value, max_value, num_bins);
 #ifndef NDEBUG
@@ -2402,7 +2501,11 @@ struct HistogramBinner {
 
   // Index() for the other ("random") thresholds: SIMD or scalar upper_bound.
   // Kept a call, as Index() was: inlined, it measured -3 % to +4 % (wide data).
+#ifdef BIN_FORCE_INLINE
+  BIN_INL inline int SearchIndex(const float x) const {
+#else
   ABSL_ATTRIBUTE_NOINLINE int SearchIndex(const float x) const {
+#endif
 #ifdef SIMD_UPPER_BOUND
     if (avx512_256) {
       const int idx = Avx512UpperBoundIndex256(x, thr256, coarse16);
@@ -2429,6 +2532,254 @@ struct HistogramBinner {
   }
 };
 /* #endregion */
+
+#ifdef BIN_SIMD_EW
+// Measurement-only. Exact equal-width index, 16 lanes: closed-form estimate +
+// threshold-table edge correction (same result as EW_VARIANT 2). Returns #done.
+__attribute__((target("avx512f,avx512dq"))) static size_t SimdEqualWidthIndex(
+    const float* attributes, const UnsignedExampleIdx* sel, const size_t n,
+    const float na_replacement, const HistogramBinner& b, int32_t* out) {
+  const __m512 vmin = _mm512_set1_ps(b.min_value);
+  const __m512 vinv = _mm512_set1_ps(b.inv_width);
+  const __m512 vhalf = _mm512_set1_ps(0.5f);
+  const __m512 vna = _mm512_set1_ps(na_replacement);
+  const __m512i vzero = _mm512_setzero_si512();
+  const __m512i vlast = _mm512_set1_epi32(b.num_bins - 1);
+  const __m512i vone = _mm512_set1_epi32(1);
+  const float* thr = b.scalar_thr.data();
+  size_t i = 0;
+  for (; i + 16 <= n; i += 16) {
+    const __m512i vsel = _mm512_loadu_si512(sel + i);
+    __m512 x = _mm512_i32gather_ps(vsel, attributes, 4);
+    x = _mm512_mask_mov_ps(x, _mm512_cmp_ps_mask(x, x, _CMP_UNORD_Q), vna);
+    const __m512 t =
+        _mm512_sub_ps(_mm512_mul_ps(_mm512_sub_ps(x, vmin), vinv), vhalf);
+    __m512i idx = _mm512_cvttps_epi32(_mm512_roundscale_ps(
+        t, _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC));
+    const __mmask16 neg = _mm512_cmplt_epi32_mask(idx, vzero);
+    idx = _mm512_max_epi32(_mm512_min_epi32(idx, vlast), vzero);
+    const __m512 tlo = _mm512_i32gather_ps(idx, thr, 4);
+    const __mmask16 lo = _mm512_cmp_ps_mask(x, tlo, _CMP_LT_OQ);
+    const __m512i idx1 = _mm512_add_epi32(idx, vone);
+    const __mmask16 has_next = _mm512_cmple_epi32_mask(idx1, vlast);
+    const __m512 thi =
+        _mm512_mask_i32gather_ps(_mm512_setzero_ps(), has_next, idx1, thr, 4);
+    const __mmask16 hi = static_cast<__mmask16>(
+        has_next & _mm512_cmp_ps_mask(x, thi, _CMP_GE_OQ) & ~lo);
+    __m512i r = _mm512_mask_sub_epi32(idx, lo, idx, vone);
+    r = _mm512_mask_add_epi32(r, hi, idx, vone);
+    r = _mm512_mask_set1_epi32(r, neg, -1);
+    _mm512_storeu_si512(out + i, r);
+  }
+  return i;
+}
+#endif
+
+#ifdef BIN_HWY
+// Measurement-only (2026-12-18 Highway kernel). Study branch vectorized-equal-width only.
+// Same name as the intrinsics kernels: forwards to the Highway kernel in
+// histogram_ew_hwy.cc (upstream equal-width arithmetic, dynamic dispatch).
+#ifndef BIN_BLK_TABLES
+#define BIN_BLK_TABLES 1
+#endif
+struct BlkEwTables {
+  alignas(64) float lo[64];
+  alignas(64) float hi[64];  // filled by the caller, unused here
+};
+static inline size_t SimdEqualWidthSlots64(
+    const float* attributes, const int32_t* labels,
+    const UnsignedExampleIdx* sel, const size_t n, const float na_replacement,
+    const HistogramBinner& b, const BlkEwTables& tb, const int32_t dump,
+    int32_t* out) {
+  (void)tb;
+  static const bool printed =
+      (fprintf(stderr, "EW_HWY target=%s\n", EqualWidthHwyTargetName()), true);
+  (void)printed;
+#ifdef BIN_BLK_STRUCT
+  (void)labels;
+  (void)dump;
+  return EqualWidthBinIndexHwy(attributes, sel, n, na_replacement, b.min_value,
+                               b.max_value, b.num_bins, out);
+#else
+  return EqualWidthBinSlotHwy(attributes, labels, sel, n, na_replacement,
+                              b.min_value, b.max_value, b.num_bins, dump, out);
+#endif
+}
+#endif
+
+#if defined(BIN_UPMATH) && !defined(BIN_HWY)
+// Measurement-only (2026-12-16 upstream-arithmetic kernel). Study branch vectorized-equal-width only.
+// Upstream equal-width math (EqualWidthThresholdIndex), 16 lanes: divide by
+// width, edges recomputed from min/range/N. Same name as the table kernel.
+#ifndef BIN_BLK_TABLES
+#define BIN_BLK_TABLES 1
+#endif
+struct BlkEwTables {
+  alignas(64) float lo[64];
+  alignas(64) float hi[64];  // filled by the caller, unused here
+};
+static_assert(sizeof(UnsignedExampleIdx) == 4, "kernel assumes 32-bit rows");
+__attribute__((noinline, target("avx512f,avx512dq")))
+static size_t SimdEqualWidthSlots64(
+    const float* attributes, const int32_t* labels,
+    const UnsignedExampleIdx* sel, const size_t n, const float na_replacement,
+    const HistogramBinner& b, const BlkEwTables& tb, const int32_t dump,
+    int32_t* out) {
+#ifdef BIN_UPMATH_STRICT
+#pragma clang fp reassociate(off) reciprocal(off) contract(off)
+#endif
+  (void)tb;
+  const float range = b.max_value - b.min_value;
+  const float Nfs = static_cast<float>(b.num_bins);
+  const float width = range / Nfs;
+  const __m512 vmin = _mm512_set1_ps(b.min_value);
+  const __m512 vrange = _mm512_set1_ps(range);
+  const __m512 vN = _mm512_set1_ps(Nfs);
+  const __m512 vwidth = _mm512_set1_ps(width);
+  const __m512 vhalf = _mm512_set1_ps(0.5f);
+  const __m512 v1half = _mm512_set1_ps(1.5f);
+  const __m512 vna = _mm512_set1_ps(na_replacement);
+  const __m512i vzero = _mm512_setzero_si512();
+  const __m512i vlast = _mm512_set1_epi32(b.num_bins - 1);
+  const __m512i vone = _mm512_set1_epi32(1);
+  const __m512i vdump = _mm512_set1_epi32(dump);
+  const __m512i viota =
+      _mm512_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+  size_t i = 0;
+  for (; i + 16 <= n; i += 16) {
+    const __m512i vsel = _mm512_loadu_si512(sel + i);
+    const UnsignedExampleIdx first = sel[i];
+    const __mmask16 scattered = _mm512_cmpneq_epi32_mask(
+        vsel, _mm512_add_epi32(_mm512_set1_epi32(static_cast<int>(first)), viota));
+    __m512 x;
+    __m512i lab;
+    if (__builtin_expect(scattered == 0, 1)) {
+      x = _mm512_loadu_ps(attributes + first);
+      lab = _mm512_loadu_si512(labels + first);
+    } else {
+      x = _mm512_i32gather_ps(vsel, attributes, 4);
+      lab = _mm512_i32gather_epi32(vsel, labels, 4);
+    }
+    x = _mm512_mask_mov_ps(x, _mm512_cmp_ps_mask(x, x, _CMP_UNORD_Q), vna);
+    // Float arithmetic written with operators so the fp pragma applies to it.
+    const __m512 t = (x - vmin) / vwidth - vhalf;
+    __m512i idx = _mm512_cvt_roundps_epi32(
+        t, _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC);
+    const __mmask16 neg = _mm512_cmplt_epi32_mask(idx, vzero);
+    idx = _mm512_max_epi32(_mm512_min_epi32(idx, vlast), vzero);
+    const __m512 jf = _mm512_cvtepi32_ps(idx);
+    const __m512 tj = vmin + (vrange * (jf + vhalf)) / vN;
+    const __m512 tnext = vmin + (vrange * (jf + v1half)) / vN;
+    const __mmask16 lo = _mm512_cmp_ps_mask(x, tj, _CMP_LT_OQ);
+    const __mmask16 has_next =
+        _mm512_cmple_epi32_mask(_mm512_add_epi32(idx, vone), vlast);
+    const __mmask16 hi = static_cast<__mmask16>(
+        has_next & _mm512_cmp_ps_mask(x, tnext, _CMP_GE_OQ) & ~lo);
+    __m512i r = _mm512_mask_sub_epi32(idx, lo, idx, vone);
+    r = _mm512_mask_add_epi32(r, hi, idx, vone);
+#ifdef BIN_BLK_STRUCT
+    __m512i s = r;  // plain bin index, dump = -1
+    (void)lab;
+#else
+    __m512i s = _mm512_add_epi32(_mm512_slli_epi32(r, 2), lab);
+#endif
+    const __mmask16 bad = static_cast<__mmask16>(
+        neg | _mm512_cmplt_epi32_mask(r, vzero));
+    s = _mm512_mask_mov_epi32(s, bad, vdump);
+    _mm512_storeu_si512(out + i, s);
+  }
+  return i;
+}
+#endif
+
+#if defined(BIN_BLK) && !defined(BIN_UPMATH) && !defined(BIN_HWY)
+// Measurement-only (2026-12-12 EW lower bound). Study branch vectorized-equal-width only.
+// Exact equal-width slots, 64 thresholds, 16 lanes, no gather: thresholds are
+// looked up in registers (vpermt2ps). slot = (idx << 2) + label, dump if < 0.
+#ifndef BIN_BLK_TABLES
+#define BIN_BLK_TABLES 1
+#endif
+struct BlkEwTables {
+  alignas(64) float lo[64];
+  alignas(64) float hi[64];  // lo shifted by one, last = +inf
+};
+static_assert(sizeof(UnsignedExampleIdx) == 4, "kernel assumes 32-bit rows");
+__attribute__((noinline, target("avx512f,avx512dq")))
+static size_t SimdEqualWidthSlots64(
+    const float* attributes, const int32_t* labels,
+    const UnsignedExampleIdx* sel, const size_t n, const float na_replacement,
+    const HistogramBinner& b, const BlkEwTables& tb, const int32_t dump,
+    int32_t* out) {
+  const __m512 vmin = _mm512_set1_ps(b.min_value);
+  const __m512 vinv = _mm512_set1_ps(b.inv_width);
+  const __m512 vhalf = _mm512_set1_ps(0.5f);
+  const __m512 vna = _mm512_set1_ps(na_replacement);
+  const __m512i vzero = _mm512_setzero_si512();
+  const __m512i vlast = _mm512_set1_epi32(b.num_bins - 1);
+  const __m512i vone = _mm512_set1_epi32(1);
+  const __m512i v32 = _mm512_set1_epi32(32);
+  const __m512i vdump = _mm512_set1_epi32(dump);
+  const __m512i viota =
+      _mm512_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+  const __m512 T0 = _mm512_load_ps(tb.lo), T1 = _mm512_load_ps(tb.lo + 16);
+  const __m512 T2 = _mm512_load_ps(tb.lo + 32), T3 = _mm512_load_ps(tb.lo + 48);
+  const __m512 U0 = _mm512_load_ps(tb.hi), U1 = _mm512_load_ps(tb.hi + 16);
+  const __m512 U2 = _mm512_load_ps(tb.hi + 32), U3 = _mm512_load_ps(tb.hi + 48);
+  size_t i = 0;
+  for (; i + 16 <= n; i += 16) {
+    // Rows first..first+15 (always so on the oblique path): contiguous loads.
+    const __m512i vsel = _mm512_loadu_si512(sel + i);
+    const UnsignedExampleIdx first = sel[i];
+    const __mmask16 scattered = _mm512_cmpneq_epi32_mask(
+        vsel, _mm512_add_epi32(_mm512_set1_epi32(static_cast<int>(first)), viota));
+    __m512 x;
+    __m512i lab;
+    if (__builtin_expect(scattered == 0, 1)) {
+      x = _mm512_loadu_ps(attributes + first);
+      lab = _mm512_loadu_si512(labels + first);
+    } else {
+      x = _mm512_i32gather_ps(vsel, attributes, 4);
+      lab = _mm512_i32gather_epi32(vsel, labels, 4);
+    }
+    x = _mm512_mask_mov_ps(x, _mm512_cmp_ps_mask(x, x, _CMP_UNORD_Q), vna);
+    const __m512 t =
+        _mm512_sub_ps(_mm512_mul_ps(_mm512_sub_ps(x, vmin), vinv), vhalf);
+    __m512i idx = _mm512_cvt_roundps_epi32(
+        t, _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC);
+    const __mmask16 neg = _mm512_cmplt_epi32_mask(idx, vzero);
+    idx = _mm512_max_epi32(_mm512_min_epi32(idx, vlast), vzero);
+#ifdef BIN_BLK_NOCORR
+    const __m512i r = idx;  // inexact (as EW_VARIANT 3): bound reference only
+    (void)vone; (void)v32; (void)T0; (void)T1; (void)T2; (void)T3;
+    (void)U0; (void)U1; (void)U2; (void)U3;
+#else
+    const __mmask16 b5 = _mm512_test_epi32_mask(idx, v32);
+    const __m512 tlo =
+        _mm512_mask_blend_ps(b5, _mm512_permutex2var_ps(T0, idx, T1),
+                             _mm512_permutex2var_ps(T2, idx, T3));
+    const __m512 thi =
+        _mm512_mask_blend_ps(b5, _mm512_permutex2var_ps(U0, idx, U1),
+                             _mm512_permutex2var_ps(U2, idx, U3));
+    const __mmask16 lo = _mm512_cmp_ps_mask(x, tlo, _CMP_LT_OQ);
+    const __mmask16 hi = static_cast<__mmask16>(
+        _mm512_cmp_ps_mask(x, thi, _CMP_GE_OQ) & ~lo);
+    __m512i r = _mm512_mask_sub_epi32(idx, lo, idx, vone);
+    r = _mm512_mask_add_epi32(r, hi, idx, vone);
+#endif
+#ifdef BIN_BLK_STRUCT
+    __m512i s = r;  // plain bin index, dump = -1
+    (void)lab;
+#else
+    __m512i s = _mm512_add_epi32(_mm512_slli_epi32(r, 2), lab);
+#endif
+    const __mmask16 bad = static_cast<__mmask16>(
+        neg | _mm512_cmplt_epi32_mask(r, vzero));
+    s = _mm512_mask_mov_epi32(s, bad, vdump);
+    _mm512_storeu_si512(out + i, s);
+  }
+  return i;
+}
+#endif
 
 absl::StatusOr<SplitSearchResult>
 FindSplitLabelClassificationFeatureNumericalHistogram(
@@ -2500,6 +2851,340 @@ FindSplitLabelClassificationFeatureNumericalHistogram(
   }
 
   // Compute the split score of each threshold.
+#if defined(BIN_BLK) && defined(BIN_BLK_STRUCT)
+  // Measurement-only (2026-12-16 lookup-only comparison). Study branch vectorized-equal-width only.
+  // Blocked two-pass Assign with the stock struct update: only the lookup
+  // differs between Random (AVX2 per sample) and EW (16-lane exact).
+  {
+    CHRONO_SCOPE_EP(
+        ::yggdrasil_decision_forests::chrono_prof::kAssignSamplesToHistogram);
+    const size_t n = selected_examples.size();
+    const size_t nb = candidate_splits.size();
+    const size_t blk = (BIN_BLK > 0) ? static_cast<size_t>(BIN_BLK) : n;
+    const size_t cap = std::min(blk, n) + 16;
+    static thread_local std::vector<int32_t> idx_buf;
+    if (idx_buf.size() < cap) idx_buf.resize(cap);
+    int32_t* const bin = idx_buf.data();
+    const bool simd = binner.use_equal_width && nb == 64;
+    BlkEwTables tb;
+    if (simd) {
+      for (size_t j = 0; j < 64; j++) tb.lo[j] = binner.scalar_thr[j];
+      for (size_t j = 0; j + 1 < 64; j++) tb.hi[j] = binner.scalar_thr[j + 1];
+      tb.hi[63] = std::numeric_limits<float>::infinity();
+    }
+    for (size_t b0 = 0; b0 < n; b0 += blk) {
+      const size_t m = std::min(blk, n - b0);
+      {
+#if BIN_BLK == 0
+        CHRONO_SCOPE_EP(
+            ::yggdrasil_decision_forests::chrono_prof::kSortFeatures);
+#endif
+        size_t j = 0;
+        if (simd) {
+          j = SimdEqualWidthSlots64(attributes.data(), labels.data(),
+                                    selected_examples.data() + b0, m,
+                                    na_replacement, binner, tb, -1, bin);
+        }
+        for (; j < m; j++) {
+          float attribute = attributes[selected_examples[b0 + j]];
+          if (std::isnan(attribute)) {
+            attribute = na_replacement;
+          }
+          bin[j] = binner.Index(attribute);
+        }
+      }
+      {
+#if BIN_BLK == 0
+        CHRONO_SCOPE_EP(
+            ::yggdrasil_decision_forests::chrono_prof::kSortScanSplits);
+#endif
+        for (size_t j = 0; j < m; j++) {
+          const int idx = bin[j];
+          if (idx < 0) {
+            continue;
+          }
+          const auto example_idx = selected_examples[b0 + j];
+          const int32_t label = labels[example_idx];
+          const float weight = weights.empty() ? 1.f : weights[example_idx];
+          auto& it_split = candidate_splits[idx];
+          it_split.num_positive_examples_without_weights++;
+          it_split.pos_label_distribution.Add(label, weight);
+        }
+      }
+    }
+  }
+#elif defined(BIN_BLK)
+  // Measurement-only (2026-12-12 EW lower bound). Study branch vectorized-equal-width only.
+  // Blocked two-pass Assign: 16-lane exact slots into a small buffer, then one
+  // uint32 increment per sample. BIN_BLK = block size, 0 = whole node.
+  {
+    CHRONO_SCOPE_EP(
+        ::yggdrasil_decision_forests::chrono_prof::kAssignSamplesToHistogram);
+    const size_t n = selected_examples.size();
+    const size_t nb = candidate_splits.size();
+    CHECK(weights.empty());
+    CHECK_LE(num_label_classes, 4);
+    const size_t stride = (nb + 1) * 4;  // last 4 counters: dump bin (idx < 0)
+    const int32_t dump = static_cast<int32_t>(nb * 4);
+    static thread_local std::vector<uint32_t> lean_buf;
+    lean_buf.assign(stride * BIN_BLK_TABLES, 0);
+    uint32_t* const lean = lean_buf.data();
+    const size_t blk = (BIN_BLK > 0) ? static_cast<size_t>(BIN_BLK) : n;
+    const size_t cap = std::min(blk, n) + 16;
+    static thread_local std::vector<int32_t> slot_buf;
+    if (slot_buf.size() < cap) slot_buf.resize(cap);
+    int32_t* const slot = slot_buf.data();
+    const bool simd = binner.use_equal_width && nb == 64;
+    BlkEwTables tb;
+    if (simd) {
+      for (size_t j = 0; j < 64; j++) tb.lo[j] = binner.scalar_thr[j];
+      for (size_t j = 0; j + 1 < 64; j++) tb.hi[j] = binner.scalar_thr[j + 1];
+      tb.hi[63] = std::numeric_limits<float>::infinity();
+    }
+    const auto lookup = [&](const size_t b0, const size_t m,
+                            int32_t* const out) {
+      size_t j = 0;
+      if (simd) {
+        j = SimdEqualWidthSlots64(attributes.data(), labels.data(),
+                                  selected_examples.data() + b0, m,
+                                  na_replacement, binner, tb, dump, out);
+      }
+      for (; j < m; j++) {
+        const auto example_idx = selected_examples[b0 + j];
+        float attribute = attributes[example_idx];
+        if (std::isnan(attribute)) {
+          attribute = na_replacement;
+        }
+        const int idx = binner.Index(attribute);
+        out[j] = idx < 0 ? dump : (idx << 2) + labels[example_idx];
+      }
+    };
+    const auto update = [&](const int32_t* const s, const size_t m,
+                            uint32_t* const tab) {
+      uint32_t* const t0 = tab;
+      uint32_t* const t1 = tab + (1 % BIN_BLK_TABLES) * stride;
+      uint32_t* const t2 = tab + (2 % BIN_BLK_TABLES) * stride;
+      uint32_t* const t3 = tab + (3 % BIN_BLK_TABLES) * stride;
+      size_t j = 0;
+      for (; j + 4 <= m; j += 4) {
+        t0[s[j]]++;
+        t1[s[j + 1]]++;
+        t2[s[j + 2]]++;
+        t3[s[j + 3]]++;
+      }
+      for (; j < m; j++) t0[s[j]]++;
+    };
+#ifdef BIN_DUP_LOOKUP
+    // Timing-only: BIN_DUP_LOOKUP extra lookups of each block (scratch output).
+    static thread_local std::vector<int32_t> dup_slot_buf;
+    static thread_local volatile int64_t dup_sink = 0;
+    if (dup_slot_buf.size() < cap) dup_slot_buf.resize(cap);
+#endif
+#ifdef BIN_DUP_UPDATE
+    // Timing-only: BIN_DUP_UPDATE extra updates of each block (scratch table).
+    static thread_local std::vector<uint32_t> dup_tab_buf;
+    if (dup_tab_buf.size() < stride * BIN_BLK_TABLES) {
+      dup_tab_buf.assign(stride * BIN_BLK_TABLES, 0);
+    }
+#endif
+#if BIN_BLK == 0
+#ifdef BIN_BLK_NULL
+    {
+      // Timing-only floor of pass 1: read values and labels, write slots.
+      CHRONO_SCOPE_EP(
+          ::yggdrasil_decision_forests::chrono_prof::kSortInitBuckets);
+      static thread_local volatile int64_t null_sink = 0;
+      const size_t nn = std::min(n, attributes.size()) & ~size_t{15};
+      const __m512 vna = _mm512_set1_ps(na_replacement);
+      const __m512i v63 = _mm512_set1_epi32(63);
+      for (size_t i = 0; i < nn; i += 16) {
+        __m512 x = _mm512_loadu_ps(attributes.data() + i);
+        x = _mm512_mask_mov_ps(x, _mm512_cmp_ps_mask(x, x, _CMP_UNORD_Q), vna);
+        const __m512i lab = _mm512_loadu_si512(labels.data() + i);
+        const __m512i r = _mm512_and_si512(
+            _mm512_srli_epi32(_mm512_castps_si512(x), 12), v63);
+        _mm512_storeu_si512(slot + i,
+                            _mm512_add_epi32(_mm512_slli_epi32(r, 2), lab));
+      }
+      if (nn > 0) null_sink = null_sink + slot[nn / 2];
+    }
+#endif
+    {
+      CHRONO_SCOPE_EP(::yggdrasil_decision_forests::chrono_prof::kSortFeatures);
+      lookup(0, n, slot);
+    }
+    {
+      CHRONO_SCOPE_EP(
+          ::yggdrasil_decision_forests::chrono_prof::kSortScanSplits);
+      update(slot, n, lean);
+    }
+#else
+    for (size_t b0 = 0; b0 < n; b0 += blk) {
+      const size_t m = std::min(blk, n - b0);
+      lookup(b0, m, slot);
+#ifdef BIN_DUP_LOOKUP
+      for (int rep = 0; rep < BIN_DUP_LOOKUP; rep++) {
+        lookup(b0, m, dup_slot_buf.data());
+        dup_sink = dup_sink + dup_slot_buf[m - 1];
+      }
+#endif
+      update(slot, m, lean);
+#ifdef BIN_DUP_UPDATE
+      for (int rep = 0; rep < BIN_DUP_UPDATE; rep++) {
+        update(slot, m, dup_tab_buf.data());
+      }
+#endif
+    }
+#endif
+    for (size_t b = 0; b < nb; b++) {
+      auto& dst = candidate_splits[b];
+      for (int c = 0; c < num_label_classes; c++) {
+        uint64_t v = 0;
+        for (size_t t = 0; t < BIN_BLK_TABLES; t++) {
+          v += lean[t * stride + (b << 2) + c];
+        }
+        if (v != 0) {
+          dst.num_positive_examples_without_weights += v;
+          dst.pos_label_distribution.Add(c, static_cast<double>(v));
+        }
+      }
+    }
+  }
+#elif defined(BIN_TWOPASS) || defined(BIN_LEAN_UPDATE) || defined(BIN_SPLIT_HIST)
+  // Measurement-only loop variants (2026-12-11). Study branch vectorized-equal-width only.
+  // TWOPASS: lookup pass (scope kSortFeatures) then update pass (kSortScanSplits).
+  // LEAN_UPDATE=K: one uint32 increment per sample into K interleaved tables.
+  // SPLIT_HIST: stock struct update into 2 interleaved tables (even/odd samples).
+  {
+    CHRONO_SCOPE_EP(
+        ::yggdrasil_decision_forests::chrono_prof::kAssignSamplesToHistogram);
+    const size_t n = selected_examples.size();
+    const size_t nb = candidate_splits.size();
+#ifdef BIN_LEAN_UPDATE
+    CHECK(weights.empty());
+    CHECK_LE(num_label_classes, 4);
+    static thread_local std::vector<uint32_t> lean_buf;
+    lean_buf.assign(nb * 4 * BIN_LEAN_UPDATE, 0);
+    uint32_t* const lean = lean_buf.data();
+    const size_t lean_mask = BIN_LEAN_UPDATE - 1;
+    const size_t lean_stride = nb * 4;
+#endif
+#ifdef BIN_SPLIT_HIST
+    std::vector<CandidateSplit> candidate_splits_odd(candidate_splits);
+    CandidateSplit* const tabs[2] = {candidate_splits.data(),
+                                     candidate_splits_odd.data()};
+#endif
+#ifdef BIN_TWOPASS
+    static thread_local std::vector<int32_t> bin_idx_buf;
+    if (bin_idx_buf.size() < n) bin_idx_buf.resize(n);
+    int32_t* const buf = bin_idx_buf.data();
+    {
+      CHRONO_SCOPE_EP(::yggdrasil_decision_forests::chrono_prof::kSortFeatures);
+#ifdef BIN_NULL_LOOKUP
+      // Timing-only extra pass: loads + NaN check + store, no lookup (pass-1
+      // floor). Writes a scratch buffer; the real lookup runs after the scope.
+      static thread_local std::vector<int32_t> null_buf;
+      static thread_local volatile int64_t null_sink = 0;
+      if (null_buf.size() < n) null_buf.resize(n);
+      int32_t* const nbuf = null_buf.data();
+#pragma clang loop vectorize(disable) interleave(disable)
+      for (size_t i = 0; i < n; i++) {
+        float attribute = attributes[selected_examples[i]];
+        if (std::isnan(attribute)) {
+          attribute = na_replacement;
+        }
+        uint32_t bits;
+        std::memcpy(&bits, &attribute, sizeof(bits));
+        nbuf[i] = static_cast<int32_t>((bits >> 12) & 63u);
+      }
+      if (n > 0) null_sink = null_sink + nbuf[n / 2];
+    }
+    {
+#endif
+      size_t i0 = 0;
+#ifdef BIN_SIMD_EW
+      if (binner.use_equal_width) {
+        i0 = SimdEqualWidthIndex(attributes.data(), selected_examples.data(), n,
+                                 na_replacement, binner, buf);
+      }
+#endif
+      for (size_t i = i0; i < n; i++) {
+        float attribute = attributes[selected_examples[i]];
+        if (std::isnan(attribute)) {
+          attribute = na_replacement;
+        }
+        buf[i] = binner.Index(attribute);
+      }
+    }
+#ifdef BIN_STATS
+    {
+      uint64_t same = 0, neg = 0;
+      for (size_t i = 0; i < n; i++) {
+        neg += buf[i] < 0;
+        if (i > 0) same += buf[i] == buf[i - 1];
+      }
+      g_bin_stats.n += n; g_bin_stats.same += same; g_bin_stats.neg += neg;
+      g_bin_stats.calls += 1;
+    }
+#endif
+#endif
+    {
+      CHRONO_SCOPE_EP(::yggdrasil_decision_forests::chrono_prof::kSortScanSplits);
+      for (size_t i = 0; i < n; i++) {
+        const auto example_idx = selected_examples[i];
+#ifdef BIN_TWOPASS
+        const int idx = buf[i];
+#else
+        float attribute = attributes[example_idx];
+        if (std::isnan(attribute)) {
+          attribute = na_replacement;
+        }
+        const int idx = binner.Index(attribute);
+#endif
+        if (idx < 0) {
+          continue;
+        }
+        const int32_t label = labels[example_idx];
+#ifdef BIN_LEAN_UPDATE
+        lean[(i & lean_mask) * lean_stride + (static_cast<size_t>(idx) << 2) +
+             label]++;
+#else
+        const float weight = weights.empty() ? 1.f : weights[example_idx];
+#ifdef BIN_SPLIT_HIST
+        auto& it_split = tabs[i & 1][idx];
+#else
+        auto& it_split = candidate_splits[idx];
+#endif
+        it_split.num_positive_examples_without_weights++;
+        it_split.pos_label_distribution.Add(label, weight);
+#endif
+      }
+    }
+#ifdef BIN_LEAN_UPDATE
+    for (size_t b = 0; b < nb; b++) {
+      auto& dst = candidate_splits[b];
+      for (int c = 0; c < num_label_classes; c++) {
+        uint64_t v = 0;
+        for (size_t t = 0; t < BIN_LEAN_UPDATE; t++) {
+          v += lean[t * lean_stride + (b << 2) + c];
+        }
+        if (v != 0) {
+          dst.num_positive_examples_without_weights += v;
+          dst.pos_label_distribution.Add(c, static_cast<double>(v));
+        }
+      }
+    }
+#endif
+#ifdef BIN_SPLIT_HIST
+    for (size_t b = 0; b < nb; b++) {
+      candidate_splits[b].num_positive_examples_without_weights +=
+          candidate_splits_odd[b].num_positive_examples_without_weights;
+      candidate_splits[b].pos_label_distribution.Add(
+          candidate_splits_odd[b].pos_label_distribution);
+    }
+#endif
+  }
+#else
   {
     CHRONO_SCOPE_EP(
         ::yggdrasil_decision_forests::chrono_prof::kAssignSamplesToHistogram);
@@ -2520,6 +3205,7 @@ FindSplitLabelClassificationFeatureNumericalHistogram(
     it_split.pos_label_distribution.Add(label, weight);
   }
   }
+#endif
 
   // Suffix-sum the per-bin counts into cumulative ">= threshold" counts.
   // O(bins) per projection, independent of n: its own scope so the per-sample

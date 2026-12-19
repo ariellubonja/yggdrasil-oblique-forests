@@ -1,0 +1,50 @@
+diff --git a/yggdrasil_decision_forests/learner/decision_tree/training.cc b/yggdrasil_decision_forests/learner/decision_tree/training.cc
+index 4ca3ad1cf..73310391e 100644
+--- a/yggdrasil_decision_forests/learner/decision_tree/training.cc
++++ b/yggdrasil_decision_forests/learner/decision_tree/training.cc
+@@ -98,6 +98,7 @@ Dw1LineCountAccum g_dw1_linecount;
+ }  // namespace
+ #endif  // LINECOUNT_A
+ 
++#include "absl/base/attributes.h"
+ #include "absl/base/optimization.h"
+ #include "absl/log/log.h"
+ #include "absl/memory/memory.h"
+@@ -2228,10 +2229,9 @@ absl::StatusOr<bool> FindBestCondition(
+ 
+ // Returns the index k of the last equal-width threshold <= a
+ // (or –1 when a is smaller than the first threshold).
+-static inline int EqualWidthThresholdIndex(const float attribute,
+-                                           const float min_value,
+-                                           const float max_value,
+-                                           const int num_splits) {
++ABSL_ATTRIBUTE_ALWAYS_INLINE static inline int EqualWidthThresholdIndex(
++    const float attribute, const float min_value, const float max_value,
++    const int num_splits) {
+   if (num_splits <= 0) return -1;
+ 
+   const float range = max_value - min_value;
+@@ -2383,7 +2383,9 @@ struct HistogramBinner {
+ 
+   // Returns the index of the last threshold <= x; -1 if all thresholds > x.
+   // (Equivalent to std::upper_bound(thr, x) - thr.begin() - 1.)
+-  int Index(const float x) const {
++  // Forced inline for the equal-width path: as a call (icx, clang) its
++  // divisions stay in the per-sample loop, ~1.4x slower training.
++  ABSL_ATTRIBUTE_ALWAYS_INLINE int Index(const float x) const {
+     if (use_equal_width) {
+       const int idx = EqualWidthThresholdIndex(x, min_value, max_value, num_bins);
+ #ifndef NDEBUG
+@@ -2395,6 +2397,12 @@ struct HistogramBinner {
+ #endif
+       return idx;
+     }
++    return SearchIndex(x);
++  }
++
++  // Index() for the other ("random") thresholds: SIMD or scalar upper_bound.
++  // Kept a call, as Index() was: inlined, it measured -3 % to +4 % (wide data).
++  ABSL_ATTRIBUTE_NOINLINE int SearchIndex(const float x) const {
+ #ifdef SIMD_UPPER_BOUND
+     if (avx512_256) {
+       const int idx = Avx512UpperBoundIndex256(x, thr256, coarse16);

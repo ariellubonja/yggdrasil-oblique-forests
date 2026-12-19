@@ -1,0 +1,55 @@
+--- a/yggdrasil_decision_forests/learner/decision_tree/training.cc	2026-12-11 10:21:53
++++ b/yggdrasil_decision_forests/learner/decision_tree/training.cc	2026-12-11 10:21:53
+@@ -2326,6 +2326,10 @@
+   float max_value = 0.f;
+   int num_bins = 0;
+   bool use_equal_width = false;
++#ifdef EW_VARIANT
++  // Measurement-only (2026-12-11 EW timing verification). Never commit.
++  float inv_width = 0.f;
++#endif
+ #ifdef SIMD_UPPER_BOUND
+   // Threshold copies + per-group coarse tables for the SIMD kernels. Plain
+   // float arrays (not __m256/__m512 members) so the struct compiles without
+@@ -2347,6 +2351,9 @@
+         (type == proto::NumericalSplit::HISTOGRAM_EQUAL_WIDTH ||
+          type == proto::NumericalSplit::DYNAMIC_EQUAL_WIDTH_HISTOGRAM);
+     scalar_thr = thr;
++#ifdef EW_VARIANT
++    inv_width = static_cast<float>(num_bins) / (max_value - min_value);
++#endif
+ #ifdef SIMD_UPPER_BOUND
+     // Runtime kernel selection: bin count picks the kernel shape, cpuid gates
+     // the ISA. Anything else falls through to scalar std::upper_bound.
+@@ -2377,7 +2384,31 @@
+   // Returns the index of the last threshold <= x; -1 if all thresholds > x.
+   // (Equivalent to std::upper_bound(thr, x) - thr.begin() - 1.)
+   int Index(const float x) const {
++#ifdef EW_VARIANT
+     if (use_equal_width) {
++      // 1: hoisted reciprocal, stock division-based edge correction.
++      // 2: hoisted reciprocal, correction against stored thresholds (no div).
++      // 3: hoisted reciprocal, no correction (may move edge samples).
++      int idx = static_cast<int>(floorf((x - min_value) * inv_width - 0.5f));
++      if (idx < 0) return -1;
++      if (idx >= num_bins) idx = num_bins - 1;
++#if EW_VARIANT == 1
++      const float range = max_value - min_value;
++      const float Nf = static_cast<float>(num_bins);
++      const float jf = static_cast<float>(idx);
++      if (x < min_value + (range * (jf + 0.5f)) / Nf) return idx - 1;
++      if (idx + 1 < num_bins && x >= min_value + (range * (jf + 1.5f)) / Nf) {
++        ++idx;
++      }
++#elif EW_VARIANT == 2
++      const float* thr = scalar_thr.data();
++      if (x < thr[idx]) return idx - 1;
++      if (idx + 1 < num_bins && x >= thr[idx + 1]) ++idx;
++#endif
++      return idx;
++    }
++#endif
++    if (use_equal_width) {
+       const int idx = EqualWidthThresholdIndex(x, min_value, max_value, num_bins);
+ #ifndef NDEBUG
+       // The closed-form equal-width index must match std::upper_bound on the
