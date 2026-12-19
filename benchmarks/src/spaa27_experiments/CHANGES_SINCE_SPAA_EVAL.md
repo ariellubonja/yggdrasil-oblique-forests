@@ -20,6 +20,7 @@ Last audited: 2026-12-12, `main` @ `e242fa9d`.
 | 2026-10-26 | `2535d432` | DEFAULT | Harness `--num_trees` default 240 → 240 RF / 30 GBT. | Commit diff |
 | 2026-11-03 | `9dc54c93` | DEFAULT | Harness SPO defaults to YDF's: exponent 0.5 → 2, max projections 1000 → 6000, density 1.5 → 2. Also moves the AA candidate count when `--num_candidate_attributes 0`. | `REPLICABILITY.md` §11.2. Pin `--num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5` |
 | 2026-12-05 | `85a50988` (data prep) | MODEL | Categorical NaN → training-fold mode, not mean code. Regenerated folds differ for Diabetes130US and HR_Analytics (11 files each). | `REPLICABILITY.md` §11.3. Replicate on the hash-checked study folds |
+| 2026-12-18 | `bf07d481` | PERF | Equal Width histogram lookup forced inline (`HistogramBinner::Index`, EW path only; Random lookup kept a call). EW arms train 1.22x to 1.41x faster than the recorded `spo_rf_ew*` / `spo_gbt_ew*` rows. Random, Dynamic and Exact arms unchanged. | `benchmarks/results/verify/inline-equal-width-histogram-lookup/vs-main/`: 18 icx cells byte-identical, `model_identity_check.sh` PASS |
 
 ## 2. On `main`, checked: no model change for SPAA arms
 
