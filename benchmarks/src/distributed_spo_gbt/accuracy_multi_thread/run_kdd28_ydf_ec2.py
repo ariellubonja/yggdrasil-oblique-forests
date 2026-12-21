@@ -617,6 +617,7 @@ def build_cells(a):
         spo = lambda arm: spo_split(f"{PR}.{arm}") if explicit else ["--feature_split_type=Oblique"]  # noqa: E731
         arms = {"cc18_aa": [SPLIT_AA], "cc18_spo": spo("cc18_spo"),
                 "cc18_aa_spo": spo("cc18_aa_spo") + ["--oblique_also_axis_aligned"]}
+        arms = {k: v for k, v in arms.items() if k in a.cc18_arms.split(",")}  # --cc18_arms (2026-12-19): subset, e.g. timing
         for d in ds:
             lbl = json.load(open(os.path.join(a.cc18_10fold, d, "meta.json")))["label_col"]
             for k in kdd28.load_profile(f"{PR}.cc18_aa")["folds"]:
@@ -664,6 +665,7 @@ def main():
                     "(params/dataset_runtime.json)")
     ap.add_argument("--workers", default="", help="distacc, dist and colrep tables: comma list of W replacing the profile's workers")
     ap.add_argument("--reg_arms", default="SPO,AA,AA+SPO", help="reg: single-machine arms (SPO, AA, AA+SPO)")
+    ap.add_argument("--cc18_arms", default="cc18_aa,cc18_spo,cc18_aa_spo", help="cc18: arms to run (default all three)")
     ap.add_argument("--dist_axes", default="SPO,AA", help="distacc: distributed split axes to run (SPO, AA)")
     ap.add_argument("--profile", default="kdd28_ydf", choices=["kdd28_ydf", "kdd28_hao"], help="kdd28_ydf or kdd28_hao (arms <profile>.distacc_* etc.)")
     ap.add_argument("--seed", type=int, default=1, help="distacc, distacc_aaspo, distacc_exact300, colrep_distacc, cc18 seed")
@@ -713,6 +715,8 @@ def main():
             ap.error(f"--cat_arms: unknown arm in {a.cat_arms!r} (known: {', '.join(CAT_ARMS_KNOWN)})")
         if not a.derived_root:
             ap.error("--tables cathandling* needs --derived_root (transforms.py check-codes, and apply for dropped / meanlabel)")
+    if not a.cc18_arms or set(a.cc18_arms.split(",")) - {"cc18_aa", "cc18_spo", "cc18_aa_spo"}:
+        ap.error(f"--cc18_arms takes cc18_aa, cc18_spo, cc18_aa_spo, got {a.cc18_arms!r}")
     if set(a.reg_arms.split(",")) - {"SPO", "AA", "AA+SPO"}:
         ap.error(f"--reg_arms takes SPO, AA, AA+SPO, got {a.reg_arms!r}")
     if set(a.dist_axes.split(",")) - {"SPO", "AA", ""} or set(a.single_axes.split(",")) - {"SPO", "AA", ""}:

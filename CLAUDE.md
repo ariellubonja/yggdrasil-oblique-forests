@@ -45,7 +45,8 @@ Claude Code is the hub and this repo is the source of truth.
   `table_*.tex` come from `benchmarks/src/utils/make_paper_accuracy_tables.py` — regenerate, never
   hand-edit. MacTeX at `/Library/TeX/texbin` (not on agent PATH); no poppler, so render pages with
   `pdfjam x.pdf 11 -o p11.pdf` + `qlmanage -t -s 2000 -o . p11.pdf`. The MCP clone in
-  `/private/tmp/overleaf-<id>` is ahead of the repo snapshot.
+  `~/.cache/overleaf-mcp/overleaf-<id>` is ahead of the repo snapshot (moved out of `/private/tmp` 2026-12-21: macOS's
+  3-day tmp cleanup deleted clones' `.git/HEAD`; `TMPDIR` set in the Claude Desktop overleaf MCP entry).
 - **Session notes** — append a dated summary (run, found, left open) to `ariel_notes/journal.md`;
   before a meeting, draft the agenda from it plus the board as a new Doc in the Drive folder.
 - **User directives live in this file (2026-10-22).** Memory is per-account; append every standing rule
