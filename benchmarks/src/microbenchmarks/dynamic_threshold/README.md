@@ -1,0 +1,51 @@
+# Dynamic-threshold microbenchmark
+
+Per-node split-finder cost (Exact VQSort vs vectorized random histogram, AVX2/64 and AVX-512/256 bins) by node size.
+The costs predict the switch threshold tau and the shape of the e2e linesearch in `fig:threshold-sensitivity`
+(SPAA paper, `app:threshold-sensitivity`). Design, pre-analysis and acceptance criteria:
+`ariel_notes/results/2026-12-16_dynamic_histogram_microbench_design/DESIGN.md` (Fable xhigh, 2026-12-16, local notes, not tracked).
+
+No core-library file is touched, so no model identity check applies.
+
+**Primary measurement: the EvaluateProjection level (user decision, 2026-12-19).** The dynamic switch only changes which finder
+`EvaluateProjection` dispatches to. Sampling and ApplyProjection do the same work for both finders on a given node, and the finder
+always gets a dense projected-values array. They differ across tau only through tree shape, which `predict_e2e.py` models
+separately (Model 1). The FindBestConditionOblique level stays a cross-check.
+
+## Files
+
+| file | what |
+|---|---|
+| `finder_microbench.cc` | EvaluateProjection level: times `EvaluateProjection` (the driver's dispatch call) per projection, after the real `SampleProjection` + `Evaluate`. FindBestConditionOblique level: times `FindBestConditionOblique` per node, threshold forced to 0 or INT_MAX. Node bank: nodes of a tree trained in-process on a materialized bootstrap bag (`--nodes=tree`), or bootstrap-like subsamples. `--threads` runs pinned replicas |
+| `summarize_nodes.py` | `dump_forest_nodes --leaves` output into `node_hist_*` and `subtree_stats_*` |
+| `predict_e2e.py` | `predict`: cost curves x node histograms into Model 0 (fixed shape) and Model 1 (+ shape term), checked against a sweep. `summarize`: C1 to C3. Reads plain or `.gz` CSVs |
+| `run_finder_microbench.sh` | vectorized study: `build`, `s0` (e2e spot check), `s1` (microbench), `s2` (node dumps), `s3` (prediction), `s0chrono` (in-situ chrono), `all`, `rest` |
+| `run_scalar_breakeven.sh` | scalar-binner arm: `data`, `build`, `micro`, `sweep` (38-point e2e ladder to tau = 1M), `anchor` (same-box vectorized points) |
+| `plot_predicted_vs_measured_speedup.py` | speedup over Exact vs tau: measured e2e and the curve predicted from EvaluateProjection costs, break-evens and best-tau shifts |
+| `plot_evaluateprojection_vs_findbestconditionoblique.py` | cost per node and histogram / Exact ratio by node size, both levels side by side, or `--eval_only` with the scalar runs |
+| `plot_breakeven_shift.py` | four views of how vectorization moves the break-even (crossover, cost per row, work share, break-even dots) |
+
+Per-node CSVs (`finder_microbench_nodes_*.csv`) and the S2 node histograms are committed gzipped. The readers accept either form.
+The node dumper target is `//benchmarks/src/cc18_gbt_feature_study:dump_forest_nodes`.
+
+## Run (m7i.metal-24xl, the sweep machine)
+
+Box rules from `CLAUDE.md`: "ariel" box, idle check, git checkout at `origin/main`, build on the box, apt timers masked,
+SMT off, turbo on. The output dir defaults to the tracked
+`benchmarks/results/runtime/dynamic_histogram_breakeven/finder_microbench_m7i_spaa_rf_profile/`.
+
+```bash
+bash benchmarks/src/microbenchmarks/dynamic_threshold/run_finder_microbench.sh all
+```
+
+`s0` is an e2e spot check of tau 100, 400 and 10000 at HEAD against the September sweeps. `s0chrono` runs three 48-thread
+coarse chrono runs on HIGGS (Exact, Random 64, Random 256, SPAA RF profile) and a 1-thread Dynamic-64 tau 100 run with
+`benchmarks/src/profiling/parallel_chrono.py`. Results and findings: `RESULTS.md` in the output dir.
+
+## Checks done on the Mac (2026-12-16, timings do not count)
+
+- Synthetic, CSV (banknote) and subsample modes. Routing self-check passes. Flag guards reject inapplicable flags.
+- EvaluateProjection level and FindBestConditionOblique level parity agree within 10 % on the synthetic bank.
+- `predict_e2e.py` fed the DESIGN 2.1 in-situ fits reproduces DESIGN 2.2: parity 179 and 620 rows, Model 0
+  delta T within 0.03 s of the table.
+- The paper figure (`make_threshold_microbench_figure.py`, DESIGN 6.5) is not written yet: it waits for final numbers.
