@@ -266,11 +266,18 @@ Claude Code is the hub and this repo is the source of truth.
 
 ## Results and branches
 
-- **Study results live on their branch (2026-10-29):** code, results and generators commit on the study
-  branch; `main` holds merged code, paper snapshots and the `REPLICABILITY.md` files
-  (`benchmarks/src/{distributed_spo_gbt,spaa27_experiments}/REPLICABILITY.md`) giving branch @ commit,
-  results path and GCS cells. **Never delete a branch they point to** (`column-replication`,
-  `cross-worker-col-comms`).
+- **What agents may commit (user directive, 2026-12-21):** results, paper changes and new code written for an
+  experiment (run scripts, generators, microbenchmarks) commit without asking, when the agent judges them ready.
+  Paper changes = generated bodies, figures and agent-added floats, never the user's prose or captions ("Never
+  change the user's paper text" below). Changes to existing code need the user's approval before committing.
+  Existing code = any already-committed source file: library (`yggdrasil_decision_forests/`, `examples/`), harness,
+  run scripts and generators alike. Deleting committed files and editing CLAUDE.md or memory also need approval.
+  Stage only your own changes, never another session's (`git add <path>`, never `-A` or `.`).
+- **Study results live on their branch (2026-10-29, narrowed 2026-12-21):** results that require library code
+  changes commit on the study branch, with that code and their generators. Other results commit on `main`.
+  `main` holds merged code, paper snapshots and the `REPLICABILITY.md` files
+  (`benchmarks/src/{distributed_spo_gbt,spaa27_experiments}/REPLICABILITY.md`) giving branch @ commit, results path and GCS cells.
+  **Never delete a branch they point to** (`column-replication`, `cross-worker-col-comms`).
 - **Paper sources always land in the local repo (2026-10-26):** raw cells, generator and `_body.tex`, even
   when made over ssh; copy them back in the same session. An Overleaf body is not a copy.
 - **No table or section numbers in names (user directive, 2026-11-04):** result dirs, files, profile names and docs
