@@ -664,9 +664,11 @@ def datapath(c):
             f.text(xr + 0.15, y, f"= {kind}", "w", "ink", "s", True)
         y -= RP
     if tally:
-        kinds = "".join(AVX2_ROWS) + AVX2_OVERHEAD
+        search_only = c.get("search_only")            # leave out call, dispatch and index check, here and in the scalar panel
+        kinds = "".join(AVX2_ROWS) + ("" if search_only else AVX2_OVERHEAD)
         f.footer_y = y + RP - H / 2 - 0.5
-        tally_footer(f, f.footer_y, kinds, "instructions = 15 in the rows above + 14 (call, kernel dispatch, index check)", c)
+        tally_footer(f, f.footer_y, kinds, "instructions = 1 broadcast + 6 in pass 1 + 5 in pass 2 + 3 for the bin" if search_only else
+                     "instructions = 15 in the rows above + 14 (call, kernel dispatch, index check)", c)
     return f
 
 
@@ -696,7 +698,6 @@ def trace_and_instructions(c, footer_y):
         f.rect(cols["bar"] + lo * u, y - 0.1, (hi - lo) * u, 0.2, c["bar"] if k < 6 else c["bar_end"], None, 0.5, 0.4)
         if k == 6:
             f.lane((cols["num"] + cols["ok"]) / 2 + 0.1, y, 1.75, 0.4, c["result"], "bin 26", "s", True)
-            f.text(cols["cnt"], y, str(len(SCALAR_OVERHEAD)), "c", "ink", "s", True)
             break
         i, ge = PROBES[k]
         f.line([(cols["bar"] + i * u, y - 0.16), (cols["bar"] + i * u, y + 0.16)], "ink", 0.8)
@@ -724,8 +725,8 @@ def trace_and_instructions(c, footer_y):
             squares(f, x0 + 1.88, yy, k, c)
             f.text(x0 + 2.17, yy, name, "w", "g700", "xs", False, True)
         y -= lp * (len(ins) + 1) + gap
-    kinds = "".join(SCALAR_ITER[ge] for _, ge in PROBES) + SCALAR_OVERHEAD
-    tally_footer(f, footer_y, kinds, join("instructions = 3 ", TIMES, " 7 + 3 ", TIMES, " 11 + 15 outside the loop"), c)
+    kinds = "".join(SCALAR_ITER[ge] for _, ge in PROBES)
+    tally_footer(f, footer_y, kinds, join("instructions = 3 ", TIMES, " 7 + 3 ", TIMES, " 11"), c)
     return f
 
 
@@ -783,7 +784,7 @@ def shifted(fig, dx):
 
 def combined(c, gap=0.5):
     """Both panels as one two-column figure: shared x and bin vector on top, tallies on one line."""
-    pal = dict(c, show_x=False)
+    pal = dict(c, show_x=False, search_only=True)
     simd = datapath(pal)
     f = trace_and_instructions(pal, simd.footer_y)
     right = max(it[1] + it[3] for it in f.items if it[0] == "rect")
