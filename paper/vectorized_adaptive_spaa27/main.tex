@@ -367,18 +367,25 @@ There are two directions : applyProjection (deeper trees) and EvalProjection
 \subsection{Vectorization of Histogram Filling}
 \label{v2:method:vectorization}
 
+As discussed above, \emph{Random Histograms}' algorithmic complexity suggest they must scale much better to big datasets, however, they lack a comparable vector implementation, and so underperforms \emph{Exact}, in all but the largest data (Figure~\ref{fig:proportion_of_time_random_avx_exact}, Table~\ref{tab:train-time-gbt-depth6}. 
+
+YDF assigns each value to its bin with \texttt{std::upper\_bound} (Listing~\ref{lst:binary-search}, Figure~\ref{fig:vectorization-illustration} left). With $k=64$ thresholds the search takes $\log_2 k = 6$ steps. Each step loads one threshold, compares it with $x$ and branches on the result, and which threshold it loads depends on the outcome of the step before. The six steps therefore form a chain that the processor must either wait for or guess, and the outcome it guesses depends on the data. In the compiled binary a step executes 7 instructions when the search moves left and 11 when it moves right, so the six steps of our example execute 54 instructions, and the whole lookup 69.
+% TODO measure: With randomly drawn thresholds, X\% of these branches are mispredicted.
+
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/method/vectorization/binary_vs_simd_search.pdf}
 \caption{Mapping sample points to histograms using binary search (left) and our vectorized AVX2 implementation (right).}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+AVX2 version shown for clarify - narrower vectors make the illustration clearer. AVX-512 version is equivalent.
 \label{fig:vectorization-illustration}
 \Description{Illustration of mapping sample points to histograms using binary search (default, left) and our vectorized implementation (right).}
 \end{figure*}
 
-\TODO{add pseudocode}. Explain the below there
-
-\noindent\begin{minipage}{\linewidth} % minipages keep each block on one page
-\begin{lstlisting}[style=boxed, caption={Binary search (\texttt{std::upper\_bound}).}, label={lst:binary-search}]
+\begin{figure*}[!t] % the two listings side by side, as a float so no column is left short
+\begin{minipage}[t]{\columnwidth}
+\begin{lstlisting}[style=boxed, caption={\texttt{std::upper\_bound} Binary search Pseudocode.}, label={lst:binary-search}]
 start = 0,  count = k
 while count > 0:
     step = count / 2
@@ -388,10 +395,8 @@ while count > 0:
     else: count = step          // go left
 return start - 1
 \end{lstlisting}
-\end{minipage}
-
-\vfil\penalty0\vfilneg % if the column breaks here, leave the slack at its bottom
-\noindent\begin{minipage}{\linewidth}
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}
 \begin{lstlisting}[style=boxed, caption={Our two-level AVX2 lookup ($w=8$, $k=64$).}, label={lst:avx2-lookup}]
 __m256 vx = _mm256_set1_ps(x);
 __m256 ge = _mm256_cmp_ps(vx,
@@ -403,11 +408,25 @@ ge = _mm256_cmp_ps(vx,
 int j = _mm_popcnt_u32(_mm256_movemask_ps(ge));
 return 8*K + j - 1;
 \end{lstlisting}
-\end{minipage}\medskip
+\end{minipage}
+\end{figure*}
 
 We replace the search by two levels of SIMD comparisons (Figure~\ref{fig:vectorization-illustration} right). With $w$ lanes, $w=8$ for AVX2 and $w=16$ for AVX-512, we use $k=w^2$ bins. Once per histogram we copy the sorted thresholds $T[0,k)$ into an aligned array and build a coarse table $C[0,w)$ of the last threshold of each group of $w$ bins, $C[g]=T[w(g+1)-1]$. For each value $x$, one broadcast, one compare against $C$ and one \texttt{popcnt} give $K$, the number of groups whose thresholds are all at most $x$, i.e.\ the group containing $x$. A second compare against the $w$ thresholds of group $K$ and a second \texttt{popcnt} give the count $j$ of thresholds at most $x$ within it, and the bin is $wK+j-1$, or $-1$ if $x$ lies below every threshold. If $K=w$ the value belongs to the last bin.
 
-The lookup is seven vector and bit-count instructions on AVX2 and five on AVX-512, whose compares write a mask register directly, with no data-dependent branch. Thresholds are drawn, sorted and used exactly as before, and the lookup returns the same index as \texttt{std::upper\_bound} for every input (verified using debug build asserts). The kernel is selected at runtime based on CPU and bin count with a scalar fallback. This also applies to axis-aligned histograms. The two widths cost different amounts because though the lookup costs the same, the $O(k)$ per-projection work is four times larger with 256 bins, so AVX-512 wins only where $n$ is large relative to $k$ and loses in deep trees (Figure~\ref{fig:AVX-512-slower}). Trees are bit-identical to the original.
+Listing~\ref{lst:avx2-lookup} replaces the six steps by two. Its compiled AVX2 kernel is 15 instructions. Five do the work: one broadcast, two vector compares with their loads folded in, and two \texttt{popcnt}. The other ten move the two compare masks to integer registers, compute $wK+j-1$ and test $K<w$. With the function call, the kernel selection and the index check around it, a lookup executes 29 instructions where \texttt{std::upper\_bound} executes 69 (Figure~\ref{fig:vectorization-illustration}). It makes 2 threshold compares instead of 6 and takes 5 conditional branches instead of 16, and the only ones that depend on the data are taken when $x$ falls outside the thresholds. The count is the same for every $x$ inside the thresholds, whereas the scalar count varies with the path. Instruction counts are not time, so Section~\ref{sec:dyn} measures the effect: on the natural datasets at depth 6, swapping only the binner makes training 1.2--1.8$\times$ faster with 64 bins and 1.3--2.2$\times$ with 256.
+
+The structure is cheap to build, which matters because SPO draws new thresholds for every projection at every node, and a histogram may serve as few as $\tau$ lookups (Section~\ref{v2:method:dynamic}). $k$-ary search~\cite{schlegel2009k} rearranges its keys into a linearized search tree, a reordering that pays off when one set of keys serves many queries. We keep the thresholds in sorted order and add only the coarse table, $w$ copies per histogram. Thresholds and table together occupy 288 bytes with AVX2 and 1088 bytes with AVX-512, and each lookup reads two aligned vectors.
+
+\paragraph{Design choices} One compare over $w$ lanes narrows the search by a factor of $w$, where a binary step narrows it by two. Two levels therefore resolve $k=w^2$ thresholds, 64 with AVX2 and 256 with AVX-512, for which binary search needs 6 and 8 steps. We stop at two levels: a single level needs $k/w$ compares per value, and a third raises $k$ to $w^3$, while the per-projection work of drawing, sorting and scanning the bins grows linearly with $k$. The two widths cost different amounts because though the lookup costs the same, the $O(k)$ per-projection work is four times larger with 256 bins, so AVX-512 wins only where $n$ is large relative to $k$ and loses in deep trees (Figure~\ref{fig:AVX-512-slower}).
+
+The lookup is exact. Because $T$ is sorted, each compare mask is a run of ones followed by zeros, so \texttt{popcnt} counts the entries at most $x$. Every threshold in the $K$ groups before group $K$ is at most $x$ and every threshold after it is larger, so $wK+j$ is the number of thresholds at most $x$, which is the position \texttt{std::upper\_bound} returns. This holds for duplicate thresholds as well. Thresholds are drawn and sorted as before, debug builds assert that the two indices agree on every lookup, and the trained trees are bit-identical.
+
+The lookup also does not depend on how the bins are chosen, only on their being sorted. It serves axis-aligned histograms and regression as well as sparse oblique classification, and any future binning rule in YDF can use it unchanged. The kernel is selected at run time from the CPU and the bin count, and any other bin count uses the scalar search. Both kernels are written with x86 intrinsics, so on other architectures such as ARM the binner falls back to the scalar search.
+
+% Replaced 2026-12-22 by the cost, setup and design-choices paragraphs above. Original text kept here:
+% The lookup is five vector and bit-count instructions on AVX2 and AVX-512, whose compares write a mask register directly, with only one predictable branch ($K<8$). Thresholds are drawn, sorted and used exactly as before, and the lookup returns the same index as \texttt{std::upper\_bound} for every input (verified using debug build asserts). The kernel is selected at runtime based on CPU and bin count with a scalar fallback. This also applies to axis-aligned histograms. The two widths cost different amounts because though the lookup costs the same, the $O(k)$ per-projection work is four times larger with 256 bins, so AVX-512 wins only where $n$ is large relative to $k$ and loses in deep trees (Figure~\ref{fig:AVX-512-slower}). Trees are bit-identical to the original.
+%
+% \textbf{our proposed method is independent of the method bins are chosen}--any future binning method in YDF can immediately use our optimized vectorized binning.
 
 \subsection{Dynamic Histogramming}
 \label{v2:method:dynamic}
