@@ -715,7 +715,7 @@ def trace_and_instructions(c, footer_y):
     for g, ins in SCALAR_GROUPS:
         cond = g == "go right"
         f.rect(x0, y - lp * (len(ins) + 1), x1 - x0, lp * (len(ins) + 1), "green50" if cond else "g100", None, 0.5, 2)
-        cap = join("only if x ", GE, " T: +", str(len(ins))) if cond else f"every probe: {len(ins)}"
+        cap = join("only if x ", GE, " T: +", str(len(ins))) if cond else f"every compare: {len(ins)}"
         f.text(x0 + 0.1, y - lp / 2, cap, "w", "green700" if cond else "g700", "xs", True)
         for j, (name, k) in enumerate(ins):
             yy = y - lp * (j + 1.5)
