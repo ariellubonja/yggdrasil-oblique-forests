@@ -94,3 +94,27 @@ bank = every tree node with >= 1,048,576 rows (HIGGS 21 nodes incl. the 11M root
   than the scalar binning. Test: rerun both banks at 1 thread (no contention) and compare the common nodes.
 - Real training starts all 48 trees at their roots together, closer to the full-size bank. The scalar e2e argmin at
   tau 300k (HIGGS, Epsilon, YouTube-8M) is consistent with a break-even of ~1-2M rows (hypothesis, untested).
+
+## Why the predicted speedup is below the measured one (2026-12-22)
+
+Predicted speedup over Exact at the break-even 1.12-1.23 vs measured 1.19-1.34 (finder saving 52-82 % of the measured one).
+Cause: the vectorized bank stops at `--max_node_rows` = 65,536 (largest bin mean ~60k rows), and `predict_e2e.Curve` holds the
+per-row cost flat above it. Nodes above the bank are 36-40 % of row-visits (Epsilon 20 %) and 53-61 % of the predicted saving
+(Epsilon 34-42 %). Exact is not flat there. HIGGS, ns per row: 15.8 at 60k (used for every larger node), 18.8 at 250k and 20.3 at
+1M (scalar run's Exact arm, bank to 4M), 31.2 at the 11M root (big-node bank). Same VQSort code in both builds: the two Exact
+arms agree within 0.96-1.02 at 1k-50k rows. `check_big_node_extrapolation.py` -> `big_node_extrapolation_check.csv`:
+
+| predicted / measured saving | flat above 60k | Exact from the 4M bank | + big-node bank from 1M |
+|---|---|---|---|
+| HIGGS 64 / 256 bins | 59 / 52 % | 79 / 72 % | 97 / 89 % |
+| SUSY | 66 / 62 % | 81 / 79 % | 89 / 90 % |
+| YouTube-8M | 74 / 68 % | 91 / 85 % | not run |
+| Epsilon | 82 / 75 % | 86 / 78 % | not run |
+
+- Not measured: the vectorized histogram above 60k rows (kept flat at ~9.2 ns/row). The scalar histogram is flat from 60k to 4M
+  rows (26.1 -> 26.5 ns/row, HIGGS). Test: rerun the vectorized arms with `--max_node_rows` at the root size.
+- Ruled out below 60k rows: savings outside the finder call. FindBestConditionOblique-level (exact - hist64) is 0.98-1.05 of
+  P x the EvaluateProjection-level difference (HIGGS, SUSY, 1k-50k rows).
+- Tree shape moves little: nodes per tree change <= 3 %, row-visits <= 1.3 % over tau 100-10000 (64 bins). No all-Exact dump.
+- Remainder (3-22 %): untested. The two Exact banks disagree on the same nodes (section above), which is the 4M vs big column gap.
+- The break-even itself is unaffected: it sits at 225-799 rows, inside the bank.

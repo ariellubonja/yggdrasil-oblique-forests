@@ -24,6 +24,7 @@ separately (Model 1). The FindBestConditionOblique level stays a cross-check.
 | `plot_predicted_vs_measured_speedup.py` | speedup over Exact vs tau: measured e2e and the curve predicted from EvaluateProjection costs, break-evens and best-tau shifts |
 | `plot_evaluateprojection_vs_findbestconditionoblique.py` | cost per node and histogram / Exact ratio by node size, both levels side by side, or `--eval_only` with the scalar runs |
 | `plot_breakeven_shift.py` | four views of how vectorization moves the break-even (crossover, cost per row, work share, break-even dots) |
+| `check_big_node_extrapolation.py` | predicted finder saving with Exact costs measured above the vectorized bank limit (65,536 rows) instead of the flat per-row extrapolation |
 
 Per-node CSVs (`finder_microbench_nodes_*.csv`) and the S2 node histograms are committed gzipped. The readers accept either form.
 The node dumper target is `//benchmarks/src/cc18_gbt_feature_study:dump_forest_nodes`.
