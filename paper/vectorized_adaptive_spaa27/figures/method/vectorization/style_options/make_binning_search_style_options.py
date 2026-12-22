@@ -588,18 +588,21 @@ def trace_table(c, footer_y=None):
     return f
 
 
-# Plain operation names for the SIMD rows. The intrinsics are in the paper's listing (v2:method:vectorization).
+# Plain operation names for the SIMD rows, with the intrinsic from the paper's AVX2 listing underneath.
 FRIENDLY = {"T": "boundaries T", "x": "broadcast x", "coarse": "load maxima", "mask": "compare with x",
             "bits": "mask to bits", "K": "count ones", "j": "count ones", "check": join("K ", LT, " 8 ?"),
             "fine": "load group K", "bin": join("8K + j ", MINUS, " 1")}
+INTRINSIC = {"x": "_mm256_set1_ps", "coarse": "_mm256_load_ps", "mask": "_mm256_cmp_ps", "bits": "_mm256_movemask_ps",
+             "K": "_mm_popcnt_u32", "fine": "_mm256_load_ps", "j": "_mm_popcnt_u32"}
 
 
 def datapath(c):
-    f, X0, P, W, H, RP, tally = Fig(), 2.4, 0.76, 0.72, 0.38, 0.51, c.get("tally")
+    f, X0, P, W, H, RP, tally = Fig(), 2.4, 0.76, 0.72, 0.38, 0.56 if c.get("friendly") else 0.51, c.get("tally")
     xc = [X0 + P * i + W / 2 for i in range(8)]
     xr = X0 + 7 * P + W
-    f.title("Two-level SIMD search (AVX2)", "register contents after each operation (maxima: last boundary of each group)"
-            if c.get("friendly") else "register contents after each instruction" + (" (C: the 8 group maxima)" if tally else ""))
+    f.text(0, 0, "Two-level SIMD search (AVX2)", "w", "g900", "m", True)
+    if not c.get("friendly"):
+        f.text(0, -0.38, "register contents after each instruction" + (" (C: the 8 group maxima)" if tally else ""), "w", "g700", "xs")
     show_x = c.get("show_x")
     if show_x:
         f.lane(xr + 0.55, -0.19, 1.15, 0.42, c["query"], "x = 11.7", "s", True)
@@ -607,7 +610,7 @@ def datapath(c):
     rows = ([("T[0..63]", "T")] if show_x else []) + ([("set1_ps(x)", "x"), ("load_ps(C)", "coarse"), ("cmp_ps(GE)", "mask"), ("movemask_ps", "bits"), ("popcnt", "K")]
             + ([("if (K < 8)", "check")] if tally else [])
             + [("load_ps(T+8K)", "fine"), ("cmp_ps(GE)", "mask"), ("movemask_ps", "bits"), ("popcnt", "j"), ("8K + j - 1", "bin")])
-    y, xs, bands = -1.05, xr + 0.95, c.get("bands")
+    y, xs, bands = -0.75 if c.get("friendly") else -1.05, xr + 0.95, c.get("bands")
     if bands:  # one pastel band per step: rows from the load up to the row before the next group
         yy, tops = y, {}
         for name, kind in rows:
@@ -625,7 +628,10 @@ def datapath(c):
                 f.line([(0, y + RP / 2 - 0.06), (xs + 0.55 if tally else xr, y + RP / 2 - 0.06)], "g300", 0.4)
             y -= 0.12
         if c.get("friendly"):
-            f.text(X0 - 0.15, y, FRIENDLY[kind], "e", "ink", "s")
+            real = INTRINSIC.get(kind)
+            f.text(X0 - 0.15, y + (0.1 if real else 0), FRIENDLY[kind], "e", "ink", "s")
+            if real:
+                f.text(X0 - 0.15, y - 0.14, code(real), "e", "g700", "t", False, True)
         else:
             f.text(X0 - 0.15, y, code(name), "e", "ink", "xs", False, True)
         if tally and kind != "T":
@@ -671,37 +677,37 @@ GLOSS_SCALAR = {"shr": "halve range", "vmovss": "load boundary", "vucomiss": "co
 
 def trace_and_instructions(c, footer_y):
     """Scalar panel: the six probes as a table (left), and what one probe executes (right)."""
-    f, yh = Fig(), -1.0
-    RH = (yh - 0.55 - 0.5 - footer_y) / 6.5          # rows stretch so the tally lands on footer_y
-    cols = {"n": 0.2, "bar": 0.5, "probe": 2.0, "val": 2.6, "ok": 3.3, "cnt": 4.0}
-    TW, BW = 4.3, 1.2
+    f, yh = Fig(), -0.7
+    RH = (yh - 0.22 - 0.5 - footer_y) / 7            # rows stretch so the tally lands on footer_y
+    cols = {"n": 0.2, "bar": 0.5, "num": 1.97, "val": 2.88, "ok": 3.58, "cnt": 4.28}
+    TW, BW = 4.62, 0.85
     u = BW / 64
-    f.title("Binary search", "6 probes, one after another")
-    for key, s in [("n", (r"\#", "#")), ("probe", "probe"), ("val", "value"), ("ok", join("x ", GE, " T ?")), ("cnt", "instr.")]:
+    f.text(0, 0, "Binary search", "w", "g900", "m", True)
+    for key, s in [("n", (r"\#", "#")), ("num", "bin number"), ("val", "value"), ("ok", join("x ", GE, " T ?")), ("cnt", "instr.")]:
         f.text(cols[key], yh, s, "c", "g700", "xs", True)
-    f.text(cols["bar"], yh, "candidates", "w", "g700", "xs", True)
+    f.text(cols["bar"], yh, "bins", "w", "g700", "xs", True)
     f.line([(0, yh + 0.22), (TW, yh + 0.22)], "ink", 0.7)
-    f.line([(0, yh - 0.22), (TW, yh - 0.22)], "ink", 0.4)
     for k in range(7):
-        y = yh - 0.55 - RH * k
+        y = yh - 0.22 - RH * (k + 0.5)
         if k % 2 == 0:
             f.rect(0, y - RH / 2, TW, RH, "g100", None, 0.5, 0)
         lo, hi = CAND[k]
         f.rect(cols["bar"], y - 0.06, BW, 0.12, "g300", None, 0.5, 0.5)
         f.rect(cols["bar"] + lo * u, y - 0.1, (hi - lo) * u, 0.2, c["bar"] if k < 6 else c["bar_end"], None, 0.5, 0.4)
         if k == 6:
-            f.lane((cols["probe"] + cols["ok"]) / 2 + 0.1, y, 1.75, 0.4, c["result"], "bin 26", "s", True)
+            f.lane((cols["num"] + cols["ok"]) / 2 + 0.1, y, 1.75, 0.4, c["result"], "bin 26", "s", True)
             f.text(cols["cnt"], y, str(len(SCALAR_OVERHEAD)), "c", "ink", "s", True)
             break
         i, ge = PROBES[k]
         f.line([(cols["bar"] + i * u, y - 0.16), (cols["bar"] + i * u, y + 0.16)], "ink", 0.8)
         f.text(cols["n"], y, str(k + 1), "c", "ink", "s", True)
-        f.text(cols["probe"], y, sub("T", i), "c", "ink", "s")
+        f.text(cols["num"], y, str(i), "c", "ink", "s")
         f.text(cols["val"], y, f"{T[i]:.1f}", "c", "ink", "s")
         f.lane(cols["ok"], y, 0.6, 0.32, c["yes"] if ge else c["no"], "yes" if ge else "no", "xs", True)
         f.text(cols["cnt"], y, str(len(SCALAR_ITER[ge])), "c", "ink", "s", True)
-    yb = yh - 0.55 - RH * 6 - RH / 2
+    yb = yh - 0.22 - RH * 7
     f.line([(0, yb), (TW, yb)], "ink", 0.7)
+    f.line([(0, yh - 0.22), (TW, yh - 0.22)], "ink", 0.4)   # after the rows, so their fill does not cover it
     # right: the instructions of one probe, grouped by when they run
     x0, x1, top, gap = TW + 0.3, TW + 3.45, yh + 0.22, 0.08
     lp = (top - yb - 2 * gap) / 14                    # 11 instructions + 3 captions
@@ -723,29 +729,44 @@ def trace_and_instructions(c, footer_y):
 
 
 def shared_header(f, width, c):
-    """Top centre: x, then the whole vector of 64 bin boundaries, marked with what each search reads."""
-    cw, y0, h = width / 64, 0.75, 0.56
-    f.lane(width / 2, y0 + h + 0.75, 1.15, 0.42, c["query"], "x = 11.7", "s", True)
-    f.text(0, y0 + h + 0.2, join(code("T[0..63]"), ""), "w", "ink", "xs", False, True)
-    f.text(1.25, y0 + h + 0.2, "64 sorted bin boundaries", "w", "g700", "xs")
+    """Top centre: x, then the bin boundaries, marked with what each search reads.
+
+    Upright values do not fit 64 cells: groups without a hit show first, dots, last. All probes stay visible."""
+    y0, h, dots = 0.95, 0.4, 0.55                     # dots = width of a "..." cell relative to a value cell
+    cells = [i for g in range(8) for i in (range(8 * g, 8 * g + 8) if g == 3 else (8 * g, None, 8 * g + 7))]
+    cw = width / sum(dots if i is None else 1 for i in cells)
     step1, step2 = c["bands"]
-    for i in range(64):
-        fill = step1 if i % 8 == 7 else (step2 if 24 <= i < 32 else "white")
-        f.rect(i * cw, y0, cw, h, fill, "g300", 0.3, 0)
-        f.text(i * cw + cw / 2, y0 + 0.05, f"{T[i]:.1f}", "w", "ink" if fill != "white" else "g700", "xs", False, False, 90)
-    for g in range(9):
-        f.line([(g * 8 * cw, y0 - 0.05), (g * 8 * cw, y0 + h + 0.05)], "g700", 0.6)
-    f.rect(26 * cw, y0, cw, h, step2, "yellow", 1.2, 0)
-    f.text(26 * cw + cw / 2, y0 + 0.05, f"{T[26]:.1f}", "w", "ink", "xs", True, False, 90)
+    f.lane(width / 2, y0 + h + 0.8, 2.6, 0.42, c["query"], "Search for x = 11.7", "s", True)
+    x, mid, edges = 0, {}, [0]
+    for i in cells:
+        w = cw * (dots if i is None else 1)
+        fill = "white" if i is None else step1 if i % 8 == 7 else step2 if 24 <= i < 32 else "white"
+        f.rect(x, y0, w, h, fill, "g300", 0.3, 0)
+        if i is None:
+            f.text(x + w / 2, y0 + h / 2, (r"\ldots", "…"), "c", "g700", "s")
+        else:
+            mid[i] = x + w / 2
+            if i != 26:
+                f.text(mid[i], y0 + h / 2, f"{T[i]:.1f}", "c", "ink" if fill != "white" else "g700", "s")
+        x += w
+        if i is not None and i % 8 == 7:
+            edges.append(x)
+    for e in edges:
+        f.line([(e, y0 - 0.05), (e, y0 + h + 0.05)], "g700", 0.6)
+    f.rect(mid[26] - cw / 2, y0, cw, h, step2, "yellow", 1.2, 0)
+    f.text(mid[26], y0 + h / 2, f"{T[26]:.1f}", "c", "ink", "s", True)
+    yl, yc = y0 + h + 0.24, y0 - 0.24
+    f.text(0, yl, join("64 sorted bin boundaries ", (rf"\ {{\ttfamily\fontsize{{{PT['xs']}}}{{{PT['s']}}}\selectfont T[0..63]}}",
+           f' <tspan font-family="Roboto Mono, Menlo, monospace" font-size="{PT["xs"] * PT2PX:.1f}">T[0..63]</tspan>')), "w", "ink", "s")
     for k, (i, ge) in enumerate(PROBES):
-        f.badge(i * cw + cw / 2, y0 + h + 0.2, k + 1, c["yes"][0] if ge else "red", 0.115, "t")
+        f.badge(mid[i], yc, k + 1, c["yes"][0] if ge else "red", 0.125, "t")
+    f.text(mid[16] - 0.35, yc, "Binary search compares:", "e", "ink", "s")   # ends just before the leftmost circle
     xr = width
     for label, col in [("SIMD step 2", step2), ("SIMD step 1", step1)]:
-        f.text(xr, y0 + h + 0.2, label, "e", "g700", "xs")
+        f.text(xr, yl, label, "e", "g700", "xs")
         xr -= 0.1 * len(label) + 0.12
-        f.rect(xr - 0.16, y0 + h + 0.12, 0.16, 0.16, col, "g300", 0.3, 0.4)
+        f.rect(xr - 0.16, yl - 0.08, 0.16, 0.16, col, "g300", 0.3, 0.4)
         xr -= 0.45
-    f.text(xr, y0 + h + 0.2, "circles 1 to 6: binary search probes", "e", "g700", "xs")
 
 
 def shifted(fig, dx):
