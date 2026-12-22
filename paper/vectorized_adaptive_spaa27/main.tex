@@ -48,6 +48,18 @@
   numbers=none,
 }
 
+% Framed, numbered code block for the bin lookup listings
+\lstdefinestyle{boxed}{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible, keepspaces=true,
+  morecomment={[l]{//}}, commentstyle=\color{gray}\itshape,
+  morekeywords={while,if,else,return,int,__m256}, keywordstyle=\color{blue!60!black}\bfseries,
+  frame=single, framerule=0.6pt, rulecolor=\color{black!55}, backgroundcolor=\color{black!4},
+  framesep=4pt, framexleftmargin=14pt, xleftmargin=19pt, xrightmargin=5pt,
+  numbers=left, numberstyle=\scriptsize\color{gray}, numbersep=7pt,
+  captionpos=t, abovecaptionskip=2pt, belowcaptionskip=4pt,
+}
+
 % Match inline code font \texttt{} to lstlisting
 \newcommand{\code}[1]{\texttt{\small #1}}
 
@@ -366,8 +378,7 @@ There are two directions : applyProjection (deeper trees) and EvalProjection
 \TODO{add pseudocode}. Explain the below there
 
 \noindent\begin{minipage}{\linewidth} % minipages keep each block on one page
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, morecomment={[l]{//}}, commentstyle=\itshape]
-// Binary search (std::upper_bound)
+\begin{lstlisting}[style=boxed, caption={Binary search (\texttt{std::upper\_bound}).}, label={lst:binary-search}]
 start = 0,  count = k
 while count > 0:
     step = count / 2
@@ -381,8 +392,7 @@ return start - 1
 
 \vfil\penalty0\vfilneg % if the column breaks here, leave the slack at its bottom
 \noindent\begin{minipage}{\linewidth}
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, morecomment={[l]{//}}, commentstyle=\itshape]
-// Ours, AVX2: w = 8 lanes, k = 64 bins
+\begin{lstlisting}[style=boxed, caption={Our two-level AVX2 lookup ($w=8$, $k=64$).}, label={lst:avx2-lookup}]
 __m256 vx = _mm256_set1_ps(x);
 __m256 ge = _mm256_cmp_ps(vx,
     _mm256_load_ps(C), _CMP_GE_OQ);
@@ -393,7 +403,7 @@ ge = _mm256_cmp_ps(vx,
 int j = _mm_popcnt_u32(_mm256_movemask_ps(ge));
 return 8*K + j - 1;
 \end{lstlisting}
-\end{minipage}
+\end{minipage}\medskip
 
 We replace the search by two levels of SIMD comparisons (Figure~\ref{fig:vectorization-illustration} right). With $w$ lanes, $w=8$ for AVX2 and $w=16$ for AVX-512, we use $k=w^2$ bins. Once per histogram we copy the sorted thresholds $T[0,k)$ into an aligned array and build a coarse table $C[0,w)$ of the last threshold of each group of $w$ bins, $C[g]=T[w(g+1)-1]$. For each value $x$, one broadcast, one compare against $C$ and one \texttt{popcnt} give $K$, the number of groups whose thresholds are all at most $x$, i.e.\ the group containing $x$. A second compare against the $w$ thresholds of group $K$ and a second \texttt{popcnt} give the count $j$ of thresholds at most $x$ within it, and the bin is $wK+j-1$, or $-1$ if $x$ lies below every threshold. If $K=w$ the value belongs to the last bin.
 
