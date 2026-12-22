@@ -403,22 +403,6 @@ return 8*K + j - 1;
 \end{lstlisting}
 \end{minipage}
 
-% \begin{figure}[t]
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, morecomment={[l]{//}}, commentstyle=\itshape]
-// Setup T[0..k) once per projection
-for g in 0..w-1: C[g] = T[w*(g+1) - 1]  // last of group g
-
-// Lookup per value x: largest threshold <= x, or -1
-vx = broadcast(x)
-K  = popcnt(mask(vx >= C[0..w)))        // group of x
-if K == w: return k - 1                 // above all
-j  = popcnt(mask(vx >= T[w*K .. w*K+w)))  // in group K
-return w*K + j - 1
-\end{lstlisting}\label{v2:lst:binsearch}
-% \caption{Two-level SIMD bin lookup. One vector compare and popcount select the group of $w$ bins, a second pair selects the bin. $w=8$ on AVX2 (64 bins) and $w=16$ on AVX-512 (256 bins).}
-% \Description{Pseudocode of the two-level SIMD bin lookup.}
-% \end{figure}
-
 We replace the search by two levels of SIMD comparisons (Figure~\ref{fig:vectorization-illustration} right). With $w$ lanes, $w=8$ for AVX2 and $w=16$ for AVX-512, we use $k=w^2$ bins. Once per histogram we copy the sorted thresholds $T[0,k)$ into an aligned array and build a coarse table $C[0,w)$ of the last threshold of each group of $w$ bins, $C[g]=T[w(g+1)-1]$. For each value $x$, one broadcast, one compare against $C$ and one \texttt{popcnt} give $K$, the number of groups whose thresholds are all at most $x$, i.e.\ the group containing $x$. A second compare against the $w$ thresholds of group $K$ and a second \texttt{popcnt} give the count $j$ of thresholds at most $x$ within it, and the bin is $wK+j-1$, or $-1$ if $x$ lies below every threshold. If $K=w$ the value belongs to the last bin.
 
 The lookup is seven vector and bit-count instructions on AVX2 and five on AVX-512, whose compares write a mask register directly, with no data-dependent branch. Thresholds are drawn, sorted and used exactly as before, and the lookup returns the same index as \texttt{std::upper\_bound} for every input (verified using debug build asserts). The kernel is selected at runtime based on CPU and bin count with a scalar fallback. This also applies to axis-aligned histograms. The two widths cost different amounts because though the lookup costs the same, the $O(k)$ per-projection work is four times larger with 256 bins, so AVX-512 wins only where $n$ is large relative to $k$ and loses in deep trees (Figure~\ref{fig:AVX-512-slower}). Trees are bit-identical to the original.
