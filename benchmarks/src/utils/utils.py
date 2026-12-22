@@ -35,7 +35,7 @@ def get_base_parser():
     parser.add_argument("--tree_depth", type=int, default=-1)
     parser.add_argument("--num_threads", type=int, default=1)
     parser.add_argument("--num_trees", type=int, default=1)
-    parser.add_argument("--projection_density_factor", type=int)
+    parser.add_argument("--projection_density_factor", type=float)
     parser.add_argument("--max_num_projections", type=int)
     parser.add_argument("--num_projections_exponent", type=float,
                         help="Harness --num_projections_exponent (P = ceil(F^exp)). Default None = "

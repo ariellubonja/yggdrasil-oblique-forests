@@ -575,8 +575,10 @@ if __name__ == "__main__":
     cmd = ["./bazel-bin/examples/train_oblique_forest",
            f"--num_trees={a.num_trees}",
            f"--feature_split_type={a.feature_split_type}",
-           "--compute_oob_performances=false",
-           f"--histogram_num_bins={a.histogram_num_bins}"]
+           "--compute_oob_performances=false"]
+    # The harness refuses flags with no effect: bins only for histogram types, shrinkage only for GBT.
+    if a.numerical_split_type != "Exact":
+        cmd.append(f"--histogram_num_bins={a.histogram_num_bins}")
     
     if a.dynamic_split_threshold is not None:
         cmd.append(f"--dynamic_split_threshold={a.dynamic_split_threshold}")
@@ -592,7 +594,7 @@ if __name__ == "__main__":
         cmd.append(f"--tree_depth={a.tree_depth}")
     if a.ensemble_method is not None:
         cmd.append(f"--ensemble_method={a.ensemble_method}")
-    if a.shrinkage is not None:
+    if a.shrinkage is not None and a.ensemble_method == "Boosting":
         cmd.append(f"--shrinkage={a.shrinkage}")
 
     # C++ --use_gpu flag is commented out until hybrid CPU-GPU offloading is
