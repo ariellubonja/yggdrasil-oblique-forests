@@ -357,8 +357,8 @@ There are two directions : applyProjection (deeper trees) and EvalProjection
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=\textwidth]{figures/method/vectorization/binary_vs_simd_search.pdf}
-\caption{Mapping sample points to histograms using binary search (left) and our vectorized AVX2 implementation (right).}
+\includegraphics[width=\textwidth]{figures/method/vectorization/binary_vs_avx512_search.pdf}
+\caption{Mapping sample points to histograms using binary search (left) and our vectorized AVX-512 implementation (right).}
 \label{fig:vectorization-illustration}
 \Description{Illustration of mapping sample points to histograms using binary search (default, left) and our vectorized implementation (right).}
 \end{figure*}
@@ -382,16 +382,14 @@ return start - 1
 \vfil\penalty0\vfilneg % if the column breaks here, leave the slack at its bottom
 \noindent\begin{minipage}{\linewidth}
 \begin{lstlisting}[basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, morecomment={[l]{//}}, commentstyle=\itshape]
-// Ours, AVX2: w = 8 lanes, k = 64 bins
-__m256 vx = _mm256_set1_ps(x);
-__m256 ge = _mm256_cmp_ps(vx,
-    _mm256_load_ps(C), _CMP_GE_OQ);
-int K = _mm_popcnt_u32(_mm256_movemask_ps(ge));
-if (K >= 8) return 63;
-ge = _mm256_cmp_ps(vx,
-    _mm256_load_ps(T + 8*K), _CMP_GE_OQ);
-int j = _mm_popcnt_u32(_mm256_movemask_ps(ge));
-return 8*K + j - 1;
+// Ours, AVX-512: w = 16 lanes, k = 256 bins
+__m512 vx = _mm512_set1_ps(x);
+int K = _mm_popcnt_u32(_mm512_cmp_ps_mask(
+    vx, _mm512_load_ps(C), _CMP_GE_OQ));
+if (K >= 16) return 255;
+int j = _mm_popcnt_u32(_mm512_cmp_ps_mask(
+    vx, _mm512_load_ps(T + 16*K), _CMP_GE_OQ));
+return 16*K + j - 1;
 \end{lstlisting}
 \end{minipage}
 
