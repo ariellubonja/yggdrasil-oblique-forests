@@ -600,7 +600,7 @@ def datapath(c):
     f, X0, P, W, H, RP, tally = Fig(), 2.4, 0.76, 0.72, 0.38, 0.56 if c.get("friendly") else 0.51, c.get("tally")
     xc = [X0 + P * i + W / 2 for i in range(8)]
     xr = X0 + 7 * P + W
-    f.text(0, 0, "Two-level SIMD search (AVX2)", "w", "g900", "m", True)
+    f.text(0, 0, "Two-pass SIMD search (AVX2)", "w", "g900", "m", True)
     if not c.get("friendly"):
         f.text(0, -0.38, "register contents after each instruction" + (" (C: the 8 group maxima)" if tally else ""), "w", "g700", "xs")
     show_x = c.get("show_x")
@@ -763,7 +763,7 @@ def shared_header(f, width, c):
         f.badge(mid[i], yc, k + 1, c["yes"][0] if ge else "red", 0.125, "t")
     f.text(mid[16] - 0.35, yc, "Binary search compares:", "e", "ink", "s")   # ends just before the leftmost circle
     xr = width
-    for label, col in [("SIMD step 2", step2), ("SIMD step 1", step1)]:
+    for label, col in [("SIMD pass 2", step2), ("SIMD pass 1", step1)]:
         f.text(xr, yl, label, "e", "g700", "xs")
         xr -= 0.1 * len(label) + 0.12
         f.rect(xr - 0.16, yl - 0.08, 0.16, 0.16, col, "g300", 0.3, 0.4)
