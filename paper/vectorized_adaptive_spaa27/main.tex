@@ -372,6 +372,37 @@ There are two directions : applyProjection (deeper trees) and EvalProjection
 \end{figure*}
 
 \TODO{add pseudocode}. Explain the below there
+
+\noindent\begin{minipage}{\linewidth} % minipages keep each block on one page
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, morecomment={[l]{//}}, commentstyle=\itshape]
+// Binary search (std::upper_bound)
+start = 0,  count = k
+while count > 0:
+    step = count / 2
+    if x >= T[start + step]:    // go right
+        start += step + 1
+        count -= step + 1
+    else: count = step          // go left
+return start - 1
+\end{lstlisting}
+\end{minipage}
+
+\vfil\penalty0\vfilneg % if the column breaks here, leave the slack at its bottom
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, morecomment={[l]{//}}, commentstyle=\itshape]
+// Ours, AVX2: w = 8 lanes, k = 64 bins
+__m256 vx = _mm256_set1_ps(x);
+__m256 ge = _mm256_cmp_ps(vx,
+    _mm256_load_ps(C), _CMP_GE_OQ);
+int K = _mm_popcnt_u32(_mm256_movemask_ps(ge));
+if (K >= 8) return 63;
+ge = _mm256_cmp_ps(vx,
+    _mm256_load_ps(T + 8*K), _CMP_GE_OQ);
+int j = _mm_popcnt_u32(_mm256_movemask_ps(ge));
+return 8*K + j - 1;
+\end{lstlisting}
+\end{minipage}
+
 % \begin{figure}[t]
 \begin{lstlisting}[basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, morecomment={[l]{//}}, commentstyle=\itshape]
 // Setup T[0..k) once per projection
