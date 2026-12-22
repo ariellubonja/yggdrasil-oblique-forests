@@ -532,6 +532,8 @@ def tally_footer(f, y, kinds, formula, c):
     f.text(0.62, y - 0.03, formula, "w", "g700", "s")
     for xs, k, one, many in [(0.0, "c", "compare", "compares"), (1.5, "b", "conditional branch", "conditional branches"),
                              (4.3, "o", "other", "other")]:
+        if k == "o" and c.get("search_only"):             # paper figure: only the total, compares and branches
+            continue
         n = kinds.count(k)
         label = f"{n} {one if n == 1 else many}"
         squares(f, xs, y - 0.45, k, c)
