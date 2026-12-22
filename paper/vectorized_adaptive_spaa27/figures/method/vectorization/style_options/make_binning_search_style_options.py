@@ -709,19 +709,20 @@ def trace_and_instructions(c, footer_y):
     f.line([(0, yb), (TW, yb)], "ink", 0.7)
     f.line([(0, yh - 0.22), (TW, yh - 0.22)], "ink", 0.4)   # after the rows, so their fill does not cover it
     # right: the instructions of one probe, grouped by when they run
-    x0, x1, top, gap = TW + 0.3, TW + 3.45, yh + 0.22, 0.08
+    x0, x1, top, gap = TW + 0.3, TW + 3.95, yh + 0.22, 0.08
     lp = (top - yb - 2 * gap) / 14                    # 11 instructions + 3 captions
     y = top
     for g, ins in SCALAR_GROUPS:
         cond = g == "go right"
         f.rect(x0, y - lp * (len(ins) + 1), x1 - x0, lp * (len(ins) + 1), "green50" if cond else "g100", None, 0.5, 2)
-        cap = join("only if x ", GE, " T: +", str(len(ins))) if cond else f"every compare: {len(ins)}"
+        cap = {"compare": f"for every compare: {len(ins)} initial instr.", "go right": join("only if x ", GE, f" T: {len(ins)} more instr."),
+               "loop": f"then {len(ins)} final instructions"}[g]
         f.text(x0 + 0.1, y - lp / 2, cap, "w", "green700" if cond else "g700", "xs", True)
         for j, (name, k) in enumerate(ins):
             yy = y - lp * (j + 1.5)
-            f.text(x0 + 1.28, yy, name, "e", "ink", "xs", False, True)
-            f.text(x0 + 1.38, yy, GLOSS_SCALAR[name], "w", "g700", "xs")
-            squares(f, x1 - 0.28, yy, k, c)
+            f.text(x0 + 1.75, yy, GLOSS_SCALAR[name], "e", "ink", "xs")
+            squares(f, x0 + 1.88, yy, k, c)
+            f.text(x0 + 2.17, yy, name, "w", "g700", "xs", False, True)
         y -= lp * (len(ins) + 1) + gap
     kinds = "".join(SCALAR_ITER[ge] for _, ge in PROBES) + SCALAR_OVERHEAD
     tally_footer(f, footer_y, kinds, join("instructions = 3 ", TIMES, " 7 + 3 ", TIMES, " 11 + 15 outside the loop"), c)
