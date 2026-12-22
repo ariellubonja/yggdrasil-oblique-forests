@@ -478,7 +478,7 @@ PAL_PURPLE = dict(bar="p600", bar_end="p800", yes=("p600", None, "white"), no=("
                   off=("white", "p300", "p300"), cnt=("p50", "p600", "p800"), badge="p600", lane_pass=NEUT, lane_stop=NEUT)
 PAL_GOOGLE = dict(bar="blue", bar_end="yellow", yes=("green", None, "white"), no=("red50", "red", "red700"),
                   result=("yellow", None, "g900"), query=("blue50", "blue", "blue700"), on=("green", None, "white"),
-                  off=("g100", "g300", "g500"), cnt=("white", "yellow", "g900"), badge="blue", bands=("blue50", "yellow50"), show_x=True, gloss=True,
+                  off=("g100", "g300", "g500"), cnt=("white", "yellow", "g900"), badge="blue", bands=("blue50", "yellow50"), show_x=True, friendly=True,
                   lane_pass=("green50", "green", "green700"), lane_stop=("red50", "red", "red700"), tally=("blue", "red"))
 
 
@@ -588,24 +588,25 @@ def trace_table(c, footer_y=None):
     return f
 
 
-GLOSS = {"T": "sorted boundaries", "x": "broadcast x", "coarse": "load group maxima", "mask": "compare 8 lanes",
-         "bits": "mask to bits", "K": "count ones", "c": "count ones", "check": "range check",
-         "fine": "load group K", "bin": "bin index"}
+# Plain operation names for the SIMD rows. The intrinsics are in the paper's listing (v2:method:vectorization).
+FRIENDLY = {"T": "boundaries T", "x": "broadcast x", "coarse": "load maxima", "mask": "compare with x",
+            "bits": "mask to bits", "K": "count ones", "j": "count ones", "check": join("K ", LT, " 8 ?"),
+            "fine": "load group K", "bin": join("8K + j ", MINUS, " 1")}
 
 
 def datapath(c):
     f, X0, P, W, H, RP, tally = Fig(), 2.4, 0.76, 0.72, 0.38, 0.51, c.get("tally")
     xc = [X0 + P * i + W / 2 for i in range(8)]
     xr = X0 + 7 * P + W
-    f.title("Two-level SIMD search (AVX2)", "register contents after each instruction"
-            + (" (C: the 8 group maxima)" if tally else ""))
+    f.title("Two-level SIMD search (AVX2)", "register contents after each operation (maxima: last boundary of each group)"
+            if c.get("friendly") else "register contents after each instruction" + (" (C: the 8 group maxima)" if tally else ""))
     show_x = c.get("show_x")
     if show_x:
         f.lane(xr + 0.55, -0.19, 1.15, 0.42, c["query"], "x = 11.7", "s", True)
     instr = ([""] if show_x else []) + AVX2_ROWS
     rows = ([("T[0..63]", "T")] if show_x else []) + ([("set1_ps(x)", "x"), ("load_ps(C)", "coarse"), ("cmp_ps(GE)", "mask"), ("movemask_ps", "bits"), ("popcnt", "K")]
             + ([("if (K < 8)", "check")] if tally else [])
-            + [("load_ps(T+8K)", "fine"), ("cmp_ps(GE)", "mask"), ("movemask_ps", "bits"), ("popcnt", "c"), ("8K + c - 1", "bin")])
+            + [("load_ps(T+8K)", "fine"), ("cmp_ps(GE)", "mask"), ("movemask_ps", "bits"), ("popcnt", "j"), ("8K + j - 1", "bin")])
     y, xs, bands = -1.05, xr + 0.95, c.get("bands")
     if bands:  # one pastel band per step: rows from the load up to the row before the next group
         yy, tops = y, {}
@@ -623,9 +624,8 @@ def datapath(c):
             if not bands:
                 f.line([(0, y + RP / 2 - 0.06), (xs + 0.55 if tally else xr, y + RP / 2 - 0.06)], "g300", 0.4)
             y -= 0.12
-        if c.get("gloss"):  # instruction name, with what it does underneath
-            f.text(X0 - 0.15, y + 0.1, code(name), "e", "ink", "xs", False, True)
-            f.text(X0 - 0.15, y - 0.12, GLOSS[kind], "e", "g700", "xs")
+        if c.get("friendly"):
+            f.text(X0 - 0.15, y, FRIENDLY[kind], "e", "ink", "s")
         else:
             f.text(X0 - 0.15, y, code(name), "e", "ink", "xs", False, True)
         if tally and kind != "T":
@@ -653,7 +653,7 @@ def datapath(c):
             f.lane((xc[5] + xc[7]) / 2, y, 2 * P + W, H, NEUT, "0b00000111", "s")
         elif kind == "check":
             f.lane(xc[7], y, W, 0.32, c["yes"], "yes", "xs", True)
-        elif kind in ("K", "c", "bin"):
+        elif kind in ("K", "j", "bin"):
             f.lane(xc[7], y, W, H, c["result"] if kind == "bin" else c["cnt"], "26" if kind == "bin" else "3", "s", True)
             f.text(xr + 0.15, y, f"= {kind}", "w", "ink", "s", True)
         y -= RP
