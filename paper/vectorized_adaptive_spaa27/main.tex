@@ -372,7 +372,7 @@ The best current method, \emph{Exact}, already uses the highly optimized Highway
 As discussed above, \emph{Random Histograms}' algorithmic complexity suggest they must scale much better to big datasets, however, they lack a comparable vector implementation, and so underperforms \emph{Exact}, in all but the largest data (Figure~\ref{fig:proportion_of_time_random_avx_exact}, Table~\ref{tab:train-time-gbt-depth6}. 
 
 YDF assigns each value to its bin with \texttt{std::upper\_bound} binary search (Listing~\ref{lst:binary-search}, Figure~\ref{fig:vectorization-illustration} left). With $k=64$ thresholds, the search takes $\log_2 k = 6$ steps. Each step loads one threshold and branches on its comparison with $x$ to pick the next threshold to load. Since the direction of this branch depends on the data, the processor must predict it six times per value, and each misprediction costs a pipeline flush.
-% TODO measure: With randomly drawn thresholds, X\% of these branches are mispredicted.
+% claude measured 23% mispediction on SPO-GBT on HIGGS and 17% on SPO-RF
 
 \begin{figure*}[!t]
 \centering
@@ -435,7 +435,7 @@ We replace the search by two passes of SIMD comparisons (Figure~\ref{fig:vectori
 \subsection{Dynamic Histogramming}
 \label{v2:method:dynamic}
 
-Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-GBT and shallow SPO-RF training by up to 2$\times$ (Section~\ref{sec:res-depth6}), vectorized histograms open the opportunity for a Dynamic switching method that selects the fastest of each method. Previously, the scalar Random Hist. was faster than Exact only above 200000 rows per node, which limited it to the very top levels of a tree. Vectorized histograms bring this breakeven below 1000 rows, allowing much broader use. Yet histograms alone still lose in deep trees: $n$ shrinks nearly exponentially with depth while $k$ stays constant, so the $O(n\log k + k\log k)$ histogram cost overtakes the $O(n\log n)$ sort, since the work of setting up a histogram overshadows the work of processing its samples. Therefore, we introduce a threshold $\tau$, which is the threshold of active samples a node needs to use histograms ($n>\tau$) or use Exact sort ($n\leq \tau$). 
+Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-GBT and shallow SPO-RF training by up to 2$\times$ (Section~\ref{sec:res-depth6}), vectorized histograms open the opportunity for a Dynamic switching method that selects the fastest of each method. Previously, the scalar Random Hist. was faster than Exact only above 300000 samples per node, which limited it to the very top levels of a tree. Vectorized histograms bring this breakeven below 1000 samples per node. Yet histograms alone still lose in deep trees: $n$ shrinks nearly exponentially with depth while $k$ stays constant, so the $O(n\log k + k\log k)$ histogram cost overtakes the $O(n\log n)$ sort, since the work of setting up a histogram overshadows the work of processing its samples. Therefore, we introduce a threshold $\tau$, which is the threshold of active samples a node needs to use histograms ($n>\tau$) or use Exact sort ($n\leq \tau$). 
 
 %Near the top of the tree, most nodes clear the threshold and use vectorized histograms, whereas deeper down a growing share of nodes is exact and avoids the histogram's fixed cost. Therefore, nodes at the same depth may use different split types (Figure~\ref{fig:levels}).
 
@@ -447,14 +447,14 @@ Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-
     \label{fig:levels}
 \end{figure}
 
-\subsubsection{Choosing $\tau$. } Since $\tau$ depends only on the relative cost of sorting v. histogramming on specific hardware, it can be estimated without training a full forest. We build a microbenchmark that times a single one tree node of both kernels, at various active samples $n$. The breakeven is the node size at which the two cost curves cross, and the predicted choice of $\tau$. It lies at 225--237 samples for AVX2 with 64 bins and at 738--799 for AVX-512 with 256, across four datasets with 18 to 2000 features. The spread across datasets is under 10\%, so $\tau$ need not be tuned per dataset. End-to-end, the best $\tau$ lies slightly higher, at 300--500 and 800--1200 (Section~\ref{app:threshold-sensitivity}). However, training with the microbenchmark's breakeven is at most 0.4\% slower than with the best $\tau$. The microbenchmark alone is therefore enough to set $\tau$ on a new machine. For comparison, the scalar binner breaks even only at 1.7--2.0M samples on HIGGS and SUSY, and on no node of the two smaller datasets. Vectorization thus lowers the breakeven by more than three orders of magnitude.
+\subsubsection{Choosing $\tau$. } Since $\tau$ depends only on the relative cost of sorting v. histogramming on specific hardware, it can be estimated without training a full forest. We build a microbenchmark that times a single one tree node of both kernels, at various active samples $n$ (Figure~\ref{fig:threshold-sensitivity}. The breakeven is the predicted choice of $\tau$, which is the node size at which the two cost curves cross. It lies at $\sim 250$ samples for AVX2 with 64 bins and at 738--799 for AVX-512 with 256, across four datasets with 18 to 2000 features. The spread across datasets is under 10\%, so $\tau$ need not be tuned per dataset. End-to-end, the best $\tau$ lies slightly higher, at 300--500 and 800--1200 (Section~\ref{app:threshold-sensitivity}). However, training with the microbenchmark's breakeven is at most 0.4\% slower than with the best $\tau$. The microbenchmark alone is therefore enough to set $\tau$ on a new machine. For comparison, the scalar binner breaks even only at 1.7--2.0M samples on HIGGS and SUSY, and on no node of the two smaller datasets. Vectorization thus lowers the breakeven by more than three orders of magnitude.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/method/dynamic_histogram/predicted_vs_measured_speedup.pdf}
-\caption{Full-depth train speedup over Exact by Dynamic Threshold: measured end-to-end (solid) and predicted from the microbenchmark (dashed). Arrows run from the microbenchmark breakeven to the best end-to-end threshold.}
+\caption{Full-depth train speedup over Exact by Dynamic Threshold: measured end-to-end (solid) and predicted from the microbenchmark (dashed). Arrows show the estimation error of the microbenchmark to the measured best end-to-end threshold.}
 \Description{Four line charts, one per dataset, of training speedup over all-exact against the switch threshold on a logarithmic axis, with a measured and a predicted curve for the scalar, AVX2 and AVX-512 binners, a diamond at each microbenchmark breakeven, a circle at each best end-to-end threshold and an arrow from the first to the second.}
-\label{fig:predicted-vs-measured-speedup}
+\label{fig:threshold-sensitivity}
 \end{figure*}
 
 \subsubsection{A per-node rule. } Since a split need not halve its samples, nodes at the same depth can differ in size, and a rule based on depth would bin small nodes and sort large ones. We therefore decide per node, from $n$ alone, which is known before the node is searched. The decision is one comparison, and all projections of a node share it. Both finders stay busy under this rule. In a tree grown to purity, 91--96\% of the nodes hold fewer than 250 samples, yet these nodes account for only 11--26\% of the samples processed. \emph{Exact} therefore serves most of the nodes and the histogram most of the samples, so neither finder alone is fastest at full depth (Section~\ref{sec:res-purity}).
@@ -466,13 +466,13 @@ Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-
 \subsubsection{Dynamic Threshold Sensitivity Study}
 \label{app:threshold-sensitivity}
 
-\begin{figure}[t]
-    \centering
-    \input{figures/results/threshold_sensitivity_log}
-    \caption{Full-depth train speedup over Exact by a linesearch over Dynamic Thresholds. Above the threshold, Random-Vectorized is used, and below, Exact. Shaded bands: the range of the AVX-512 maxima (light, 800--1200 rows) and of the AVX2 maxima (dark, 300--500 rows).}
-    \Description{Line chart of training speedup over all-exact against the switch threshold on a logarithmic axis from 100 to 10000 for four datasets and two vectorized binners, with an X marking each curve's maximum and two shaded bands marking the AVX-512 and AVX2 maxima ranges.}
-    \label{fig:threshold-sensitivity}
-\end{figure}
+% \begin{figure}[t]
+%     \centering
+%     \input{figures/results/threshold_sensitivity_log}
+%     \caption{Full-depth train speedup over Exact by a linesearch over Dynamic Thresholds. Above the threshold, Random-Vectorized is used, and below, Exact. Shaded bands: the range of the AVX-512 maxima (light, 800--1200 rows) and of the AVX2 maxima (dark, 300--500 rows).}
+%     \Description{Line chart of training speedup over all-exact against the switch threshold on a logarithmic axis from 100 to 10000 for four datasets and two vectorized binners, with an X marking each curve's maximum and two shaded bands marking the AVX-512 and AVX2 maxima ranges.}
+%     \label{fig:threshold-sensitivity}
+% \end{figure}
 
 Since $\tau$ is hardware-dependent (Section~\ref{v2:method:dynamic}), we test how sensitive the speedup is to it. We sweep $\tau$ from 100 to 10000 rows on HIGGS, SUSY, Epsilon and YouTube-8M at full depth (Figure~\ref{fig:threshold-sensitivity}). The optimum lies at 300--500 rows for AVX2 with 64 bins (1.22--1.34$\times$) and at 800--1200 rows for AVX-512 with 256 bins (1.19--1.32$\times$): the larger bin count raises the fixed cost per histogram, and with it the node size at which a histogram beats a sort. However, the curves are flat. Every AVX2 curve stays within 2\% of its maximum between 200 and 1000 rows, and every AVX-512 curve between 400 and 2500. Even $\tau=10000$, which sorts all but the largest nodes, retains 93--98\% of the best speedup, and $\tau=100$ costs 1--2\% (AVX2) and 5--10\% (AVX-512). Therefore, no per-machine tuning was needed for our results: the fixed values used throughout, $\tau=250$ (AVX2) and $\tau=1000$ (AVX-512), are within 1\% of every per-dataset optimum. %The scalar 64-bin binner moves the breakeven to about 4600 rows (sweep not shown), which is why it is reported only in its all-histogram form. no, this threshold is >50k. dropped
 
