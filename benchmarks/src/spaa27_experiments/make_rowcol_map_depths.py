@@ -11,6 +11,8 @@ Speedup = median(train_s exact_hwy) / median(train_s dyn_vec). Circles: Trunk
 synthetic datasets; squares: natural datasets. Writes fig_rowcol_map_depths.{pdf,png}
 (background = inverse-distance interpolation of the speedup over the 3 nearest points
 in log-log space, a prediction for unmeasured shapes) + rowcol_map_depths.csv under speedup_map_by_dataset/analysis.
+--spo_gbt_depth6 writes a second, separate figure (*_spo_gbt): left panel SPO-GBT Vec. Random, P = F
+(*_fullproj arms, as tab:train-time-gbt-depth6), the other panels and the colour range unchanged.
 """
 from __future__ import annotations
 
@@ -34,6 +36,7 @@ PAPER_FIG = ROOT / "paper" / "vectorized_adaptive_spaa27" / "figures" / "results
 PNG_DIR = "figures/results"  # PAPER_FIG relative to main.tex
 
 EXACT, DYN = "spo_rf_exact_hwy", "spo_rf_dyn_vec"
+GBT_EXACT, GBT_RAND = "spo_gbt_exact_hwy_fullproj", "spo_gbt_rand_vec_fullproj"
 DEPTHS = [(6, "Depth 6"), (16, "Depth 16"), (-1, "Unlimited Depth")]
 NATURAL = {"higgs_10500000": "HIGGS", "SUSY": "SUSY", "EPSILON": "Epsilon",
            "YOUTUBE8M": "YouTube-8M", "SHIFTS_WEATHER": "Shifts weather",
@@ -56,10 +59,13 @@ plt.rcParams.update({"font.family": "serif", "font.serif": ["Times New Roman", "
                      "mathtext.fontset": "stix"})
 
 
-def load_points(spm: Path = SPM) -> pd.DataFrame:
-    df = pd.concat(pd.read_csv(f) for f in sorted(glob.glob(str(spm / "speedup_map*.csv"))))
+def load_points(spm: Path = SPM, gbt: bool = False) -> pd.DataFrame:
+    df = pd.concat(pd.read_csv(f, low_memory=False) for f in sorted(glob.glob(str(spm / "speedup_map*.csv"))))
+    if gbt:  # GBT rows take the place of the SPO-RF depth-6 rows, the rest of the script is unchanged
+        df = df[(df["max_depth"] == 6) & df["arm"].isin([GBT_EXACT, GBT_RAND])]
+        df = df.assign(arm=df["arm"].map({GBT_EXACT: EXACT, GBT_RAND: DYN}))
     df = df[(df["status"] == "OK") & df["arm"].isin([EXACT, DYN])
-            & (pd.to_numeric(df["min_examples"], errors="coerce") == 1)]
+            & (pd.to_numeric(df["min_examples"], errors="coerce") == (5 if gbt else 1))]
     keep = df["dataset"].str.startswith("trunk_") | df["dataset"].isin(NATURAL)
     df = df[keep & df["max_depth"].isin([d for d, _ in DEPTHS])]
     med = (df.groupby(["dataset", "rows", "features", "max_depth", "arm"])["train_s"]
@@ -90,9 +96,9 @@ def idw_field(t: pd.DataFrame, xlim: tuple[float, float], ylim: tuple[float, flo
     return X, Y, z.reshape(X.shape)
 
 
-def plot(tab: pd.DataFrame, out: Path) -> None:
+def plot(tab: pd.DataFrame, out: Path, vmax: float) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(15.0, 5.6), sharey=True)
-    vmin, vmax = 1.0, float(tab["speedup"].max())  # scale starts at "no speedup"
+    vmin = 1.0  # scale starts at "no speedup"
     xlim = (float(tab["features"].min()) / 4, float(tab["features"].max()) * 4)
     ylim = (float(tab["rows"].min()) / 1.7, float(tab["rows"].max()) * 2.6)
     for ax, (depth, title) in zip(axes, DEPTHS):
@@ -136,10 +142,10 @@ def plot(tab: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
-def write_pgf(tab: pd.DataFrame, out: Path, n: int = 60, px: int = 800) -> None:
+def write_pgf(tab: pd.DataFrame, out: Path, vmax: float, n: int = 60, px: int = 800) -> None:
     """pgfplots groupplot twin of plot(): Overleaf's MCP is text-only, so the
     paper gets this .tex (\\input it) instead of the PDF."""
-    vmin, vmax = 1.0, float(tab["speedup"].max())  # scale starts at "no speedup"
+    vmin = 1.0  # scale starts at "no speedup"
     xlim = (float(tab["features"].min()) / 2.5, float(tab["features"].max()) * 2.5)
     ylim = (float(tab["rows"].min()) / 1.7, float(tab["rows"].max()) * 2.6)
     cm = plt.get_cmap(CMAP)
@@ -218,7 +224,7 @@ def _lum(cm, v: float, vmin: float, vmax: float) -> float:
 
 
 def main() -> None:
-    global CMAP
+    global CMAP, DEPTHS
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out_dir", type=Path, default=SPM / "analysis")
     ap.add_argument("--no_paper_copy", action="store_true")
@@ -226,19 +232,27 @@ def main() -> None:
     ap.add_argument("--name", default="fig_rowcol_map_depths", help="output basename")
     ap.add_argument("--pgf", type=Path, default=PAPER_FIG / "speedup_heatmap_rows_features.tex",
                     help="pgfplots twin for Overleaf (text-only MCP); '' to skip")
+    ap.add_argument("--spo_gbt_depth6", action="store_true", help="left panel SPO-GBT, writes *_spo_gbt files")
     ap.add_argument("--spm", type=Path, default=SPM, help="dir of speedup_map*.csv inputs")
     args = ap.parse_args()
     CMAP = args.cmap
     tab = load_points(args.spm)
+    vmax = float(tab["speedup"].max())  # both figures: the SPO-RF maximum
+    csv = args.out_dir / "rowcol_map_depths.csv"
+    if args.spo_gbt_depth6:
+        tab = pd.concat([load_points(args.spm, gbt=True), tab[tab["max_depth"] != 6]], ignore_index=True)
+        DEPTHS = [(6, "SPO-GBT, Depth 6"), (16, "SPO-RF, Depth 16"), (-1, "SPO-RF, Unlimited Depth")]
+        args.name, csv = args.name + "_spo_gbt", csv.with_stem(csv.stem + "_spo_gbt")
+        args.pgf = args.pgf.with_stem(args.pgf.stem + "_spo_gbt")
     (args.out_dir / "figures").mkdir(parents=True, exist_ok=True)
-    tab.to_csv(args.out_dir / "rowcol_map_depths.csv", index=False)
+    tab.rename(columns={EXACT: "exact_s", DYN: "ours_s"}).to_csv(csv, index=False)
     fig = args.out_dir / "figures" / f"{args.name}.pdf"
-    plot(tab, fig)
+    plot(tab, fig, vmax)
     if not args.no_paper_copy:
         if str(args.pgf):
-            write_pgf(tab, args.pgf)
+            write_pgf(tab, args.pgf, vmax)
     print(tab.to_string(index=False))
-    print(f"\nwrote {fig} (+ .png), {args.out_dir / 'rowcol_map_depths.csv'}")
+    print(f"\nwrote {fig} (+ .png), {csv}")
 
 
 if __name__ == "__main__":
