@@ -22,6 +22,7 @@ separately (Model 1). The FindBestConditionOblique level stays a cross-check.
 | `run_finder_microbench.sh` | vectorized study: `build`, `s0` (e2e spot check), `s1` (microbench), `s2` (node dumps), `s3` (prediction), `s0chrono` (in-situ chrono), `all`, `rest` |
 | `run_scalar_breakeven.sh` | scalar-binner arm: `data`, `build`, `micro`, `sweep` (38-point e2e ladder to tau = 1M), `anchor` (same-box vectorized points) |
 | `plot_predicted_vs_measured_speedup.py` | speedup over Exact vs tau: measured e2e and the curve predicted from EvaluateProjection costs, break-evens and best-tau shifts |
+| `make_paper_figure_predicted_vs_measured_speedup.py` | the same figure at print size for the paper (`fig:predicted-vs-measured-speedup`), `--bank 65536` or `fullrange` |
 | `plot_evaluateprojection_vs_findbestconditionoblique.py` | cost per node and histogram / Exact ratio by node size, both levels side by side, or `--eval_only` with the scalar runs |
 | `plot_breakeven_shift.py` | four views of how vectorization moves the break-even (crossover, cost per row, work share, break-even dots) |
 | `check_big_node_extrapolation.py` | predicted finder saving with Exact costs measured above the vectorized bank limit (65,536 rows) instead of the flat per-row extrapolation |
