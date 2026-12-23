@@ -118,3 +118,29 @@ arms agree within 0.96-1.02 at 1k-50k rows. `check_big_node_extrapolation.py` ->
 - Tree shape moves little: nodes per tree change <= 3 %, row-visits <= 1.3 % over tau 100-10000 (64 bins). No all-Exact dump.
 - Remainder (3-22 %): untested. The two Exact banks disagree on the same nodes (section above), which is the 4M vs big column gap.
 - The break-even itself is unaffected: it sits at 225-799 rows, inside the bank.
+
+## Vectorized bank up to the root (2026-12-22/23)
+
+ariel-ydf-2 (m7i.metal-24xl, 48 threads), commit ab26fd59d, `run_fullrange_bank.sh`, EvaluateProjection level. `s1_*_fullrange` = nodes from
+8 rows to the root, `s1_*_fullsize` = nodes >= 1,048,576 rows only. Analysis: `analyze_fullrange_bank.py` -> `fullrange_bank_*.csv`.
+Predictions and break-evens recomputed with separate code: savings within 1 pp, break-evens within 6 rows.
+
+| | break-even 64 / 256 bins | predicted / measured saving, old bank | full-range bank | + big-node bank from 1M |
+|---|---|---|---|---|
+| HIGGS | 239 / 757 | 59 / 52 % | 88 / 84 % | 103 / 98 % |
+| SUSY | 227 / 736 | 66 / 62 % | 86 / 87 % | 95 / 98 % |
+| Epsilon | 234 / 735 | 82 / 75 % | 87 / 80 % | no such nodes |
+| YouTube-8M | 221 / 747 | 74 / 68 % | 98 / 88 % | 110 / 101 % |
+
+- This replaces the "Not measured" item above. The vectorized histogram is nearly flat: HIGGS 64 bins 9.6 ns/row at 60k, 10.5 at 1M, 13.7 at the
+  11M root. Exact goes 16.7, 22.7, 28.8.
+- Training at the break-even is 0.03-0.44 % slower than at the measured best tau (8 dataset x binner pairs, sweep interpolated in log tau).
+- Contention (same nodes, big-node bank / full-range bank). HIGGS at 1 thread: Exact 1.02 [0.97, 1.07], histograms 1.01 and 0.99, so no difference.
+  At 48 threads: Exact 1.22 [1.18, 1.25], histograms 1.05-1.06. SUSY and YouTube-8M at 48 threads: Exact 1.22 and 1.29, histograms 1.04-1.12. The
+  difference needs many busy cores and hits the sort hardest. That it is memory bandwidth, not another shared resource, is untested.
+- Training starts all trees at their roots together, so the true cost of big nodes should lie nearer the big-node bank (hypothesis, untested).
+- Box speed changes between starts. The first run (`fullrange_bank_run1_20261222_slow_all_core/`, not used) was 9-18 % slower than 2026-12-16 at
+  48 threads. After a restart the synthetic control was still 8-11 % slow at 48 threads and normal at 1 (`speed_gate_20261223T022016Z`). The next
+  gate passed (within 1.3 %, `speed_gate_20261223T023731Z`) and the run followed. Cause unknown.
+- Residual drift: real nodes at 1k-50k rows are 2 % faster to 7 % slower than on 2026-12-16. Using the old costs below 60k rows lowers the
+  full-range column by 1-3 pp (`pct_old_below`).
