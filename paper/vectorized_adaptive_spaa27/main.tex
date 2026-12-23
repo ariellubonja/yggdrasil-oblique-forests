@@ -623,6 +623,24 @@ Depth-6 trees over millions of rows have no small nodes: on the seven large natu
 
 \paragraph{SPO-GBT} With the AVX2 64-bin vectorized Random, SPO-GBT trains 1.3--2.1$\times$ faster than Exact on the seven large natural datasets (Tables~\ref{tab:train-time-gbt-depth6},~\ref{tab:train-time-natural}). The AVX-512 256-bin vectorize Random is within 5\% of AVX2 on every dataset except YouTube-8M (9\%) (Figure~\ref{fig:overall}, SPO-GBT panel). Over YDF's scalar Random Hist., vectorized histogram achieves 1.5--2.2$\times$ (64 bins) and 1.7--2.8$\times$ (256 bins) faster. On the Trunk shapes the gain over Exact is 1.3--2.4$\times$.
 
+\begin{figure*}[b]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/results/vectorized/why-AVX-512-is-slower-high-depth/AVX2.pdf}
+\caption{AVX2 (64 bins)}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/results/vectorized/why-AVX-512-is-slower-high-depth/AVX-512.pdf}
+\caption{AVX-512 (256 bins)}
+\end{subfigure}
+\caption{Vectorized histogram cost breakdown: AVX2 with 64 bins (left) and AVX-512 with 256 bins (right).}
+\label{fig:AVX-512-slower}
+\Description{Side-by-side cost breakdown of the vectorized histogram split finder with AVX2 at 64 bins and AVX-512 at 256 bins.}
+\end{figure*}
+
 \paragraph{SPO-RF} Vectorized Random gives 1.6--2.0$\times$ over Exact on the seven large natural datasets at depth 6 (Tables~\ref{tab:train-time-by-depth},,~\ref{tab:train-time-natural}) and 1.4--1.9$\times$ on the Trunk shapes, rising with the number of rows. Scalar histograms are typically slower than Exact, unless the number of rows is very high (0.7--1.6$\times$), whereas the vectorized ones beat Exact on every dataset. How SPO-GBT and SPO-RF compare with axis-aligned YDF and with XGBoost, LightGBM and CatBoost, which pre-sort or pre-quantize their fixed feature set, is reported in Table~\ref{tab:train-time-vs-libraries}.
 
 \subsection{Depth 16 - Most Common RF Training Depth}
@@ -664,23 +682,6 @@ At purity the trend completes (Tables~\ref{tab:train-time-by-depth},~\ref{tab:tr
 \label{sec:res-scalability}
 
 
-\begin{figure*}[b]
-\centering
-\begin{subfigure}[b]{0.49\textwidth}
-\centering
-\includegraphics[width=\linewidth]{figures/results/vectorized/why-AVX-512-is-slower-high-depth/AVX2.pdf}
-\caption{AVX2 (64 bins)}
-\end{subfigure}
-\hfill
-\begin{subfigure}[b]{0.49\textwidth}
-\centering
-\includegraphics[width=\linewidth]{figures/results/vectorized/why-AVX-512-is-slower-high-depth/AVX-512.pdf}
-\caption{AVX-512 (256 bins)}
-\end{subfigure}
-\caption{Vectorized histogram cost breakdown: AVX2 with 64 bins (left) and AVX-512 with 256 bins (right).}
-\label{fig:AVX-512-slower}
-\Description{Side-by-side cost breakdown of the vectorized histogram split finder with AVX2 at 64 bins and AVX-512 at 256 bins.}
-\end{figure*}
 
 Figure~\ref{fig:speedup-heatmap} places every dataset by rows and features and colors it by the speedup of vectorized dynamic histograms (AVX2, 64 bins) over Exact at depth 6, depth 16 and purity; the shading interpolates between the measured points and predicts the speedup for a dataset of a given size. Two regularities of Table~\ref{tab:train-time-by-depth} shape the map. First, the speedup grows with the number of rows at every depth. On the Trunk shapes at depth 6 it rises from 1.4$\times$ at 15k rows through 1.6$\times$ at 150k and 1.6--1.7$\times$ at 1--1.5M to 1.9$\times$ at 4.5M, and the 10M-row natural datasets reach 1.8--2.0$\times$; at purity the same progression reads 1.1$\times$, 1.2$\times$, 1.2--1.3$\times$, 1.25$\times$ and 1.2--1.5$\times$. Second, the number of features barely matters: with 150k rows the depth-6 speedup is 1.56, 1.56, 1.55 and 1.60$\times$ at 4096, 40k, 160k and 400k features, and with 1.5M rows 1.71, 1.71 and 1.69$\times$ at 4096, 16384 and 40k. The feature count scales the projection sampling and evaluation, which every split finder pays alike, whereas the choice between histogram and sort acts on the $n$ projected values of a node. The widest shapes, 15k$\times$400k and 15k$\times$1.6M, are the least favourable (1.4$\times$ at depth 6, 1.1$\times$ at purity) because their split search is a minor share of the runtime (Section~\ref{sec:res-depth6}).
 
