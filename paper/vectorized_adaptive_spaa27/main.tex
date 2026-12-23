@@ -421,6 +421,14 @@ We replace the search by two passes of SIMD comparisons (Figure~\ref{fig:vectori
 %With dynamic switching, a histogram may serve as few as $\tau$ lookups, 250 with AVX2 (Section~\ref{v2:method:dynamic}), so the setup is amortized over only a few hundred values. 
 % $k$-ary search~\cite{schlegel2009k} rearranges its keys into a linearized search tree before searching. In contrast, we keep the thresholds in sorted order: building the arrays is one copy of the $k$ thresholds plus $w$ entries for the coarse table, with no reordering. The arrays are also small, 288 bytes with AVX2 and 1088 bytes with AVX-512, and each lookup reads only two aligned vectors.
 
+\begin{figure*}[b]
+\centering
+\includegraphics[width=\textwidth]{figures/method/dynamic_histogram/predicted_vs_measured_speedup.pdf}
+\caption{Full-depth train speedup over Exact by Dynamic Threshold: measured end-to-end (solid) and predicted from the microbenchmark (dashed). Arrows show the estimation error of the microbenchmark to the measured best end-to-end threshold.}
+\Description{Four line charts, one per dataset, of training speedup over all-exact against the switch threshold on a logarithmic axis, with a measured and a predicted curve for the scalar, AVX2 and AVX-512 binners, a diamond at each microbenchmark breakeven, a circle at each best end-to-end threshold and an arrow from the first to the second.}
+\label{fig:threshold-sensitivity}
+\end{figure*}
+
 \subsubsection{The choice of two passes. } While binary search narrows it by a factor of two at each step, one vector compare over $w$ lanes narrows the search by a factor of $w$. Two passes therefore resolve $k=w^2$ thresholds, 64 with AVX2 and 256 with AVX-512, for which binary search needs 6 and 8 steps. In theory, the process can be repeated for $m$ passes to give $k=w^m$ bins. However, two passes already match the default 256-bin number of most libraries with AVX-512, and the runtime cost grows with the number of passes, while the per-projection work of drawing, sorting and scanning the bins grows linearly with $k$. Therefore, we stop at two. The same linear cost separates the two vector widths: though the binning itself costs the same between AVX2 and AVX-512, the $O(k)$ per-projection work of generating and sorting bins is four times larger with 256 bins, so AVX-512 is often slightly slower than AVX2 in practice (Figure~\ref{fig:AVX-512-slower}).
 
 \subsubsection{Accuracy Impact. } The vectorized lookup returns the exact same bin that \texttt{std::upper\_bound} returns. Because $T$ is sorted, each compare mask is a run of ones followed by zeros, so \texttt{popcnt} counts the entries at most $x$. Every threshold in the $K$ groups before group $K$ is at most $x$ and every threshold after it is larger. Therefore, $wK+j$ is the number of thresholds at most $x$, which is the position \texttt{std::upper\_bound} returns, including when thresholds repeat. We also verify this with a debug build assert that ensures the two indices agree on every lookup. As a result, the trained trees are identical to those of the scalar binner (Section~\ref{sec:res-accuracy}).
@@ -439,7 +447,11 @@ Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-
 
 %Near the top of the tree, most nodes clear the threshold and use vectorized histograms, whereas deeper down a growing share of nodes is exact and avoids the histogram's fixed cost. Therefore, nodes at the same depth may use different split types (Figure~\ref{fig:levels}).
 
-\begin{figure}[!ht]
+\subsubsection{Choosing $\tau$. } Since $\tau$ depends only on the relative cost of sorting v. histogramming on specific hardware, it can be estimated without training a full forest. We build a microbenchmark that times a single one tree node of both kernels, at various active samples $n$ (Figure~\ref{fig:threshold-sensitivity}. The breakeven is the predicted choice of $\tau$, which is the node size at which the two cost curves cross. It lies at $\sim 250$ samples for AVX2 with 64 bins and at $\sim 800$ for AVX-512 with 256, estimated using the sizes of four datasets with 18 to 2000 features. The spread across datasets is under 10\%, so $\tau$ need not be tuned per dataset. End-to-end, the best $\tau$ lies slightly higher than our microbenchmark, at 300--500 and 800--1200 (Section~\ref{app:threshold-sensitivity}). However, this small difference in $\tau$ has a very minor runtime difference of at most 0.4\% slower than the best $\tau$. The microbenchmark alone is therefore a good enough estimate to set $\tau$ on a new machine.
+
+\subsubsection{A per-node rule. } Since a split need not halve its samples, nodes at the same depth can differ in size, and a rule based on depth would bin small nodes and sort large ones. We therefore decide per node, from $n$ alone, which is known before the node is searched. The decision is one comparison, and all projections of a node share it. Both finders stay busy under this rule. In a tree grown to purity, 91--96\% of the nodes hold fewer than 250 samples, yet these nodes account for only 11--26\% of the samples processed. \emph{Exact} therefore serves most of the nodes and the histogram most of the samples, so neither finder alone is fastest at full depth (Section~\ref{sec:res-purity}).
+
+\begin{figure}[t]
     \centering
     \includegraphics[width=1\linewidth]{figures/method/dynamic_histogram/dynamic_histogram_tree_illustration.pdf}
     \caption{Illustration of the selection of exact splitting and histogram splitting as a function of the number of active samples in a tree node with a breakeven point of 1300.}
@@ -447,17 +459,7 @@ Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-
     \label{fig:levels}
 \end{figure}
 
-\subsubsection{Choosing $\tau$. } Since $\tau$ depends only on the relative cost of sorting v. histogramming on specific hardware, it can be estimated without training a full forest. We build a microbenchmark that times a single one tree node of both kernels, at various active samples $n$ (Figure~\ref{fig:threshold-sensitivity}. The breakeven is the predicted choice of $\tau$, which is the node size at which the two cost curves cross. It lies at $\sim 250$ samples for AVX2 with 64 bins and at 738--799 for AVX-512 with 256, across four datasets with 18 to 2000 features. The spread across datasets is under 10\%, so $\tau$ need not be tuned per dataset. End-to-end, the best $\tau$ lies slightly higher, at 300--500 and 800--1200 (Section~\ref{app:threshold-sensitivity}). However, training with the microbenchmark's breakeven is at most 0.4\% slower than with the best $\tau$. The microbenchmark alone is therefore enough to set $\tau$ on a new machine. For comparison, the scalar binner breaks even only at 1.7--2.0M samples on HIGGS and SUSY, and on no node of the two smaller datasets. Vectorization thus lowers the breakeven by more than three orders of magnitude.
-
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=\textwidth]{figures/method/dynamic_histogram/predicted_vs_measured_speedup.pdf}
-\caption{Full-depth train speedup over Exact by Dynamic Threshold: measured end-to-end (solid) and predicted from the microbenchmark (dashed). Arrows show the estimation error of the microbenchmark to the measured best end-to-end threshold.}
-\Description{Four line charts, one per dataset, of training speedup over all-exact against the switch threshold on a logarithmic axis, with a measured and a predicted curve for the scalar, AVX2 and AVX-512 binners, a diamond at each microbenchmark breakeven, a circle at each best end-to-end threshold and an arrow from the first to the second.}
-\label{fig:threshold-sensitivity}
-\end{figure*}
-
-\subsubsection{A per-node rule. } Since a split need not halve its samples, nodes at the same depth can differ in size, and a rule based on depth would bin small nodes and sort large ones. We therefore decide per node, from $n$ alone, which is known before the node is searched. The decision is one comparison, and all projections of a node share it. Both finders stay busy under this rule. In a tree grown to purity, 91--96\% of the nodes hold fewer than 250 samples, yet these nodes account for only 11--26\% of the samples processed. \emph{Exact} therefore serves most of the nodes and the histogram most of the samples, so neither finder alone is fastest at full depth (Section~\ref{sec:res-purity}).
+\input{tables/table_train_time_vs_libraries}
 
 \subsubsection{Generality and Limitations. } The rule needs only $n$, so it applies to any pair of an exact and a histogram finder. However, $\tau$ belongs to that pair and to the machine. Against \texttt{std::sort} instead of VQSort, the breakeven falls to 58 samples with 64 bins and 168 with 256 (HIGGS): a faster sort raises $\tau$ and a faster binner lowers it. Therefore, $\tau$ must be measured again when either kernel or the processor changes. Two results limit this cost. The breakeven moves by at most 14\% between 1 and 48 threads, and the speedup stays within 2\% of its maximum over a five-fold range of $\tau$ (Section~\ref{app:threshold-sensitivity}). A coarse estimate is therefore enough. Finally, unlike vectorization, the switch changes the trained model, although not its accuracy.
 
@@ -479,8 +481,6 @@ Since $\tau$ is hardware-dependent (Section~\ref{v2:method:dynamic}), we test ho
 % \subsection{\TODO{Roofline} Pre-Vec v. Vec (std::sort \& Random v. HWY \& Vec Random}
 
 % AL add. Optionally add Roofline of May 2025
-
-\input{tables/table_train_time_vs_libraries}
 
 % tab:train-time-vs-libraries is input from comparison_with_libraries.tex, next to the
 % Training time discussion; these two are accuracy only.
@@ -655,21 +655,6 @@ At purity the trend completes (Tables~\ref{tab:train-time-by-depth},~\ref{tab:tr
     \label{fig:speedup-heatmap}
 \end{figure*}
 
-Figure~\ref{fig:speedup-heatmap} places every dataset by rows and features and colors it by the speedup of vectorized dynamic histograms (AVX2, 64 bins) over Exact at depth 6, depth 16 and purity; the shading interpolates between the measured points and predicts the speedup for a dataset of a given size. Two regularities of Table~\ref{tab:train-time-by-depth} shape the map. First, the speedup grows with the number of rows at every depth. On the Trunk shapes at depth 6 it rises from 1.4$\times$ at 15k rows through 1.6$\times$ at 150k and 1.6--1.7$\times$ at 1--1.5M to 1.9$\times$ at 4.5M, and the 10M-row natural datasets reach 1.8--2.0$\times$; at purity the same progression reads 1.1$\times$, 1.2$\times$, 1.2--1.3$\times$, 1.25$\times$ and 1.2--1.5$\times$. Second, the number of features barely matters: with 150k rows the depth-6 speedup is 1.56, 1.56, 1.55 and 1.60$\times$ at 4096, 40k, 160k and 400k features, and with 1.5M rows 1.71, 1.71 and 1.69$\times$ at 4096, 16384 and 40k. The feature count scales the projection sampling and evaluation, which every split finder pays alike, whereas the choice between histogram and sort acts on the $n$ projected values of a node. The widest shapes, 15k$\times$400k and 15k$\times$1.6M, are the least favourable (1.4$\times$ at depth 6, 1.1$\times$ at purity) because their split search is a minor share of the runtime (Section~\ref{sec:res-depth6}).
-
-\subsection{Ablation - Dynamic Vectorized Histograms}
-\label{sec:dyn}
-
-Table~\ref{tab:train-time-by-depth} contains the two single-change comparisons that separate the contributions, and the two bin counts side by side.
-
-\paragraph{Vectorization alone} The scalar and vectorized binners with the same bin count build the same histograms and the same trees, so their ratio is a pure kernel speedup. On the natural datasets it is 1.2--1.8$\times$ (64 bins, AVX2) and 1.3--2.2$\times$ (256 bins, AVX-512) at depth 6 and 1.3--1.5$\times$ and 1.3--1.6$\times$ at purity; on Trunk 1.4--2.1$\times$ and 1.4--2.6$\times$. It never drops below 1.2$\times$ at any depth on any dataset. Vectorized histograms therefore beat scalar ones at every tree level; whether they beat Exact depends on the depth (Sections~\ref{sec:res-depth6}--\ref{sec:res-purity}).
-
-\paragraph{Dynamic switching alone} With the binner held fixed, on the seven large natural datasets the switch changes nothing at depths 6 and 10 (within 3\%), adds up to 8\% at depth 16, 3--28\% at depth 24 (HIGGS 5\%, SUSY 8\%, Epsilon 28\%) and 6--31\% at purity with 64 bins. With 256 bins, whose all-histogram variant carries four times the bin setup and scan, it adds 1.15--2.1$\times$ at depth 24 and 1.3--2.2$\times$ at purity. Where every node has hundreds of rows the switch is idle and costs nothing; where nodes are small it recovers what histograms lose.
-
-% \paragraph{64 vs.\ 256 bins} At depth 6 the AVX-512 256-bin binner matches the AVX2 64-bin one within 5\% (Tables~\ref{tab:train-time-gbt-depth6} and \ref{tab:train-time-by-depth}). Deeper, its all-histogram variant falls behind, 0.5--1.2$\times$ Exact at purity against 0.8--1.4$\times$ for 64 bins on the natural datasets. Figure~\ref{fig:AVX-512-slower} shows why: the compare-and-count lookup costs the same for both, but drawing, sorting and scanning four times as many bin boundaries is a per-projection cost that does not shrink with the node, so it dominates once nodes are small. The switch removes exactly that cost, and the two dynamic variants agree within 4\% on the large natural datasets and within 8\% on Trunk at every depth. Accuracy does not separate the bin counts either (Table~\ref{tab:hist-vs-exact-summary}), so with the switch in place the bin count is a free parameter.
-
-% ---- previous text below (kept for comparison; v2 rewrite above, 2026-09-26) ----
-
 \begin{figure*}[b]
 \centering
 \begin{subfigure}[b]{0.49\textwidth}
@@ -687,6 +672,22 @@ Table~\ref{tab:train-time-by-depth} contains the two single-change comparisons t
 \label{fig:AVX-512-slower}
 \Description{Side-by-side cost breakdown of the vectorized histogram split finder with AVX2 at 64 bins and AVX-512 at 256 bins.}
 \end{figure*}
+
+Figure~\ref{fig:speedup-heatmap} places every dataset by rows and features and colors it by the speedup of vectorized dynamic histograms (AVX2, 64 bins) over Exact at depth 6, depth 16 and purity; the shading interpolates between the measured points and predicts the speedup for a dataset of a given size. Two regularities of Table~\ref{tab:train-time-by-depth} shape the map. First, the speedup grows with the number of rows at every depth. On the Trunk shapes at depth 6 it rises from 1.4$\times$ at 15k rows through 1.6$\times$ at 150k and 1.6--1.7$\times$ at 1--1.5M to 1.9$\times$ at 4.5M, and the 10M-row natural datasets reach 1.8--2.0$\times$; at purity the same progression reads 1.1$\times$, 1.2$\times$, 1.2--1.3$\times$, 1.25$\times$ and 1.2--1.5$\times$. Second, the number of features barely matters: with 150k rows the depth-6 speedup is 1.56, 1.56, 1.55 and 1.60$\times$ at 4096, 40k, 160k and 400k features, and with 1.5M rows 1.71, 1.71 and 1.69$\times$ at 4096, 16384 and 40k. The feature count scales the projection sampling and evaluation, which every split finder pays alike, whereas the choice between histogram and sort acts on the $n$ projected values of a node. The widest shapes, 15k$\times$400k and 15k$\times$1.6M, are the least favourable (1.4$\times$ at depth 6, 1.1$\times$ at purity) because their split search is a minor share of the runtime (Section~\ref{sec:res-depth6}).
+
+\subsection{Ablation - Dynamic Vectorized Histograms}
+\label{sec:dyn}
+
+Table~\ref{tab:train-time-by-depth} contains the two single-change comparisons that separate the contributions, and the two bin counts side by side.
+
+\paragraph{Vectorization alone} The scalar and vectorized binners with the same bin count build the same histograms and the same trees, so their ratio is a pure kernel speedup. On the natural datasets it is 1.2--1.8$\times$ (64 bins, AVX2) and 1.3--2.2$\times$ (256 bins, AVX-512) at depth 6 and 1.3--1.5$\times$ and 1.3--1.6$\times$ at purity; on Trunk 1.4--2.1$\times$ and 1.4--2.6$\times$. It never drops below 1.2$\times$ at any depth on any dataset. Vectorized histograms therefore beat scalar ones at every tree level; whether they beat Exact depends on the depth (Sections~\ref{sec:res-depth6}--\ref{sec:res-purity}).
+
+\paragraph{Dynamic switching alone} With the binner held fixed, on the seven large natural datasets the switch changes nothing at depths 6 and 10 (within 3\%), adds up to 8\% at depth 16, 3--28\% at depth 24 (HIGGS 5\%, SUSY 8\%, Epsilon 28\%) and 6--31\% at purity with 64 bins. With 256 bins, whose all-histogram variant carries four times the bin setup and scan, it adds 1.15--2.1$\times$ at depth 24 and 1.3--2.2$\times$ at purity. Where every node has hundreds of rows the switch is idle and costs nothing; where nodes are small it recovers what histograms lose.
+
+% \paragraph{64 vs.\ 256 bins} At depth 6 the AVX-512 256-bin binner matches the AVX2 64-bin one within 5\% (Tables~\ref{tab:train-time-gbt-depth6} and \ref{tab:train-time-by-depth}). Deeper, its all-histogram variant falls behind, 0.5--1.2$\times$ Exact at purity against 0.8--1.4$\times$ for 64 bins on the natural datasets. Figure~\ref{fig:AVX-512-slower} shows why: the compare-and-count lookup costs the same for both, but drawing, sorting and scanning four times as many bin boundaries is a per-projection cost that does not shrink with the node, so it dominates once nodes are small. The switch removes exactly that cost, and the two dynamic variants agree within 4\% on the large natural datasets and within 8\% on Trunk at every depth. Accuracy does not separate the bin counts either (Table~\ref{tab:hist-vs-exact-summary}), so with the switch in place the bin count is a free parameter.
+
+% ---- previous text below (kept for comparison; v2 rewrite above, 2026-09-26) ----
+
 
 % \FloatBarrier
 \subsection{Accuracy}
