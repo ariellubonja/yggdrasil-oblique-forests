@@ -447,9 +447,16 @@ Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-
 
 %Near the top of the tree, most nodes clear the threshold and use vectorized histograms, whereas deeper down a growing share of nodes is exact and avoids the histogram's fixed cost. Therefore, nodes at the same depth may use different split types (Figure~\ref{fig:levels}).
 
-\subsubsection{Choosing $\tau$. } Since $\tau$ depends only on the relative cost of sorting v. histogramming on specific hardware, it can be estimated without training a full forest. We build a microbenchmark that times a single one tree node of both kernels, at various active samples $n$ (Figure~\ref{fig:threshold-sensitivity}. The breakeven is the predicted choice of $\tau$, which is the node size at which the two cost curves cross. It lies at $\sim 250$ samples for AVX2 with 64 bins and at $\sim 800$ for AVX-512 with 256, estimated using the sizes of four datasets with 18 to 2000 features. The spread across datasets is under 10\%, so $\tau$ need not be tuned per dataset. End-to-end, the best $\tau$ lies slightly higher than our microbenchmark, at 300--500 and 800--1200 (Section~\ref{app:threshold-sensitivity}). However, this small difference in $\tau$ has a very minor runtime difference of at most 0.4\% slower than the best $\tau$. The microbenchmark alone is therefore a good enough estimate to set $\tau$ on a new machine.
+\input{tables/table_train_time_vs_libraries}
 
-\subsubsection{A per-node rule. } Since a split need not halve its samples, nodes at the same depth can differ in size, and a rule based on depth would bin small nodes and sort large ones. We therefore decide per node, from $n$ alone, which is known before the node is searched. The decision is one comparison, and all projections of a node share it. Both finders stay busy under this rule. In a tree grown to purity, 91--96\% of the nodes hold fewer than 250 samples, yet these nodes account for only 11--26\% of the samples processed. \emph{Exact} therefore serves most of the nodes and the histogram most of the samples, so neither finder alone is fastest at full depth (Section~\ref{sec:res-purity}).
+\subsubsection{$\tau$ Microbenchmark and Sensitivity Study. }
+\label{app:threshold-sensitivity}
+
+Since $\tau$ depends only on the relative cost of sorting v. histogramming on specific hardware, it can be estimated without training a full forest. We build a microbenchmark that times a single one tree node of both kernels, at various active samples $n$. The breakeven is the predicted choice of $\tau$, which is the node size at which the two cost curves cross. We estimate $\tau$ using our microbenchmark and empirically verify it by performing a full line-search of $\tau$ and measuring end-to-end training time. This is shown in Figure~\ref{fig:threshold-sensitivity}.
+
+Since $\tau$ is hardware-dependent, we test how sensitive training speedup is to it. We sweep $\tau$ from 100 to 10000 rows on HIGGS, SUSY, Epsilon and YouTube-8M at full depth (Figure~\ref{fig:threshold-sensitivity}). The optimum lies at 300--500 rows for AVX2 with 64 bins (1.22--1.34$\times$) and at 800--1200 rows for AVX-512 with 256 bins (1.19--1.32$\times$): the larger bin count raises the fixed cost per histogram, and with it the node size at which a histogram beats a sort. However, the curves are flat. Every AVX2 curve stays within 2\% of its maximum between 200 and 1000 rows, and every AVX-512 curve between 400 and 2500. Even $\tau=10000$, which sorts all but the largest nodes, retains 93--98\% of the best speedup, and $\tau=100$ costs 1--2\% (AVX2) and 5--10\% (AVX-512). Therefore, no per-machine tuning was needed for our results: the fixed values used throughout, $\tau=250$ (AVX2) and $\tau=1000$ (AVX-512), are within 1\% of every per-dataset optimum.
+
+% with  It lies at $\sim 250$ samples for AVX2 with 64 bins and at $\sim 800$ for AVX-512 with 256, estimated using the sizes of four datasets with 18 to 2000 features. The spread across datasets is under 10\%, so $\tau$ need not be tuned per dataset. End-to-end, the best $\tau$ lies slightly higher than our microbenchmark, at 300--500 and 800--1200 (Section~\ref{app:threshold-sensitivity}). However, this small difference in $\tau$ has a very minor runtime difference of at most 0.4\% slower than the best $\tau$. The microbenchmark alone is therefore a good enough estimate to set $\tau$ on a new machine.
 
 \begin{figure}[t]
     \centering
@@ -459,14 +466,17 @@ Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-
     \label{fig:levels}
 \end{figure}
 
-\input{tables/table_train_time_vs_libraries}
+\subsubsection{Threshold is applied per-node rather than per-depth. } While a depthwise kernel choice would be easier to implement, it is important to apply the dynamic threshold per node. This is because, while in theory an optimal decision tree split separates the data space in half, in practice it does not, and the node sizes quickly become disbalanced, with certain nodes carrying more than half the samples, and a long tail of nodes with few samples. We therefore apply the threshold per node, which costs one comparison branch, which all projections of a node share. This branch, however, is highly predictable as the number of samples always monotonically decreases with depth.
+%In a tree grown to purity, 91--96\% of the nodes hold fewer than 250 samples, yet these nodes account for only 11--26\% of the samples processed.
+\emph{Exact} therefore serves most of the nodes and the histogram most of the samples, so neither finder alone is fastest at full depth (Section~\ref{sec:res-purity}).
 
-\subsubsection{Generality and Limitations. } The rule needs only $n$, so it applies to any pair of an exact and a histogram finder. However, $\tau$ belongs to that pair and to the machine. Against \texttt{std::sort} instead of VQSort, the breakeven falls to 58 samples with 64 bins and 168 with 256 (HIGGS): a faster sort raises $\tau$ and a faster binner lowers it. Therefore, $\tau$ must be measured again when either kernel or the processor changes. Two results limit this cost. The breakeven moves by at most 14\% between 1 and 48 threads, and the speedup stays within 2\% of its maximum over a five-fold range of $\tau$ (Section~\ref{app:threshold-sensitivity}). A coarse estimate is therefore enough. Finally, unlike vectorization, the switch changes the trained model, although not its accuracy.
+Performing the switching this way leads to the curious result that Dynamic Histogramming outperforms both Exact and Vectorized histogramming at a particular depth (Figure~\ref{fig:dynamic-motivation-nodetrain}, depth $\sim$16-17). This is explained by the simple fact that at a certain depth, choosing the best of both methods leads to runtime better than each individual method (illustrated in Figure~\ref{fig:levels}).
 
-\subsubsection{Accuracy Impact. } Unlike vectorization, dynamic switching changes the model. Exact splitting considers every midpoint instead of $k$ random thresholds, and since the histogram finder consumes random numbers for its thresholds while the exact finder does not, projections drawn after the first switch differ as well. Therefore, dynamic forests are not node-for-node identical to histogram forests. However, the split rule is unchanged at every node with $n\ge\tau$, and we find no detectable effect on accuracy (Table~\ref{tab:accuracy-rf}).
 
-\subsubsection{Dynamic Threshold Sensitivity Study}
-\label{app:threshold-sensitivity}
+
+\subsubsection{Generality and Limitations. } $\tau$ depends on the relative performance of Exact and Vectorized Histogram, which is a complex function of compute and memory bandwidth, therefore being machine-dependent. Therefore, $\tau$ must be measured again when the processor changes. In practice, as stated above, the total training time is not very sensitive to differences in $\tau$ smaller than one order of magnitude. stays within 2\% of its maximum over a five-fold range of $\tau$ (Section~\ref{app:threshold-sensitivity}). A coarse estimate is therefore enough.
+
+\subsubsection{Accuracy Impact. } Unlike vectorization, dynamic switching changes the resulting model. Exact and histogram splits give different answers to each other, so using some of each method to build trees results in those trees differing from either initial method. Therefore, we do an extensive empirical study of the accuracy impact of our dynamic method in Section~\ref{sec:res-accuracy}.
 
 % \begin{figure}[t]
 %     \centering
@@ -475,8 +485,6 @@ Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-
 %     \Description{Line chart of training speedup over all-exact against the switch threshold on a logarithmic axis from 100 to 10000 for four datasets and two vectorized binners, with an X marking each curve's maximum and two shaded bands marking the AVX-512 and AVX2 maxima ranges.}
 %     \label{fig:threshold-sensitivity}
 % \end{figure}
-
-Since $\tau$ is hardware-dependent (Section~\ref{v2:method:dynamic}), we test how sensitive the speedup is to it. We sweep $\tau$ from 100 to 10000 rows on HIGGS, SUSY, Epsilon and YouTube-8M at full depth (Figure~\ref{fig:threshold-sensitivity}). The optimum lies at 300--500 rows for AVX2 with 64 bins (1.22--1.34$\times$) and at 800--1200 rows for AVX-512 with 256 bins (1.19--1.32$\times$): the larger bin count raises the fixed cost per histogram, and with it the node size at which a histogram beats a sort. However, the curves are flat. Every AVX2 curve stays within 2\% of its maximum between 200 and 1000 rows, and every AVX-512 curve between 400 and 2500. Even $\tau=10000$, which sorts all but the largest nodes, retains 93--98\% of the best speedup, and $\tau=100$ costs 1--2\% (AVX2) and 5--10\% (AVX-512). Therefore, no per-machine tuning was needed for our results: the fixed values used throughout, $\tau=250$ (AVX2) and $\tau=1000$ (AVX-512), are within 1\% of every per-dataset optimum. %The scalar 64-bin binner moves the breakeven to about 4600 rows (sweep not shown), which is why it is reported only in its all-histogram form. no, this threshold is >50k. dropped
 
 % \subsection{\TODO{Roofline} Pre-Vec v. Vec (std::sort \& Random v. HWY \& Vec Random}
 
@@ -550,10 +558,12 @@ Since $\tau$ is hardware-dependent (Section~\ref{v2:method:dynamic}), we test ho
 \section{Results}
 \label{sec:results}
 
-% v2 (2026-09-26): Results rewritten to follow the abstract/intro claims. New text sits
-% above the previous text of each subsection, kept verbatim below a 'previous text' marker.
+We extensively measure both the training time, scalability and accuracy of GBT and RF methods, across a range of datasets, depth choices and hardware. This section is outlined as follows: 
 
-We design this evaluation section as follows: setup environment is described in~\ref{app:parameters}. Section~\ref{sec:res-depth6} measures vectorized histogram filling on depth-6 trees, for SPO-GBT and SPO-RF. Section~\ref{sec:res-depth16} measures SPO-RF from depth 16 to 24, where the dynamic switch takes over from vectorization, and Section~\ref{sec:res-purity} completes the depth range at purity and compares against YDF's axis-aligned RF. Section~\ref{sec:res-scalability} maps the speedup over rows and features, Section~\ref{sec:dyn} separates the two optimizations and the two bin counts, Section~\ref{app:threshold-sensitivity} varies the switch threshold, and Section~\ref{sec:res-accuracy} shows that this does not change accuracy. Table~\ref{tab:train-time-by-depth} (SPO-RF, six depths) and Table~\ref{tab:train-time-gbt-depth6} (SPO-GBT, depth 6) in the appendix hold the full timing results.
+Section~\ref{app:parameters} describes the benchmark environment. Section~\ref{sec:res-depth6} measures vectorized histogram filling on depth-6 trees on both SPO-GBT and SPO-RF. Section~\ref{sec:res-depth16} measures SPO-RF from depth 16 to 24, where the dynamic switch takes over from vectorization, and Section~\ref{sec:res-purity} completes the depth range at purity and compares against YDF's axis-aligned RF. Section~\ref{sec:res-scalability} maps the speedup over rows and features, Section~\ref{sec:dyn} separates the two optimizations and the two bin counts, Section~\ref{app:threshold-sensitivity} varies the switch threshold, and Section~\ref{sec:res-accuracy} shows that Dynamic does not change accuracy. Full timing results across six depths for SPO-RF and only depth 6 for SPO-GBT are available in Table~\ref{tab:train-time-by-depth} in the appendix.
+
+% fig:overall lives in the generated file (make_e2e_grid_figure.py). caption/label are set there.
+\input{figures/results/e2e_normalized_grid}
 
 \subsection{Experimental Setup}
 \label{app:parameters}
@@ -575,13 +585,13 @@ Jane Street~\cite{jane-street-real-time-market-data-forecasting}       & reg$^*$
 \label{tab:natural-datasets}
 \end{table}
 
-\paragraph{Hardware and software} All timings come from one AWS m7i.metal-24xl instance (Intel Xeon Platinum 8488C, 48 physical cores, 384\,GiB) and a \texttt{m8i.96xlarge-metal} (Intel Xeon 6975P-C, 192 physical cores, 1536 GiB, used to test scalability), both running YDF compiled with Intel ICX 2025.2.1, Ubuntu 24.04, HyperThreading off, Turbo Boost on. Random forests train one tree per thread; gradient-boosted trees parallelize per-projection split search within each tree. Times cover training only: dataset loading and model serialization are excluded.
+\paragraph{Hardware and software} All timings come from either a AWS m7i.metal-24xl instance (Intel Xeon Platinum 8488C, 48 physical cores, 384\,GiB), or a \texttt{m8i.96xlarge-metal} (Intel Xeon 6975P-C, 192 physical cores, 1536 GiB, used to test scalability), both running YDF compiled with Intel ICX 2025.2.1, Ubuntu 24.04, HyperThreading off, Turbo Boost on. Random forests train one tree per thread; gradient-boosted trees parallelize per-projection split search within each tree. Times cover training only: dataset loading and model serialization are excluded.
 
 \paragraph{Learners} SPO-RF: 240 trees, bootstrap sampling with replacement and a bag size equal to the number of rows, \code{min\_examples}=1, maximum depth 6, 10, 16, 20, 24 or unlimited (purity), each node samples $\lceil\sqrt{F}\rceil$ features (axis-aligned) or sparse projections (SPO), with at most 1000. SPO-GBT: 300 trees of depth 6, shrinkage 0.1, \code{min\_examples}=5, each node scans all $F$ features, with no cap. All SPO projections in turn sample 1.5 features each. All other parameters are YDF defaults.
 
-\paragraph{Split finders and baseline} Exact (Highway VQSort) splits are the baseline for every speedup. Random histograms draw their bin boundaries per projection and use 64 bins with the scalar (\texttt{std::upper\_bound}) and AVX2 binners and 256 bins with the scalar and AVX-512 binners. The dynamic variants bin nodes with at least $\tau$ rows and sort the rest, with $\tau=250$ for AVX2/64 bins and $\tau=1000$ for AVX-512/256 bins (Section~\ref{app:threshold-sensitivity}). The scalar 64-bin binner has a breakeven threshold $\tau>50000$, and therefore appears only as an non-Dynamic baseline.
+\paragraph{Split finders and baseline} The optimized Exact (Highway VQSort) method is the baseline for every speedup. Random histograms use either 64 bins with the scalar (\texttt{std::upper\_bound}) and AVX2 binners or 256 bins with the scalar and AVX-512 binners. The dynamic variants bin nodes with at least $\tau$ rows and sort the rest, with $\tau=250$ for AVX2/64 bins and $\tau=1000$ for AVX-512/256 bins (Section~\ref{app:threshold-sensitivity}). The scalar 64-bin binner has a breakeven threshold $\tau>50000$, and therefore appears only as an non-Dynamic baseline.
 
-\paragraph{Datasets and protocol} Sevel natural datasets (Table~\ref{tab:natural-datasets}) and 13 Trunk shapes spanning 15k to 4.5M rows and 32 to 1.6M features (Table~\ref{tab:train-time-by-depth}). Because regression is slightly slower than classification, regression targets are thresholded at the training-set median and the multi-label YouTube-8M target is its most frequent class against the rest. 
+\paragraph{Datasets and protocol} Seven natural datasets (Table~\ref{tab:natural-datasets}) and 13 Trunk shapes spanning 15k to 4.5M rows and 32 to 1.6M features (Table~\ref{tab:train-time-by-depth}). Because regression is slightly slower than classification, regression targets are thresholded at the training-set median into classification. Multi-class datasets such as YouTube-8M target its most frequent class against the rest. 
 % Tables~\ref{tab:train-time-by-depth} and \ref{tab:train-time-gbt-depth6} and Figures~\ref{fig:overall} and \ref{fig:speedup-heatmap} are single runs per cell with one seed.
 Accuracy protocols are stated in Section~\ref{sec:res-accuracy}.
 
@@ -594,12 +604,22 @@ Accuracy protocols are stated in Section~\ref{sec:res-accuracy}.
 \subsection{Depth 6 - Most Common GBT Training Depth}
 \label{sec:res-depth6}
 
-% fig:overall lives in the generated file (make_e2e_grid_figure.py). caption/label are set there.
-\input{figures/results/e2e_normalized_grid}
 % Generated by make_overall_depth_table.py --natural --reps 1 -- regenerate, don't edit.
 \input{tables/table_train_time_natural}
 
 Depth-6 trees over millions of rows have no small nodes: on the seven large natural datasets no node falls below the switch threshold, so no dynamic versions were included (Table~\ref{tab:train-time-by-depth}).
+
+\begin{figure*}[t]
+    \centering
+    % Generated by benchmarks/src/spo_vs_gbt/make_rowcol_map_depths.py -- regenerate, never hand-edit.
+    \input{figures/results/speedup_heatmap_rows_features.tex}
+    \caption{\TODO{left fig should be GBT} Speedup heatmap by dataset dimensions, simulated using Trunk synthetic data (circles), of our SPO-RF Dyn-Vec method over Exact. Also added are natural datasets HIGGS, SUSY, Epsilon, YouTube-8M, Shifts weather, ClimSim and Jane Street (squares). Each marker is labelled
+    with its measured speedup. The background shading interpolates the speedup by
+    inverse-distance weighting: every point averages its three nearest measured points, weighted by the inverse square
+    of its distance.}
+    \Description{Three scatter panels, one per maximum depth, with features on the x axis and rows on the y axis, both log scale; points colored and annotated by speedup over a shaded interpolated background.}
+    \label{fig:speedup-heatmap}
+\end{figure*}
 
 \paragraph{SPO-GBT} With the AVX2 64-bin vectorized Random, SPO-GBT trains 1.3--2.1$\times$ faster than Exact on the seven large natural datasets (Tables~\ref{tab:train-time-gbt-depth6},~\ref{tab:train-time-natural}). The AVX-512 256-bin vectorize Random is within 5\% of AVX2 on every dataset except YouTube-8M (9\%) (Figure~\ref{fig:overall}, SPO-GBT panel). Over YDF's scalar Random Hist., vectorized histogram achieves 1.5--2.2$\times$ (64 bins) and 1.7--2.8$\times$ (256 bins) faster. On the Trunk shapes the gain over Exact is 1.3--2.4$\times$.
 
@@ -643,17 +663,6 @@ At purity the trend completes (Tables~\ref{tab:train-time-by-depth},~\ref{tab:tr
 \subsection{Dataset Scalability}
 \label{sec:res-scalability}
 
-\begin{figure*}[t]
-    \centering
-    % Generated by benchmarks/src/spo_vs_gbt/make_rowcol_map_depths.py -- regenerate, never hand-edit.
-    \input{figures/results/speedup_heatmap_rows_features.tex}
-    \caption{\TODO{left fig should be GBT} Speedup heatmap by dataset dimensions, simulated using Trunk synthetic data (circles), of our SPO-RF Dyn-Vec method over Exact. Also added are natural datasets HIGGS, SUSY, Epsilon, YouTube-8M, Shifts weather, ClimSim and Jane Street (squares). Each marker is labelled
-    with its measured speedup. The background shading interpolates the speedup by
-    inverse-distance weighting: every point averages its three nearest measured points, weighted by the inverse square
-    of its distance.}
-    \Description{Three scatter panels, one per maximum depth, with features on the x axis and rows on the y axis, both log scale; points colored and annotated by speedup over a shaded interpolated background.}
-    \label{fig:speedup-heatmap}
-\end{figure*}
 
 \begin{figure*}[b]
 \centering
