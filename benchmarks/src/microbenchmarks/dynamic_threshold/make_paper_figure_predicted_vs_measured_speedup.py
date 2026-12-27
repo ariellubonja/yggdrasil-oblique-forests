@@ -21,8 +21,9 @@ from make_breakeven_figure import load_refs  # noqa: E402
 from predict_e2e import EVAL, Curve, bin_means, load_e2e, load_nodes, node_hist, parity  # noqa: E402
 
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
-COL = {"scalar": "#00b894", "avx2": "#257de0", "avx512": "#f47230"}
-LBL = {"scalar": "Scalar, 64 bins", "avx2": "AVX2, 64 bins", "avx512": "AVX-512, 256 bins"}
+# Exact and Scalar as in e2e_normalized_grid.tex. AVX-512 yellow and AVX2 purple are the user's choice (2026-12-22).
+COL = {"exact": "#4285F4", "scalar": "#34A853", "avx2": "#9334E6", "avx512": "#FBBC04"}
+LBL = {"exact": "Exact", "scalar": "Scalar, 64 bins", "avx2": "AVX2, 64 bins", "avx512": "AVX-512, 256 bins"}
 DS = [("HIGGS", "higgs", 6, "HIGGS_with_header"), ("SUSY", "susy", 5, "SUSY_with_header"),
       ("Epsilon", "epsilon", 45, "epsilon_normalized_train"), ("YouTube8M", "youtube8m", 34, "youtube8m_video_train")]
 ARMS = [("scalar", "hist64", "_scalar", "scalar_64", 64), ("avx2", "hist64", "", "avx2_64", 64),
@@ -51,7 +52,7 @@ def main():
                          "xtick.minor.size": 1.5, "pdf.fonttype": 42})
     fig, axs = plt.subplots(1, 4, figsize=(7.0, 2.05), sharey=True, gridspec_kw={"wspace": 0.08})
     for ax, (key, sw, P, rk) in zip(axs, DS):
-        ax.axhline(1, color=INK, lw=0.6, ls=":")
+        ax.axhline(1, color=COL["exact"], lw=1.3, zorder=1.9)
         ylast = 0.0
         for k, arm, src, isa, bins in ARMS:
             c = cell(f"s1_{key}{src if k == 'scalar' else vec}")
@@ -100,19 +101,22 @@ def main():
         ax.set_xticks([1e2, 1e3, 1e4, 1e5, 1e6])
         ax.set_title("YouTube-8M" if key == "YouTube8M" else key, loc="left", fontsize=7.5, color=INK, pad=3)
         ax.grid(axis="y", color=GRID, lw=0.4)
+        ax.set_axisbelow(True)
         ax.tick_params(pad=2)
     axs[0].set_ylabel("Speedup over Exact", labelpad=2)
     fig.supxlabel("Dynamic Switch Threshold", fontsize=7, color=INK, y=-0.045)  # one label: four would collide
     line = lambda **kw: plt.Line2D([], [], **kw)
-    h = [line(color=COL[k], lw=1.3, label=LBL[k]) for k in ("scalar", "avx2", "avx512")]
+    # Filled in columns: methods as squares (color only), then line style, then markers.
+    h = [line(color=COL[k], marker="s", lw=0, ms=5, label=LBL[k]) for k in ("exact", "scalar", "avx2", "avx512")]
     h += [line(color=INK, lw=1.3, label="measured end-to-end"),
-          line(color=INK, lw=1.1, ls=(0, (3.5, 2)), label="predicted from microbenchmark"),
-          line(color=INK, marker="o", lw=0, ms=4.2, label=r"best $\tau$, end-to-end"),
-          line(color=INK, marker="D", lw=0, ms=3.8, label="breakeven, microbenchmark"),
-          line(color=INK, marker="D", lw=0, ms=3.8, mfc="white", mew=1.0, label="no breakeven up to 4M samples"),
-          line(color=INK, lw=1.0, marker=">", ms=3.5, label=r"breakeven $\rightarrow$ best $\tau$")]
-    fig.legend(handles=h, ncol=3, frameon=False, loc="lower center", bbox_to_anchor=(0.5, 0.97), fontsize=6.5,
-               handlelength=2.2, columnspacing=1.6, labelspacing=0.3, borderaxespad=0)
+          line(color=INK, lw=1.1, ls=(0, (3.5, 2)), label="predicted"),
+          line(color=INK, marker="o", lw=0, ms=4.2, label=r"measured best $\tau$"),
+          line(color=INK, marker="D", lw=0, ms=3.8, label=r"predicted best $\tau$"),
+          line(color=INK, marker="D", lw=0, ms=3.8, mfc="white", mew=1.0, label="no breakeven")]
+    # Two legends: squares need a short handle, line styles a long one.
+    kw = dict(frameon=False, fontsize=6.5, columnspacing=1.2, labelspacing=0.35, borderaxespad=0, handletextpad=0.5)
+    fig.legend(handles=h[:4], ncol=2, loc="lower left", bbox_to_anchor=(0.1, 0.97), handlelength=0.9, **kw)
+    fig.legend(handles=h[4:], ncol=3, loc="lower right", bbox_to_anchor=(0.905, 0.97), handlelength=2.0, **kw)
     fig.savefig(a.out, bbox_inches="tight", pad_inches=0.02, facecolor="white")
     if a.out.endswith(".pdf"):
         fig.savefig(a.out[:-4] + ".png", dpi=300, bbox_inches="tight", pad_inches=0.02, facecolor="white")

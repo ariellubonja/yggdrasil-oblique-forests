@@ -6,6 +6,7 @@ N(n) = nodes per tree by size (S2 dumps, tau 400 / 1000 trees). The dashed curve
 peak is the microbenchmark break-even itself (diamond). Scalar's reference is its tau = 1M run, so its savings are taken
 relative to that tau (nodes above 1M rows use the histogram there too). The only e2e input is T_exact (one number per curve):
 September all-Exact runs for the vectorized curves, the scalar sweep's own tau = 1M point for scalar.
+Vectorized costs come from the node bank that reaches the root (s1_<key>_fullrange, run_fullrange_bank.sh).
 Usage: plot_predicted_vs_measured_speedup.py <dynamic_histogram_breakeven dir>"""
 import glob
 import os
@@ -27,8 +28,8 @@ COL = {"scalar": "#00b894", "avx2": "#257de0", "avx512": "#f47230"}
 LBL = {"scalar": "Scalar, 64 bins", "avx2": "AVX2, 64 bins", "avx512": "AVX-512, 256 bins"}
 DS = [("HIGGS", "higgs", 6, "HIGGS_with_header"), ("SUSY", "susy", 5, "SUSY_with_header"),
       ("Epsilon", "epsilon", 45, "epsilon_normalized_train"), ("YouTube8M", "youtube8m", 34, "youtube8m_video_train")]
-ARMS = [("scalar", "hist64", "_scalar", "scalar_64", 64), ("avx2", "hist64", "", "avx2_64", 64),
-        ("avx512", "hist256", "", "avx512_256", 256)]  # avx512 after avx2 (arrow stacking)
+ARMS = [("scalar", "hist64", "_scalar", "scalar_64", 64), ("avx2", "hist64", "_fullrange", "avx2_64", 64),
+        ("avx512", "hist256", "_fullrange", "avx512_256", 256)]  # avx512 after avx2 (arrow stacking)
 
 
 def main():
