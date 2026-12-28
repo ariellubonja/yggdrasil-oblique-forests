@@ -35,15 +35,15 @@ DATASETS = [  # (key in speedup_map.csv, tick label)
 ]
 # (arm suffix, legend, color hex, slot). Slots 0-2 = baselines, 3-4 = vectorized, 5-6 = dynamic.
 # Legend names follow Figure 1 (fig:dynamic-motivation-nodetrain); one legend row per block.
-# Palette = the previous fig:overall (Google colors) plus shades: 64-bin = lighter, 256-bin = darker;
-# Dynamic 64 = gold, Dynamic 256 = red (user, 2026-09-25).
+# Same colors as Figure 1 and fig:threshold-sensitivity (user, 2026-12-28): AVX2 purple, AVX-512 yellow,
+# Dynamic AVX2 dark purple, Dynamic AVX-512 red.
 ARMS = [
     ("exact_hwy", "Exact", "4285F4", 0),
     ("rand_scalar", "Random Hist. (64 bins)", "34A853", 1),
     ("rand256_scalar", "Random Hist. (256 bins)", "0B6B3A", 2),
-    ("rand_vec", "AVX2 R. Hist. (ours)", "B57BFF", 3),
-    ("rand256_vec", "AVX-512 R. Hist. (ours)", "6A1B9A", 4),
-    ("dyn_vec", "Dyn. AVX2 R. Hist. (ours)", "FBBC04", 5),
+    ("rand_vec", "AVX2 R. Hist. (ours)", "9334E6", 3),
+    ("rand256_vec", "AVX-512 R. Hist. (ours)", "FBBC04", 4),
+    ("dyn_vec", "Dyn. AVX2 R. Hist. (ours)", "4A148C", 5),
     ("dyn256_vec", "Dyn. AVX-512 R. Hist. (ours)", "EA4335", 6),
 ]
 BAR_W = 0.1  # x units; cluster = 7 bars + two gaps of 0.5 bar (after slots 2 and 4)
