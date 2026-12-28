@@ -421,20 +421,13 @@ We replace the search by two passes of SIMD comparisons (Figure~\ref{fig:vectori
 %With dynamic switching, a histogram may serve as few as $\tau$ lookups, 250 with AVX2 (Section~\ref{v2:method:dynamic}), so the setup is amortized over only a few hundred values. 
 % $k$-ary search~\cite{schlegel2009k} rearranges its keys into a linearized search tree before searching. In contrast, we keep the thresholds in sorted order: building the arrays is one copy of the $k$ thresholds plus $w$ entries for the coarse table, with no reordering. The arrays are also small, 288 bytes with AVX2 and 1088 bytes with AVX-512, and each lookup reads only two aligned vectors.
 
-\begin{figure*}[b]
-\centering
-\begin{minipage}[b]{0.49\textwidth}
+\begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/method/dynamic_histogram/breakeven_measured_vs_predicted_single_chart.pdf}
-\end{minipage}\hfill
-\begin{minipage}[b]{0.49\textwidth}
-\centering
-\input{figures/results/threshold_sensitivity_log}
-\end{minipage}
-\caption{Full-depth train speedup over Exact by Dynamic Threshold. Left: filled markers show the measured breakeven, hollow markers the microbenchmark's prediction, and shaded lines the $\tau$ used in our experiments. Right: linesearch over Dynamic Thresholds. Shaded bands: the range of the AVX-512 maxima (light, 800--1200 rows) and of the AVX2 maxima (dark, 300--500 rows).}
-\Description{Two line charts of training speedup over all-exact against the switch threshold on a logarithmic axis. Left: four datasets with the scalar, AVX2 and AVX-512 binners, a filled marker at each measured breakeven and a hollow marker at each breakeven predicted by the microbenchmark, with a shaded line at the threshold used for AVX2 and for AVX-512. Right: thresholds from 100 to 10000 for the two vectorized binners, with an X marking each curve's maximum and two shaded bands marking the AVX-512 and AVX2 maxima ranges.}
+\caption{Study of the training speedup by Dynamic Threshold value, measured end-to-end and predicted by microbenchmark. Shaded bands: the breakeven points used in our experiments - 250 for AVX2 and 1000 for AVX-512.}
+\Description{Line chart of training speedup over all-exact against the switch threshold on a logarithmic axis, for four datasets with the scalar, AVX2 and AVX-512 binners. A filled marker shows each measured breakeven, a hollow marker each breakeven predicted by the microbenchmark, and a shaded line the threshold used for AVX2 and for AVX-512.}
 \label{fig:threshold-sensitivity}
-\end{figure*}
+\end{figure}
 
 \subsubsection{The choice of two passes. } While binary search narrows it by a factor of two at each step, one vector compare over $w$ lanes narrows the search by a factor of $w$. Two passes therefore resolve $k=w^2$ thresholds, 64 with AVX2 and 256 with AVX-512, for which binary search needs 6 and 8 steps. In theory, the process can be repeated for $m$ passes to give $k=w^m$ bins. However, two passes already match the default 256-bin number of most libraries with AVX-512, and the runtime cost grows with the number of passes, while the per-projection work of drawing, sorting and scanning the bins grows linearly with $k$. Therefore, we stop at two. The same linear cost separates the two vector widths: though the binning itself costs the same between AVX2 and AVX-512, the $O(k)$ per-projection work of generating and sorting bins is four times larger with 256 bins, so AVX-512 is often slightly slower than AVX2 in practice (Figure~\ref{fig:AVX-512-slower}).
 
