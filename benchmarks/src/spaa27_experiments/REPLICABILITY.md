@@ -309,8 +309,10 @@ every recorded accuracy exactly. Driver `spaa_head_check.py`, results
 
 ## 12. Equal Width histogram baseline (2026-12-10/11)
 
-**The recorded Equal Width rows predate `bf07d481` (2026-12-18, inlined EW lookup).** On main at or after it, the EW arms
-train 1.22x to 1.41x faster with byte-identical models (`CHANGES_SINCE_SPAA_EVAL.md`). The floats still show the older timings.
+**tab:train-time-by-depth uses the 2026-12-28 rerun** (inlined EW lookup, `bf07d481`): 252 rows replaced in `speedup_map.csv`,
+1.10x to 1.69x faster than the 2026-12-10 rows, same flags. Commit, boxes, calibration and the old rows:
+`speedup_map_by_dataset/equal_width_rerun_2026-12-28/README.md`. The 612 suite rows (AUC table) still carry 2026-12-10 train times.
+The text below describes the 2026-12-10 run.
 
 Arms `spo_rf_ew64`, `spo_rf_ew256`, `spo_gbt_ew64_fullproj`, `spo_gbt_ew256_fullproj` (`arms.py` ARMS_EQUAL_WIDTH,
 `--numerical_split_type 'Equal Width'`, `default` binary). Cells are derived by `run_equal_width.py` from the recorded
