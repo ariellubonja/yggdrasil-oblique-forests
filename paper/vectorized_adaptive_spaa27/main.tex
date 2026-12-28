@@ -443,7 +443,7 @@ We replace the search by two passes of SIMD comparisons (Figure~\ref{fig:vectori
 \subsection{Dynamic Histogramming}
 \label{v2:method:dynamic}
 
-Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-GBT and shallow SPO-RF training by up to 2$\times$ (Section~\ref{sec:res-depth6}), vectorized histograms open the opportunity for a Dynamic switching method that selects the fastest of each method. Previously, the scalar Random Hist. was faster than Exact only above 300000 samples per node, which limited it to the very top levels of a tree. Vectorized histograms bring this breakeven below 1000 samples per node. Yet histograms alone still lose in deep trees: $n$ shrinks nearly exponentially with depth while $k$ stays constant, so the $O(n\log k + k\log k)$ histogram cost overtakes the $O(n\log n)$ sort, since the work of setting up a histogram overshadows the work of processing its samples. Therefore, we introduce a threshold $\tau$, which is the threshold of active samples a node needs to use histograms ($n>\tau$) or use Exact sort ($n\leq \tau$). 
+Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-GBT and shallow SPO-RF training by up to 2$\times$ (Section~\ref{sec:res-depth6}), vectorized histograms open the opportunity for a Dynamic switching method that selects the fastest of each method. Previously, the scalar Random Hist. was faster than Exact only above 1.7 million samples per node on SUSY and HIGGS, and never on Epsilon or YouTube-8M, which limited it to the very top levels of a tree. Vectorized histograms bring this breakeven below 1000 samples per node. Yet histograms alone still lose in deep trees: $n$ shrinks nearly exponentially with depth while $k$ stays constant, so the $O(n\log k + k\log k)$ histogram cost overtakes the $O(n\log n)$ sort, since the work of setting up a histogram overshadows the work of processing its samples. Therefore, we introduce a threshold $\tau$, which is the threshold of active samples a node needs to use histograms ($n>\tau$) or use Exact sort ($n\leq \tau$). 
 
 %Near the top of the tree, most nodes clear the threshold and use vectorized histograms, whereas deeper down a growing share of nodes is exact and avoids the histogram's fixed cost. Therefore, nodes at the same depth may use different split types (Figure~\ref{fig:levels}).
 
@@ -461,7 +461,7 @@ Since $\tau$ is hardware-dependent, we test how sensitive training speedup is to
 \begin{figure}[t]
     \centering
     \includegraphics[width=1\linewidth]{figures/method/dynamic_histogram/dynamic_histogram_tree_illustration.pdf}
-    \caption{Illustration of the selection of exact splitting and histogram splitting as a function of the number of active samples in a tree node with a breakeven point of 1300.}
+    \caption{Illustration of the selection of exact splitting and histogram splitting as a function of the number of active samples in a tree node with a breakeven point of 750.}
     \Description{Illustration of the selection of exact splitting and histogram splitting in an example decision tree.}
     \label{fig:levels}
 \end{figure}
@@ -589,7 +589,7 @@ Jane Street~\cite{jane-street-real-time-market-data-forecasting}       & reg$^*$
 
 \paragraph{Learners} SPO-RF: 240 trees, bootstrap sampling with replacement and a bag size equal to the number of rows, \code{min\_examples}=1, maximum depth 6, 10, 16, 20, 24 or unlimited (purity), each node samples $\lceil\sqrt{F}\rceil$ features (axis-aligned) or sparse projections (SPO), with at most 1000. SPO-GBT: 300 trees of depth 6, shrinkage 0.1, \code{min\_examples}=5, each node scans all $F$ features, with no cap. All SPO projections in turn sample 1.5 features each. All other parameters are YDF defaults.
 
-\paragraph{Split finders and baseline} The optimized Exact (Highway VQSort) method is the baseline for every speedup. Random histograms use either 64 bins with the scalar (\texttt{std::upper\_bound}) and AVX2 binners or 256 bins with the scalar and AVX-512 binners. The dynamic variants bin nodes with at least $\tau$ rows and sort the rest, with $\tau=250$ for AVX2/64 bins and $\tau=1000$ for AVX-512/256 bins (Section~\ref{app:threshold-sensitivity}). The scalar 64-bin binner has a breakeven threshold $\tau>50000$, and therefore appears only as an non-Dynamic baseline.
+\paragraph{Split finders and baseline} The optimized Exact (Highway VQSort) method is the baseline for every speedup. Random histograms use either 64 bins with the scalar (\texttt{std::upper\_bound}) and AVX2 binners or 256 bins with the scalar and AVX-512 binners. The dynamic variants bin nodes with at least $\tau$ rows and sort the rest, with $\tau=250$ for AVX2/64 bins and $\tau=1000$ for AVX-512/256 bins (Section~\ref{app:threshold-sensitivity}). The scalar 64-bin binner has a breakeven threshold $\tau>1.7$ million, and therefore appears only as an non-Dynamic baseline.
 
 \begin{figure*}[t]
     \centering
