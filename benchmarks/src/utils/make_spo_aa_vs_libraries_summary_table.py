@@ -35,6 +35,10 @@ TIMED = ["aa_opt", "aa_opt_bin"] + [m for m, _ in LIBS]  # speedup columns
 
 # TabReD members of kdd28_tabarena33 and kdd28_regression (chronological holdout, one fold), the other sets are TabArena.
 TABRED = {"ecom-offers", "homecredit-default", "homesite-insurance", "cooking-time", "delivery-eta", "maps-routing", "sberbank-housing", "weather"}
+# Win counts, one column pair per method (user, 2026-12-29). Also used by make_rf_vs_libraries_table.py.
+WIN_GROUPS = " & ".join(r"\multicolumn{2}{c}{%s}" % n for n in ("AA (Exact)", "XGBoost", "LightGBM", "CatBoost"))
+WIN_RULES = "".join(r"\cmidrule(lr){%d-%d}" % (9 + 2 * i, 10 + 2 * i) for i in range(4))
+WIN_HEADS = " & ".join([r"\shortstack{Beaten\\by SPO} & \shortstack{Beats\\SPO}"] * 4)
 # (row label, source, suite key, metric, dataset filter)
 ROWS = [
     ("TabArena binary", "main", "spaa", "auc_edge", lambda ds: ~ds.isin(TABRED)),
@@ -136,12 +140,12 @@ def main():
              "% Unequal comparison, accepted (user, 2026-12-29): both AA columns run the optimized GBT code, SPO the normal build. The same",
              "% optimizations speed up SPO-GBT by only 2-8 % (Epsilon 1.9 %, SUSY 8.2 %, 2026-12-12), not worth a costly SPO rerun.",
              r"\begin{tabular}{@{}lrrrrrrr@{\hspace{4pt}}cccccccc@{\hspace{6pt}}ccccc@{}}", r"\toprule",
-             r" & & \multicolumn{5}{c}{Mean Test AUC} & & \multicolumn{4}{c}{Beaten by SPO} & \multicolumn{4}{c}{Beats SPO}"
+             r" & & \multicolumn{5}{c}{Mean Test AUC} & & " + WIN_GROUPS +
              r" & \multicolumn{5}{c}{Speedup over YDF SPO-GBT (Exact)} \\",
-             r"\cmidrule(lr){3-7}\cmidrule(lr){9-12}\cmidrule(lr){13-16}\cmidrule(l){17-21}",
+             r"\cmidrule(lr){3-7}" + WIN_RULES + r"\cmidrule(l){17-21}",
              r"Suite & $n$ & \shortstack{YDF SPO-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{XGBoost\\\cite{chen2016xgboost}}"
              r" & \shortstack{\smash[b]{LightGBM}\\\cite{ke2017lightgbm}} & \shortstack{CatBoost\\\cite{prokhorenkova2018catboost}} & & "
-             + " & ".join([r"\shortstack{AA\\(Exact)} & XGB & LGBM & CatB"] * 2)
+             + WIN_HEADS
              + r" & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Pre-Hist.)} & XGB & LGBM & CatB \\", r"\midrule"]
     section = {"auc_edge": "Classification (AUC)"}
     prev = None
@@ -158,16 +162,15 @@ def main():
         avg = [h[m].mean() for m in ["spo"] + [m for m, _ in METHODS]]
         top = (min if metric == "rel_rmse_red" else max)(avg)
         sc = [(r"\textbf{%s}" if v == top else "%s") % fmt(v) for v in avg]
-        beaten, beats = [], []
+        wins = []
         for m, _ in METHODS:
             f = [cc[(r.suite, r.dataset, m)] for r in h.itertuples() if (r.suite, r.dataset, m) in cc]
             if len(f) != len(h):
                 raise SystemExit(f"ERROR: {label} {m}: clearly-beats flags for {len(f)} of {len(h)} datasets")
-            beaten.append(str(sum(a for a, _ in f)))
-            beats.append(str(sum(b for _, b in f)))
+            wins += [str(sum(a for a, _ in f)), str(sum(b for _, b in f))]
         sp = [(f"{math.exp((tt.spo_s / tt[f'{m}_s']).map(math.log).mean()):.1f}$\\times$" if len(tt) else "--") for m in TIMED]
         n = str(len(h))  # datasets the scores use (library scores present)
-        lines.append(f"{label} & {n} & " + " & ".join(sc) + " & & " + " & ".join(beaten + beats) + " & " + " & ".join(sp) + r" \\")
+        lines.append(f"{label} & {n} & " + " & ".join(sc) + " & & " + " & ".join(wins) + " & " + " & ".join(sp) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     OUT.write_text("\n".join(lines) + "\n")
     print(f"wrote {OUT}")
