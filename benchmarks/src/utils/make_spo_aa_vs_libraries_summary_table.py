@@ -137,11 +137,11 @@ def main():
              "% optimizations speed up SPO-GBT by only 2-8 % (Epsilon 1.9 %, SUSY 8.2 %, 2026-12-12), not worth a costly SPO rerun.",
              r"\begin{tabular}{@{}lrrrrrrr@{\hspace{4pt}}cccccccc@{\hspace{6pt}}ccccc@{}}", r"\toprule",
              r" & & \multicolumn{5}{c}{Mean Test AUC} & & \multicolumn{4}{c}{Beaten by SPO} & \multicolumn{4}{c}{Beats SPO}"
-             r" & \multicolumn{5}{c}{Speedup over YDF SPO-GBT} \\",
+             r" & \multicolumn{5}{c}{Speedup over YDF SPO-GBT (Exact)} \\",
              r"\cmidrule(lr){3-7}\cmidrule(lr){9-12}\cmidrule(lr){13-16}\cmidrule(l){17-21}",
-             r"Suite & $n$ & \shortstack{YDF\\SPO-GBT} & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{XGBoost\\\cite{chen2016xgboost}}"
+             r"Suite & $n$ & \shortstack{YDF SPO-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{XGBoost\\\cite{chen2016xgboost}}"
              r" & \shortstack{\smash[b]{LightGBM}\\\cite{ke2017lightgbm}} & \shortstack{CatBoost\\\cite{prokhorenkova2018catboost}} & & "
-             + " & ".join([r"\shortstack{AA\\Exact} & XGB & LGBM & CatB"] * 2)
+             + " & ".join([r"\shortstack{AA\\(Exact)} & XGB & LGBM & CatB"] * 2)
              + r" & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Pre-Hist.)} & XGB & LGBM & CatB \\", r"\midrule"]
     section = {"auc_edge": "Classification (AUC)"}
     prev = None

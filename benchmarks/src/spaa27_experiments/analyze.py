@@ -1741,7 +1741,7 @@ def _timing_table_tex(large_summary: pd.DataFrame, large_raw: pd.DataFrame) -> s
         f" & \\multicolumn{{{ns}}}{{c}}{{Speedup over YDF SPO-RF (Exact)}} \\\\",
         f"\\cmidrule(lr){{2-{1 + na}}}\\cmidrule(lr){{{c}-{c + 3}}}\\cmidrule(lr){{{c + 4}-{c + 7}}}\\cmidrule(l){{{c + 8}-{c + 7 + ns}}}",
         "Dataset & " + " & ".join(h for h, _ in _TIMING_TABLE_AUC) + " & & "
-        + " & ".join([r"\shortstack{AA\\Exact} & XGB & LGBM & CatB"] * 2) + " & "
+        + " & ".join([r"\shortstack{AA\\(Exact)} & XGB & LGBM & CatB"] * 2) + " & "
         + " & ".join(h for h, _ in _TIMING_TABLE_SPEEDUP) + r" \\", r"\midrule",
         f"\\multicolumn{{{c + 7 + ns}}}{{@{{}}l}}{{\\textit{{Full-depth Random Forest, classification (AUC)}}}} \\\\"]
     for ds in datasets:
