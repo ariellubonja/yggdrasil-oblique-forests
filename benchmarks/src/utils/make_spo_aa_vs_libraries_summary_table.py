@@ -132,13 +132,13 @@ def main():
              "% Unequal comparison, accepted (user, 2026-12-29): both AA columns run the optimized GBT code, SPO the normal build. The same",
              "% optimizations speed up SPO-GBT by only 2-8 % (Epsilon 1.9 %, SUSY 8.2 %, 2026-12-12), not worth a costly SPO rerun.",
              r"\begin{tabular}{@{}lrrrrrrr@{\hspace{4pt}}cccccccc@{\hspace{6pt}}ccccc@{}}", r"\toprule",
-             r" & & \multicolumn{5}{c}{Mean score} & & " + " & ".join(r"\multicolumn{2}{c}{%s}" % n for n in (
+             r" & & \multicolumn{5}{c}{Mean Test AUC} & & " + " & ".join(r"\multicolumn{2}{c}{%s}" % n for n in (
                  "AA Exact", r"XGBoost~\cite{chen2016xgboost}", r"LightGBM~\cite{ke2017lightgbm}", r"CatBoost~\cite{prokhorenkova2018catboost}"))
-             + r" & \multicolumn{5}{c}{Speedup over SPO} \\",
+             + r" & \multicolumn{5}{c}{Speedup over YDF SPO-GBT} \\",
              r"\cmidrule(lr){3-7}" + "".join(r"\cmidrule(lr){%d-%d}" % (9 + 2 * i, 10 + 2 * i) for i in range(4)) + r"\cmidrule(l){17-21}",
-             r"Suite & $n$ & SPO & \shortstack{AA\\Exact} & XGBoost & LightGBM & CatBoost & & "
+             r"Suite & $n$ & \shortstack{YDF\\SPO-GBT} & \shortstack{YDF AA-GBT\\(Exact)} & XGBoost & LightGBM & CatBoost & & "
              + " & ".join([r"\shortstack{Beaten\\by SPO} & \shortstack{Beats\\SPO}"] * 4)
-             + r" & \shortstack{AA\\Exact} & \shortstack{AA\\Pre-Hist.} & XGB & LGBM & CatB \\", r"\midrule"]
+             + r" & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Pre-Hist.)} & XGB & LGBM & CatB \\", r"\midrule"]
     section = {"auc_edge": "Classification (AUC)"}
     prev = None
     for label, src, suite, metric, _ in ROWS:
