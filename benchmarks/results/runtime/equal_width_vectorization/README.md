@@ -46,6 +46,8 @@ The AVX-512 kernels need `-march=native` (or a CPU with AVX-512) and 64 bins. `B
   the code as timed, against 025a72b3 + revert of 5e42cd20.
 - `2026-12-28_spaa_train_time_by_depth_252_cells_highway_vs_inlined_vs_vec_random/`: Highway kernel, stock update, on
   every tab:train-time-by-depth cell. 0.91 (64 bins) and 0.90 (256 bins) of Vec. Random. First 256-bin timing.
+- `2026-12-29_vec_random_split_loop_vs_equal_width_highway_paired_11_datasets/`: same split loop on both sides,
+  Equal Width takes 0.92 of Vec. Random's time (124 of 124 cells). The loop alone gives Vec. Random 3 to 4 %.
 
 ## Status
 
