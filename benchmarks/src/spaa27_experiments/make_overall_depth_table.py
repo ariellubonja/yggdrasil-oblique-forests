@@ -39,8 +39,8 @@ ARMS = [  # (arm, header line 1, header line 2)
     ("spo_rf_rand_scalar", "Random Hist.", "scalar, 64 bins"),
     ("spo_rf_rand256_scalar", "Random Hist.", "scalar, 256 bins"),
     # Vectorized (Highway) Equal Width since 2026-12-29, branch vectorized-equal-width. Plain rows: spo_rf_ew{64,256}.
-    ("spo_rf_ew64_highway", "Vec. Equal Width Hist.", "AVX-512, 64 bins"),
-    ("spo_rf_ew256_highway", "Vec. Equal Width Hist.", "AVX-512, 256 bins"),
+    ("spo_rf_ew64_highway", "Equal Width Hist.$^*$", "AVX-512, 64 bins"),
+    ("spo_rf_ew256_highway", "Equal Width Hist.$^*$", "AVX-512, 256 bins"),
     ("spo_rf_rand_vec", "Vec. Random Hist.", "AVX2, 64 bins"),
     ("spo_rf_rand256_vec", "Vec. Random Hist.", "AVX-512, 256 bins"),
     # ("spo_rf_dyn_scalar", "Dynamic Hist.", "scalar, 64 bins \\& HWY"),  # dropped 2026-09-14
@@ -85,6 +85,9 @@ DEPTH_PAGES = [[6, 10, 16], [20, 24, -1]]
 # Mirrors the author's Overleaf caption (2026-09-25); edit here, not on Overleaf.
 CAPTION = "End-to-end SPO-RF training time (s) by tree depth."
 LABEL = "tab:train-time-by-depth"
+# User's wording (2026-12-29), printed under the table when the vectorized Equal Width arms are in it.
+EW_NOTE = ("$^*$We vectorized Equal Width to make the comparison fair. YDF's scalar Equal Width is "
+           "$\\sim$10\\% slower than Vectorized Random")
 
 # --gbt: SPO-GBT arms, one depth section. Dynamic arms were not run (directive 2026-09-24).
 GBT_ARMS = [
@@ -220,7 +223,9 @@ def emit_tex(df: pd.DataFrame, nrep: int, bare: bool = False) -> str:
             "    \\end{tabular}" + ("}" if len(ARMS) > 7 else ""),
             "    \\caption{" + part + CAPTION + "}",
             "    \\label{" + LABEL + ("" if page == 0 else f"-p{page + 1}") + "}",
-        ] + ([] if bare else ["\\end{table*}", ""])
+        ] + (["    \\par\\smallskip\\raggedright\\footnotesize " + EW_NOTE]
+             if any(k == "spo_rf_ew64_highway" for k, _, _ in ARMS) else []) + (
+            [] if bare else ["\\end{table*}", ""])
     return "\n".join(L[1:] if bare else L)
 
 
