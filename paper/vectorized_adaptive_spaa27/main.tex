@@ -234,16 +234,29 @@ Sparse oblique (SPO) splitting further improves the expressivity and accuracy of
 % This was run with 4 threads for everything, to reuse the Dist SPO-GBT results, though scalability grows with threads.
 \begin{table*}[b]
 \centering
-\caption{Test score and training time of popular tree learners at default hyperparameters over every dataset with library results. Beaten by SPO / Beats SPO: datasets where SPO-GBT clearly beats the method / the method clearly beats SPO-GBT.}
+\caption{Accuracy and training time of popular GBT learners at default hyperparameters.}
 \Description{Table with one row per dataset group: mean test score of SPO-GBT, AA-GBT, XGBoost, LightGBM and CatBoost, the number of datasets where SPO-GBT clearly beats each method and where each method clearly beats SPO-GBT, and each method's speedup over SPO-GBT.}
 \label{tab:gbdt-libraries-where-spo-outperforms-aa-summary}
 % agent-updated 2026-12-21: body from benchmarks/src/utils/make_spo_aa_vs_libraries_summary_table.py (full dataset set, rule F counts)
 \resizebox{\textwidth}{!}{\input{tables/table_spo_aa_vs_libraries_summary_body}}
 \par\smallskip\raggedright\footnotesize All methods train 300 trees of depth 6
 %(YDF max depth 6)}
-with no early stopping. Other library hyperparameters are their defaults. Scores use 4 threads per model, training times 48. AA Pre-Hist.\ pre-bins features into 255 bins, binning time included. 
-Speedup: geometric mean over the group of SPO-GBT train time / method train time
-\par Clearly beats: 5-seed mean edge above 0.005 AUC or 1\% relative RMSE, Benjamini--Hochberg $q{=}0.05$ on a one-sided paired $t$-test over folds.
+with no early stopping. All other library hyperparameters are defaults. 48 threads used for training times. 
+% Speedup: geometric mean over the group of SPO-GBT train time / method train time
+\par Criteria for "Beats/Beaten by SPO": 5-seed mean edge above 0.005 AUC or 1\% relative RMSE, Benjamini--Hochberg $q{=}0.05$ on a one-sided paired $t$-test over folds.
+
+% Stacked below Table 1, in the same float (moved from Dynamic Histogramming, 2026-12-29). GBT half dropped.
+\par\bigskip
+\centering
+\setlength{\tabcolsep}{2.2pt}
+\caption{Training time comparison to popular libraries using GBT (Boosting) and Random Forests (bagging). These are not like-for-like comparisons (see footnote), but are included in expectation of high interest in such a comparison.}
+% Important Ariel Sept-24-2026. Confirmed these numbers. XGboost says "XGBRFClassifier is deprecated and "does not implement a conventional random forest"
+% LGBM runs single-threaded, parallelizes within a tree
+\label{tab:train-time-vs-libraries}
+% body from benchmarks/src/spaa27_experiments/analyze.py (_timing_table_tex)
+\input{tables/table_train_time_vs_libraries_body}
+\par\smallskip\raggedright\footnotesize $^\dagger$ RF implementations of this method are not directly comparable. XGBoost 3.4.1 warns that \texttt{XGBRFClassifier} is deprecated and ``does not implement a conventional random forest'', and LightGBM only parallelizes within a tree, similar to YDF-GBT, even in Random Forest mode. This explains the slow performance of the two methods. CatBoost does not support Random Forest (Bagged) mode.
+% Footnote of the dropped GBT half: $^*$ These methods benefit from features being fixed throughout training (no random projections), and can use optimizations like pre-histogramming and histogram subtraction. While YDF's AA-GBT does have pre-histogramming, it only achieves 2x. Most of the benefit comes from histogram subtraction, which is not yet supported in YDF.
 \end{table*}
 
 % SPO motivation without the AutoML figure: YDF KDD'23 Sec. 1 (AutoML share), Sec. 3.11 + Appendix C.1 (rank1 template = SPARSE_OBLIQUE for RF and GBT), Sec. 5 (benchmark hp slower to train).
@@ -447,8 +460,6 @@ Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how by speeding up SPO-
 
 %Near the top of the tree, most nodes clear the threshold and use vectorized histograms, whereas deeper down a growing share of nodes is exact and avoids the histogram's fixed cost. Therefore, nodes at the same depth may use different split types (Figure~\ref{fig:levels}).
 
-\input{tables/table_train_time_vs_libraries}
-
 \subsubsection{$\tau$ Microbenchmark and Sensitivity Study. }
 \label{app:threshold-sensitivity}
 
@@ -477,18 +488,6 @@ Performing the switching this way leads to the curious result that Dynamic Histo
 \subsubsection{Generality and Limitations. } $\tau$ depends on the relative performance of Exact and Vectorized Histogram, which is a complex function of compute and memory bandwidth, therefore being machine-dependent. Therefore, $\tau$ must be measured again when the processor changes. In practice, as stated above, the total training time is not very sensitive to differences in $\tau$ smaller than one order of magnitude. stays within 2\% of its maximum over a five-fold range of $\tau$ (Section~\ref{app:threshold-sensitivity}). A coarse estimate is therefore enough.
 
 \subsubsection{Accuracy Impact. } Unlike vectorization, dynamic switching changes the resulting model. Exact and histogram splits give different answers to each other, so using some of each method to build trees results in those trees differing from either initial method. Therefore, we do an extensive empirical study of the accuracy impact of our dynamic method in Section~\ref{sec:res-accuracy}.
-
-% \begin{figure}[t]
-%     \centering
-%     \input{figures/results/threshold_sensitivity_log}
-%     \caption{Full-depth train speedup over Exact by a linesearch over Dynamic Thresholds. Above the threshold, Random-Vectorized is used, and below, Exact. Shaded bands: the range of the AVX-512 maxima (light, 800--1200 rows) and of the AVX2 maxima (dark, 300--500 rows).}
-%     \Description{Line chart of training speedup over all-exact against the switch threshold on a logarithmic axis from 100 to 10000 for four datasets and two vectorized binners, with an X marking each curve's maximum and two shaded bands marking the AVX-512 and AVX2 maxima ranges.}
-%     \label{fig:threshold-sensitivity}
-% \end{figure}
-
-% \subsection{\TODO{Roofline} Pre-Vec v. Vec (std::sort \& Random v. HWY \& Vec Random}
-
-% AL add. Optionally add Roofline of May 2025
 
 % tab:train-time-vs-libraries is input from comparison_with_libraries.tex, next to the
 % Training time discussion; these two are accuracy only.
@@ -919,6 +918,7 @@ weather & reg & 423,795 & 103 \\
 \end{table*}
 
 % Generated by benchmarks/evaluation/spo_vs_gbt/make_overall_depth_table.py -- regenerate, don't edit.
+% NOTE (2026-12-29): Vec. Equal Width uses a split bin-then-update loop that Vec. Random/Dynamic lack. The same loop makes Vec. Random only 3.5-6.5% faster (4 datasets, 64 bins).
 \input{tables/table_train_time_by_depth}
 % The SPO-GBT depth-6 table is emitted by the same generator; no \clearpage, so it can share a float page.
 

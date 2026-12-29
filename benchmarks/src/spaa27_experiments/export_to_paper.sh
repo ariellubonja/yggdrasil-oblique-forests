@@ -18,7 +18,7 @@ sed "$RELABEL" "$A/tables/table_main_summary_all_datasets_both.tex" \
 sed "$RELABEL" "$A/tables/table_huge_datasets_both.tex" \
     > "$P/tables/table_auc_vs_libraries_large_datasets.tex"
 sed "$RELABEL" "$A/tables/table_timing_both.tex" \
-    > "$P/tables/table_train_time_vs_libraries.tex"
+    > "$P/tables/table_train_time_vs_libraries_body.tex"
 sed "$RELABEL" "$A/tables/table_per_dataset_appendix_both.tex" \
     > "$P/tables/table_auc_vs_libraries_per_dataset.tex"
 

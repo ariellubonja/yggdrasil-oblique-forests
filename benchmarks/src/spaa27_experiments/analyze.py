@@ -1480,57 +1480,28 @@ _HUGE_TABLE_FOOTNOTE = (
 
 WIDE_TABLE_WIDTH = "0.92\\linewidth"
 
-_TIMING_TABLE_FOOTNOTE = (
-    "$^\\dagger$ RF implementations of this method are not directly comparable. XGBoost 3.4.1 "
-    "warns that \\texttt{XGBRFClassifier} is deprecated and ``does not implement a conventional "
-    "random forest'', and LightGBM only parallelizes within a tree, similar to YDF-GBT, even in "
-    "Random Forest mode. This explains the slow performance of the two methods. CatBoost does "
-    "not support Random Forest (Bagged) mode.\\\\\n"
-    "$^*$ These methods benefit from features being fixed throughout training (no random "
-    "projections), and can use optimizations like pre-histogramming and histogram subtraction. "
-    "While YDF's AA-GBT does have pre-histogramming, it only achieves 2x. Most of the benefit "
-    "comes from histogram subtraction, which is not yet supported in YDF.")
-# Arms whose column headers carry the footnote's dagger / star.
-_TIMING_TABLE_MARK = {"xgboost_rf": "$^\\dagger$", "lightgbm_rf": "$^\\dagger$", "catboost_rf": "$^\\dagger$",
-                      "aa_gbt_exact": "$^*$", "xgboost": "$^*$", "lightgbm": "$^*$",
-                      "catboost": "$^*$"}
+# Arms whose column headers carry the dagger explained in main.tex's footnote.
+_TIMING_TABLE_MARK = {"xgboost_rf": "$^\\dagger$", "lightgbm_rf": "$^\\dagger$", "catboost_rf": "$^\\dagger$"}
 # Transposed layout (2026-09-25, same look as Tables 4/5): column groups and headers per arm.
-# CatBoost has no RF mode; Dynamic GBT not run (only pays off below depth 6): columns of dashes.
-_TIMING_TABLE_NO_RUN = {"catboost_rf", "spo_gbt_dyn_none", "spo_gbt_dyn256_none"}
-# Arms with no large_results run, taken from speedup_map.csv (same 300 trees, depth 6, 48 threads).
-# SPO-GBT columns read the P = F runs (as tab:train-time-gbt-depth6). arm -> (family, depth, speedup_map arm).
-_TIMING_TABLE_FROM_SPM = {"spo_gbt_exact_hwy": ("gbt", 6, "spo_gbt_exact_hwy_fullproj"),
-                          "spo_gbt_rand_scalar": ("gbt", 6, "spo_gbt_rand_scalar_fullproj"),
-                          "spo_gbt_dyn_vec": ("gbt", 6, "spo_gbt_rand_vec_fullproj"),
-                          "spo_gbt_dyn256_vec": ("gbt", 6, "spo_gbt_rand256_vec_fullproj")}
-_TIMING_TABLE_SPM_DS = {"HIGGS": "higgs_10500000", "SUSY": "SUSY", "EPSILON": "EPSILON"}
-_TIMING_TABLE_FAMILY = {"rf": "Random Forest (full-depth)", "gbt": "Gradient Boosted Trees (depth 6)"}
+# RF only since 2026-12-29 (user). CatBoost has no RF mode: a column of dashes.
+_TIMING_TABLE_NO_RUN = {"catboost_rf"}
+_TIMING_TABLE_FAMILY = {"rf": "Random Forest (full-depth)"}
 _TIMING_TABLE_GROUPS = (
     ("rf", (("SPO-RF Baselines", ("spo_rf_exact_hwy", "spo_rf_rand_scalar")),
             ("SPO-RF Our Methods", ("spo_rf_rand_vec", "spo_rf_rand256_vec",
                                     "spo_rf_dyn_vec", "spo_rf_dyn256_vec")),
             ("Other RF", ("aa_rf_exact", "xgboost_rf", "lightgbm_rf", "catboost_rf")))),
-    ("gbt", (("SPO-GBT Baselines", ("spo_gbt_exact_hwy", "spo_gbt_rand_scalar")),
-             ("SPO-GBT Our Methods", ("spo_gbt_dyn_vec", "spo_gbt_dyn256_vec",
-                                      "spo_gbt_dyn_none", "spo_gbt_dyn256_none")),
-             ("Other GBT", ("aa_gbt_exact", "xgboost", "lightgbm", "catboost")))),
 )
 _TIMING_TABLE_HEAD = {
-    "spo_rf_exact_hwy": ("Exact", "HWY"), "spo_gbt_exact_hwy": ("Exact", "HWY"),
+    "spo_rf_exact_hwy": ("Exact", "HWY"),
     "spo_rf_rand_scalar": ("Random Hist.", "scalar, 64 bins"),
-    "spo_gbt_rand_scalar": ("Random Hist.", "scalar, 64 bins"),
-    "spo_gbt_dyn_none": ("Vec. Dynamic Hist.", "AVX2, 64 bins \\& HWY"),
-    "spo_gbt_dyn256_none": ("Vec. Dynamic Hist.", "AVX-512, 256 bins \\& HWY"),
     "spo_rf_rand_vec": ("Vec. Random Hist.", "AVX2, 64 bins"),
     "spo_rf_rand256_vec": ("Vec. Random Hist.", "AVX-512, 256 bins"),
     "spo_rf_dyn_vec": ("Vec. Dynamic Hist.", "AVX2, 64 bins \\& HWY"),
     "spo_rf_dyn256_vec": ("Vec. Dynamic Hist.", "AVX-512, 256 bins \\& HWY"),
-    "spo_gbt_dyn_vec": ("Vec. Random Hist.", "AVX2, 64 bins"),
-    "spo_gbt_dyn256_vec": ("Vec. Random Hist.", "AVX-512, 256 bins"),
-    "aa_rf_exact": ("AA-RF", "Exact"), "aa_gbt_exact": ("AA-GBT", "Exact"),
+    "aa_rf_exact": ("AA-RF", "Exact"),
     "xgboost_rf": ("XGBoost", "RF mode"), "lightgbm_rf": ("LightGBM", "RF mode"),
     "catboost_rf": ("CatBoost", "RF mode"),
-    "xgboost": ("XGBoost", ""), "lightgbm": ("LightGBM", ""), "catboost": ("CatBoost", ""),
 }
 _TIMING_TABLE_DS_LABELS = {"EPSILON": "Epsilon"}  # Table 4 casing; sizes omitted to fit the width
 
@@ -1745,12 +1716,9 @@ _TIMING_TABLE_DROPPED = {"spo_rf_exact_stdsort", "spo_rf_dyn_scalar",
 
 
 def _timing_table_tex(block: pd.DataFrame, large_summary: pd.DataFrame,
-                       large_raw: pd.DataFrame, spm: pd.DataFrame | None = None) -> str:
-    """All runtime numbers in one table: the suite's geometric-mean speedup
-    vs.\\ our arm (from _main_summary_block) next to per-huge-dataset training
-    seconds (from _huge_table_tex's frames). Split out of those two tables
-    so the paper can state timing before the accuracy discussion; the numbers
-    are the same runs, unchanged."""
+                       large_raw: pd.DataFrame) -> str:
+    """Body (tabular only) of tab:train-time-vs-libraries: per-huge-dataset RF
+    training seconds. Caption, label and footnote are hand-owned in main.tex."""
     if not block.empty:
         block = block[~block["_arm"].isin(_TIMING_TABLE_DROPPED)]
     if not large_summary.empty:
@@ -1764,9 +1732,7 @@ def _timing_table_tex(block: pd.DataFrame, large_summary: pd.DataFrame,
     if (block.empty or not datasets) and block.empty:
         return (
             "% auto-generated by analyze.py:make_paper_tables -- regenerate, do not hand-edit\n"
-            "\\begin{table*}[t]\n\\centering\n\\caption{Training time}\n"
-            "\\label{tab:train-time-vs-libraries}\n\\begin{tabular}{l}\n\\toprule\n"
-            "(no data yet) \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}\n")
+            "\\begin{tabular}{l}\n\\toprule\n(no data yet) \\\\\n\\bottomrule\n\\end{tabular}\n")
 
     status_map: dict[tuple[str, str], str] = {}
     if not large_raw.empty:
@@ -1792,23 +1758,9 @@ def _timing_table_tex(block: pd.DataFrame, large_summary: pd.DataFrame,
             if "time_s_median" in g.columns:
                 best_train[(ds, fam)] = g["time_s_median"].min()
 
-    spm_time: dict[tuple[str, str], float] = {}
-    if spm is not None and not spm.empty:
-        for m, (fam, depth, src) in _TIMING_TABLE_FROM_SPM.items():
-            for ds in datasets:
-                g = spm[(spm["arm"] == src) & (spm["max_depth"] == depth) & (spm["status"] == "OK")
-                        & (spm["dataset"] == _TIMING_TABLE_SPM_DS.get(ds, ds))]
-                if len(g):
-                    spm_time[(ds, m)] = float(g["train_s"].median())
-                    key = (ds, fam)
-                    best_train[key] = min(best_train.get(key, np.inf), spm_time[(ds, m)])
-
     def _cell_tex(ds: str, m: str) -> str:
         if m in _TIMING_TABLE_NO_RUN:
             return "---"
-        if m in _TIMING_TABLE_FROM_SPM:
-            v = spm_time.get((ds, m))
-            return "--" if v is None else _best_fmt(v, best_train.get((ds, _TIMING_TABLE_FROM_SPM[m][0])), "{:.1f}")
         st = status_map.get((ds, m))
         if st is not None and st != "OK":
             return _latex_escape(st)
@@ -1834,24 +1786,8 @@ def _timing_table_tex(block: pd.DataFrame, large_summary: pd.DataFrame,
             + " \\\\\n".join(" & ".join(h) for h in (h0, h1, h2)) + " \\\\\n\\hline\n"
             + "\n".join(body) + "\n\\hline\n\\end{tabular}\n")
 
-    footnote = _TIMING_TABLE_FOOTNOTE
-    return (
-        "% auto-generated by analyze.py:make_paper_tables -- regenerate, do not hand-edit\n"
-        "\\begin{table*}[t]\n\\centering\n\\footnotesize\n\\setlength{\\tabcolsep}{2.2pt}\n"
-        # Caption as hand-edited in Overleaf 2026-09-25 (KDD reviewers asked for
-        # XGBoost/LightGBM numbers; kept, flagged as not like-for-like).
-        "\\caption{Training time comparison to popular libraries using GBT (Boosting) and "
-        "Random Forests (bagging). These are not like-for-like comparisons (see footnote), "
-        "but are included in expectation of high interest in such a comparison. "
-        "\\TODO{Expand to Dist SPO dataset eval}}\n"
-        "% Important Ariel Sept-24-2026. Confirmed these numbers. XGboost says \"XGBRFClassifier "
-        "is deprecated and \"does not implement a conventional random forest\"\n"
-        "% LGBM runs single-threaded, parallelizes within a tree\n"
-        "\\label{tab:train-time-vs-libraries}\n"
-        + "\\par\\vspace{6pt}\n".join(blocks) +
-        f"\\\\[2pt]\n\\parbox{{{WIDE_TABLE_WIDTH}}}{{\\footnotesize {footnote}}}\n"
-        "\\end{table*}\n"
-    )
+    return ("% auto-generated by analyze.py:make_paper_tables -- regenerate, do not hand-edit\n"
+            + "\\par\\vspace{6pt}\n".join(blocks))
 
 
 # (value col, std col or None, key, fmt, caption text, best-of). The std is
@@ -2064,7 +2000,7 @@ def _per_dataset_pivot_tex(suite: pd.DataFrame) -> str:
 
 
 def make_paper_tables(summary: pd.DataFrame, all_df: pd.DataFrame, large_df: pd.DataFrame,
-                       out_dir: Path, spm: pd.DataFrame | None = None) -> list[str]:
+                       out_dir: Path) -> list[str]:
     """(e) booktabs LaTeX tables for the paper: main summary (fully-numeric
     subset + all suite datasets), a per-dataset appendix table, and a
     huge-dataset table. Purely a function of the per-dataset summary frame
@@ -2110,7 +2046,7 @@ def make_paper_tables(summary: pd.DataFrame, all_df: pd.DataFrame, large_df: pd.
         tables_dir / "table_huge_datasets_both.tex", _huge_table_tex(large, large_raw)))
     written.append(_write_tex(
         tables_dir / "table_timing_both.tex",
-        _timing_table_tex(_main_summary_block(suite, suite_raw), large, large_raw, spm)))
+        _timing_table_tex(_main_summary_block(suite, suite_raw), large, large_raw)))
 
     return written
 
@@ -2227,7 +2163,7 @@ def analyze(suite_csv: str | Path | None, large_csv: str | Path | None,
         result["figures"] += fig_cd_diagram(rank_df, friedman, fig_dir, "fig_cd_gbt_auc",
                                              "Nemenyi CD diagram -- GBT family (AUC)")
 
-    result["tables"] += make_paper_tables(summary, all_df, large_df, out_dir, spm)
+    result["tables"] += make_paper_tables(summary, all_df, large_df, out_dir)
     return result
 
 
