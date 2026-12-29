@@ -129,6 +129,8 @@ def main():
              "% SPO/AA: KDD28 SPO-vs-AA per-dataset means (kdd28_hao / kdd28_ydf, seeds 1-5). Libraries: "
              f"{NEW.relative_to(REPO)}/library_rows_300trees.csv + {OLD.relative_to(REPO)}",
              f"% Speedup: {TIME.relative_to(REPO)}/cells.csv (m7i.metal-24xl, SMT off, turbo on, 48 threads, one cell at a time, median of 3)",
+             "% Unequal comparison, accepted (user, 2026-12-29): both AA columns run the optimized GBT code, SPO the normal build. The same",
+             "% optimizations speed up SPO-GBT by only 2-8 % (Epsilon 1.9 %, SUSY 8.2 %, 2026-12-12), not worth a costly SPO rerun.",
              r"\begin{tabular}{@{}lrrrrrrr@{\hspace{4pt}}cccccccc@{\hspace{6pt}}ccccc@{}}", r"\toprule",
              r" & & \multicolumn{5}{c}{Mean score} & & " + " & ".join(r"\multicolumn{2}{c}{%s}" % n for n in (
                  "AA Exact", r"XGBoost~\cite{chen2016xgboost}", r"LightGBM~\cite{ke2017lightgbm}", r"CatBoost~\cite{prokhorenkova2018catboost}"))

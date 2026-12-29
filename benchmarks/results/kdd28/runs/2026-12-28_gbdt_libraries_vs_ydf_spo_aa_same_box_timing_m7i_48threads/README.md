@@ -14,3 +14,6 @@
 - Raw box dirs (logs, every CSV): gitignored `ariel_notes/results/2026-12-28_gbdt_libraries_vs_ydf_spo_aa_timing_48threads/box_*/`.
 - Read by: `benchmarks/src/utils/make_spo_aa_vs_libraries_summary_table.py` (speedup columns: median of 3 repeats, AA Exact = aa_opt,
   AA Pre-Hist. = aa_opt_bin with binning time. The 6 big sets have no optimized-AA cells and are left out of the speedups).
+- **Unequal comparison, accepted (user, 2026-12-29):** both AA columns run the optimized GBT code, SPO the normal build, so AA's speedup over SPO is
+  slightly high. The same optimizations speed up SPO-GBT by only 2-8 % (Epsilon 1.9 %, SUSY 8.2 %, measured 2026-12-12 at exponent 0.5 with the
+  old job cap, `ariel_notes/results/2026-12-12_spo_gbt_runtime_breakdown_susy_epsilon/`), not worth a costly SPO rerun. Library columns unaffected.
