@@ -1,0 +1,1449 @@
+diff --git a/benchmarks/src/distributed_spo_gbt/accuracy_multi_thread/run_kdd28_ydf_ec2.py b/benchmarks/src/distributed_spo_gbt/accuracy_multi_thread/run_kdd28_ydf_ec2.py
+index 967e7aa9c..4b9280926 100644
+--- a/benchmarks/src/distributed_spo_gbt/accuracy_multi_thread/run_kdd28_ydf_ec2.py
++++ b/benchmarks/src/distributed_spo_gbt/accuracy_multi_thread/run_kdd28_ydf_ec2.py
+@@ -264,6 +264,10 @@ def build_cells(a):
+     few_cols = set()  # (table, dataset, F, W) of column-replication cells dropped for F < W
+ 
+     def single(table, key, prof, train, test, label, seed, split, model, ts, extra, cost, ydf=True):
++        if a.aa_prebinned:  # AA arms only (checked in main): pre-binned sub-profile of the same arm
++            prof += "_prebinned255"
++            split = split + ["--discretize_numerical_features",
++                             kdd28._fmt(kdd28.load_profile(prof)["discretize_numerical_features"])]
+         argv = [single_bin, "--input_mode", "csv", "--train_csv", train, "--test_csv", test, "--label_col", label,
+                 "--ensemble_method", "Boosting", *(["--ydf_defaults"] if ydf else []), *split, "--validation_set_ratio", "0",
+                 "--early_stopping", "NONE", "--num_threads", str(ts), "--seed", str(seed), "--model_out_dir", model]
+@@ -611,6 +615,7 @@ def build_cells(a):
+                      os.path.join(o, "models", tag), os.path.join(o, "work", tag),
+                      {"workers": xp["workers"][0], "trees": xp["trees"], "max_depth": xp["max_depth"]}, cost(tr, False), ship=True)
+     if "cc18" in tables:
++        want = [int(k) for k in a.cc18_folds.split(",") if k]
+         ds = sorted(d for d in os.listdir(a.cc18_10fold) if os.path.isdir(os.path.join(a.cc18_10fold, d)))
+         ds.sort(key=lambda d: -cost(os.path.join(a.cc18_10fold, d, "fold0_train.csv"), False))
+         explicit = PR != "kdd28_ydf"  # kdd28_hao: explicit SPO flags, as in distacc (seed via --seed since 2026-11-20)
+@@ -620,7 +625,7 @@ def build_cells(a):
+         arms = {k: v for k, v in arms.items() if k in a.cc18_arms.split(",")}  # --cc18_arms (2026-12-19): subset, e.g. timing
+         for d in ds:
+             lbl = json.load(open(os.path.join(a.cc18_10fold, d, "meta.json")))["label_col"]
+-            for k in kdd28.load_profile(f"{PR}.cc18_aa")["folds"]:
++            for k in want or kdd28.load_profile(f"{PR}.cc18_aa")["folds"]:
+                 tr, te = (os.path.join(a.cc18_10fold, d, f"fold{k}_{s}.csv") for s in ("train", "test"))
+                 for arm, split in arms.items():
+                     single("cc18", (d, k, arm), f"{PR}.{arm}", tr, te, lbl, a.seed, split,
+@@ -666,6 +671,9 @@ def main():
+     ap.add_argument("--workers", default="", help="distacc, dist and colrep tables: comma list of W replacing the profile's workers")
+     ap.add_argument("--reg_arms", default="SPO,AA,AA+SPO", help="reg: single-machine arms (SPO, AA, AA+SPO)")
+     ap.add_argument("--cc18_arms", default="cc18_aa,cc18_spo,cc18_aa_spo", help="cc18: arms to run (default all three)")
++    ap.add_argument("--cc18_folds", default="", help="cc18: comma list of folds (default: the profile's 10), e.g. 0 for timing")
++    ap.add_argument("--aa_prebinned", action="store_true", help="single-machine AA arms only: <arm>_prebinned255 sub-profile "
++                    "(--discretize_numerical_features 255), tables distacc, reg, cc18")
+     ap.add_argument("--dist_axes", default="SPO,AA", help="distacc: distributed split axes to run (SPO, AA)")
+     ap.add_argument("--profile", default="kdd28_ydf", choices=["kdd28_ydf", "kdd28_hao"], help="kdd28_ydf or kdd28_hao (arms <profile>.distacc_* etc.)")
+     ap.add_argument("--seed", type=int, default=1, help="distacc, distacc_aaspo, distacc_exact300, colrep_distacc, cc18 seed")
+@@ -717,6 +725,12 @@ def main():
+             ap.error("--tables cathandling* needs --derived_root (transforms.py check-codes, and apply for dropped / meanlabel)")
+     if not a.cc18_arms or set(a.cc18_arms.split(",")) - {"cc18_aa", "cc18_spo", "cc18_aa_spo"}:
+         ap.error(f"--cc18_arms takes cc18_aa, cc18_spo, cc18_aa_spo, got {a.cc18_arms!r}")
++    if a.cc18_folds and (a.tables != "cc18" or not all(k.isdigit() and int(k) < 10 for k in a.cc18_folds.split(","))):
++        ap.error("--cc18_folds takes fold numbers 0-9 and needs --tables cc18")
++    if a.aa_prebinned:
++        ok = {"distacc": a.single_axes == "AA" and not a.dist_axes, "reg": a.reg_arms == "AA", "cc18": a.cc18_arms == "cc18_aa"}
++        if a.profile != "kdd28_ydf" or not all(ok.get(t) for t in a.tables.split(",")):
++            ap.error("--aa_prebinned needs --profile kdd28_ydf and AA-only cells of tables distacc, reg, cc18")
+     if set(a.reg_arms.split(",")) - {"SPO", "AA", "AA+SPO"}:
+         ap.error(f"--reg_arms takes SPO, AA, AA+SPO, got {a.reg_arms!r}")
+     if set(a.dist_axes.split(",")) - {"SPO", "AA", ""} or set(a.single_axes.split(",")) - {"SPO", "AA", ""}:
+diff --git a/benchmarks/src/distributed_spo_gbt/gbdt_defaults/run_gbdt_defaults.py b/benchmarks/src/distributed_spo_gbt/gbdt_defaults/run_gbdt_defaults.py
+index 355983159..a44f804f9 100644
+--- a/benchmarks/src/distributed_spo_gbt/gbdt_defaults/run_gbdt_defaults.py
++++ b/benchmarks/src/distributed_spo_gbt/gbdt_defaults/run_gbdt_defaults.py
+@@ -51,6 +51,42 @@ def trees_fit(model, lib):
+     return model.booster_.num_trees() if lib == "lightgbm" else model.tree_count_
+ 
+ 
++def stream_float32(path, label):
++    """(features float32, label, columns), CSV read in batches: peak RAM = the float32 matrix, not float64 copies."""
++    import subprocess
++    import pyarrow as pa
++    import pyarrow.csv as pc
++    with open(path) as f:
++        cols = [c.strip('"') for c in f.readline().rstrip("\r\n").split(",")]
++    with open(path, "rb") as f:
++        f.seek(-1, os.SEEK_END)
++        n = int(subprocess.run(["wc", "-l", path], capture_output=True, text=True).stdout.split()[0]) - (f.read(1) == b"\n")
++    feats = [c for c in cols if c != label]
++    X, y, i = np.empty((n, len(feats)), np.float32, order="F"), np.empty(n, np.float64), 0  # F order as load()
++    for b in pc.open_csv(path, read_options=pc.ReadOptions(block_size=1 << 26),
++                         convert_options=pc.ConvertOptions(column_types={c: pa.float64() for c in cols})):
++        k = b.num_rows
++        for j, c in enumerate(feats):
++            X[i:i + k, j] = b.column(c).to_numpy(zero_copy_only=False)
++        y[i:i + k] = b.column(label).to_numpy(zero_copy_only=False)
++        i += k
++    if i != n:
++        raise SystemExit(f"{path}: read {i} rows, counted {n}")
++    return X, y, cols
++
++
++def load_stream(train_p, test_p):
++    """load() with bounded memory (--stream_load): same values, numeric labels only."""
++    meta = os.path.join(os.path.dirname(train_p), "meta.json")
++    label = json.load(open(meta)).get("label_col", "label") if os.path.exists(meta) else "label"
++    (Xtr, ytr, ctr), (Xte, yte, cte) = stream_float32(train_p, label), stream_float32(test_p, label)
++    if ctr != cte or np.isnan(Xtr).any() or np.isnan(Xte).any():
++        raise SystemExit(f"{train_p}: train/test columns differ, or NaN in features (folds must be imputed)")
++    if np.isinf(Xtr).any() or np.isinf(Xte).any():
++        raise SystemExit(f"{train_p}: inf in features, use the default loader")
++    return Xtr, ytr, Xte, yte, 0
++
++
+ def load(train_p, test_p):
+     meta = os.path.join(os.path.dirname(train_p), "meta.json")
+     label = json.load(open(meta)).get("label_col", "label") if os.path.exists(meta) else "label"
+@@ -94,6 +130,7 @@ def main():
+     ap.add_argument("--n_trees", type=int, default=None, help="trees per model; default = each library's default")
+     ap.add_argument("--done_glob", default="", help="also skip keys already in these CSVs (e.g. <dir>/*.csv)")
+     ap.add_argument("--threads", type=int, default=4, help="4 = YDF's KDD28 accuracy runs (REPLICABILITY.md J)")
++    ap.add_argument("--stream_load", action="store_true", help="bounded-memory CSV load, for sets whose pandas load does not fit in RAM")
+     a = ap.parse_args()
+ 
+     ds = pd.read_csv(a.datasets)
+@@ -130,7 +167,7 @@ def main():
+                 continue
+             if (*k, "train") not in path or (*k, "test") not in path:
+                 raise SystemExit(f"STOP {r.dataset} fold {fold}: no hash-checked fold file")
+-            Xtr, ytr, Xte, yte, n_inf = load(path[(*k, "train")], path[(*k, "test")])
++            Xtr, ytr, Xte, yte, n_inf = (load_stream if a.stream_load else load)(path[(*k, "train")], path[(*k, "test")])
+             if task == "cls":
+                 ytr, yte = binarize(ytr, yte)
+             else:
+diff --git a/benchmarks/src/distributed_spo_gbt/params/kdd28_params.json b/benchmarks/src/distributed_spo_gbt/params/kdd28_params.json
+index 863f550a9..8e1109531 100644
+--- a/benchmarks/src/distributed_spo_gbt/params/kdd28_params.json
++++ b/benchmarks/src/distributed_spo_gbt/params/kdd28_params.json
+@@ -204,6 +204,8 @@
+                        "workers": [1, 4, 8, 16, 32], "machine": "m7i.metal-24xl in-process", "folds": "5 CV folds (chronological sets: 1 holdout)", "seeds": [1, 2, 3, 4, 5], "_floats": ["tab:naive-dist-spo-accuracy-diminishes", "fig:accuracy-where-spo-outperforms-aa", "fig:column-replication-where-spo-outperforms-aa"], "_source": {"seeds": "seeds 2-5 added 2026-11-20 (user request), ariel_notes/results/2026-11-20_ydf_seeds/", "*": "user decision 2026-11-03: KDD28 accuracy reruns in-process (MULTI_THREAD) on EC2 ariel-dist-accuracy-1, ariel_notes/results/2026-11-03_ydf_defaults_rerun/"}},
+         "distacc_single_spo": {"split_budget": null, "local_projection_count": null, "column_replication": null,
+                        "max_unique_discretized": null, "workers": null, "machine": null, "include_axis_aligned": false, "num_candidate_attributes": -1, "folds": "5 CV folds (chronological sets: 1 holdout)", "seeds": [1, 2, 3, 4, 5], "_floats": ["tab:naive-dist-spo-accuracy-diminishes", "fig:accuracy-where-spo-outperforms-aa", "fig:column-replication-where-spo-outperforms-aa"], "_source": {"seeds": "seeds 2-5 added 2026-11-20 (user request), ariel_notes/results/2026-11-20_ydf_seeds/", "*": "user decision 2026-11-03: KDD28 accuracy reruns in-process (MULTI_THREAD) on EC2 ariel-dist-accuracy-1, ariel_notes/results/2026-11-03_ydf_defaults_rerun/"}},
++        "distacc_single_aa_prebinned255": {"split_budget": null, "local_projection_count": null, "column_replication": null, "max_unique_discretized": null, "workers": null, "machine": null, "num_candidate_attributes": -1, "spo_exponent": null, "spo_max_projections": null, "spo_density": null, "spo_min_projections": null, "folds": "5 CV folds (chronological sets: 1 holdout)", "seeds": [1, 2, 3, 4, 5], "discretize_numerical_features": 255, "_floats": [], "_source": {"*": "user request 2026-12-28: 48-thread timing of optimized AA-GBT, YDF pre-binning at load, 255 bins (YDF's discretized default)"}},
++        "cc18_aa_prebinned255": {"split_budget": null, "local_projection_count": null, "column_replication": null, "max_unique_discretized": null, "workers": null, "machine": null, "num_candidate_attributes": -1, "spo_exponent": null, "spo_max_projections": null, "spo_density": null, "spo_min_projections": null, "folds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "seeds": [1, 2, 3, 4, 5], "discretize_numerical_features": 255, "_floats": [], "_source": {"*": "user request 2026-12-28: 48-thread timing of optimized AA-GBT, YDF pre-binning at load, 255 bins (YDF's discretized default)"}},
+         "distacc_single_aa": {"split_budget": null, "local_projection_count": null, "column_replication": null,
+                        "max_unique_discretized": null, "workers": null, "machine": null, "num_candidate_attributes": -1, "spo_exponent": null, "spo_max_projections": null, "spo_density": null, "spo_min_projections": null, "folds": "5 CV folds (chronological sets: 1 holdout)", "seeds": [1, 2, 3, 4, 5], "_floats": ["tab:naive-dist-spo-accuracy-diminishes", "fig:accuracy-where-spo-outperforms-aa"], "_source": {"seeds": "seeds 2-5 added 2026-11-20 (user request), ariel_notes/results/2026-11-20_ydf_seeds/", "*": "user decision 2026-11-03: KDD28 accuracy reruns in-process (MULTI_THREAD) on EC2 ariel-dist-accuracy-1, ariel_notes/results/2026-11-03_ydf_defaults_rerun/"}},
+         "distacc_single_aa_spo": {"split_budget": null, "local_projection_count": null, "column_replication": null,
+diff --git a/benchmarks/src/distributed_spo_gbt/params/params.py b/benchmarks/src/distributed_spo_gbt/params/params.py
+index a71c9b2a7..1a2988cb9 100644
+--- a/benchmarks/src/distributed_spo_gbt/params/params.py
++++ b/benchmarks/src/distributed_spo_gbt/params/params.py
+@@ -71,7 +71,8 @@ DIST_CHECK = {"column_replication": ("column_replication", 0), "column_shipping"
+               "max_unique_discretized": ("max_unique_discretized", None), "force_numerical": ("force_numerical", None),
+               "workers": ("num_workers", None), "column_placement": ("column_placement", "-")}
+ # Single-machine virtual workers (2026-12-10): profile field -> log key. Printed only when on, so absent = 0.
+-SINGLE_CHECK = {"virtual_workers": "virtual_workers", "virtual_column_replication": "virtual_column_replication"}
++SINGLE_CHECK = {"virtual_workers": "virtual_workers", "virtual_column_replication": "virtual_column_replication",
++                "discretize_numerical_features": "discretize_numerical_features"}
+ # column_placement: sha256 of --column_placement_file ("-" = none). A colrep_<strategy> profile names its strategy,
+ # the run script passes the cell's file sha as expect={"column_placement": sha} (CSV column placement_sha).
+ SHA256_RE = re.compile(r"[0-9a-f]{64}")
+diff --git a/examples/train_oblique_forest.cc b/examples/train_oblique_forest.cc
+index 323ab087b..bd28baed4 100644
+--- a/examples/train_oblique_forest.cc
++++ b/examples/train_oblique_forest.cc
+@@ -227,6 +227,10 @@ ABSL_FLAG(std::string, dataset_layout, "column",
+ // original two-read behaviour (useful for A/B correctness checks).
+ ABSL_FLAG(bool, csv_single_pass_load, true,
+           "Load CSV in a single file scan instead of YDF's default two reads.");
++ABSL_FLAG(int, discretize_numerical_features, 0,
++          "Axis-aligned only: if > 0, load numerical features as DISCRETIZED_NUMERICAL "
++          "with at most this many bins (YDF pre-binning, discretize_numerical_columns). "
++          "0 (default) keeps NUMERICAL.");
+ ABSL_FLAG(std::string, categorical_columns, "",
+           "Comma-separated CSV feature columns to load as CATEGORICAL (YDF "
+           "native categorical splits, YDF dictionary defaults). Every other "
+@@ -1136,6 +1140,52 @@ absl::StatusOr<std::unique_ptr<dataset::VerticalDataset>> Load(
+ 
+ }  // namespace single_pass_csv
+ 
++// YDF pre-binning on the loaded data: the same GenDiscretizedBoundaries call (min_obs 3,
++// special values 0 and the mean) as dataspec inference, then a bin index per row.
++absl::Status DiscretizeNumericalFeatures(dataset::VerticalDataset* ds,
++                                         const std::string& label_col, const int bins) {
++  int converted = 0;
++  for (int c = 0; c < ds->data_spec().columns_size(); ++c) {
++    const dataset::proto::Column src = ds->data_spec().columns(c);
++    if (src.name() == label_col || src.type() != dataset::proto::NUMERICAL) continue;
++    auto num_or = ds->numerical_column(c);
++    if (!num_or.ok()) return num_or.status();
++    const std::vector<float> vals = num_or.value()->values();
++    std::vector<float> sorted;
++    sorted.reserve(vals.size());
++    for (float v : vals) if (!std::isnan(v)) sorted.push_back(v);
++    std::sort(sorted.begin(), sorted.end());
++    std::vector<std::pair<float, int>> candidates;
++    for (size_t i = 0; i < sorted.size();) {
++      size_t j = i;
++      while (j < sorted.size() && sorted[j] == sorted[i]) ++j;
++      candidates.emplace_back(sorted[i], static_cast<int>(j - i));
++      i = j;
++    }
++    dataset::proto::Column dst = src;
++    dst.set_type(dataset::proto::DISCRETIZED_NUMERICAL);
++    auto* disc = dst.mutable_discretized_numerical();
++    disc->set_maximum_num_bins(bins);
++    auto bounds_or = dataset::GenDiscretizedBoundaries(
++        candidates, bins, disc->min_obs_in_bins(),
++        {0.f, static_cast<float>(src.numerical().mean())});
++    if (!bounds_or.ok()) return bounds_or.status();
++    disc->set_original_num_unique_values(candidates.size());
++    *disc->mutable_boundaries() = {bounds_or.value().begin(), bounds_or.value().end()};
++    auto col_or = ds->ReplaceColumn(c, dst);
++    if (!col_or.ok()) return col_or.status();
++    auto* dcol = col_or.value()->MutableCast<dataset::VerticalDataset::DiscretizedNumericalColumn>();
++    auto& out = *dcol->mutable_values();
++    for (size_t r = 0; r < vals.size(); ++r) {
++      out[r] = dataset::NumericalToDiscretizedNumerical(dst, vals[r]);
++    }
++    ++converted;
++  }
++  LOG(INFO) << "--discretize_numerical_features: " << converted
++            << " features DISCRETIZED_NUMERICAL, <= " << bins << " bins";
++  return absl::OkStatus();
++}
++
+ // --categorical_columns: dataspec guide typing those columns CATEGORICAL, every
+ // other column NUMERICAL and the label as the task needs. Names are matched
+ // whole (std::regex_match), so regex metacharacters are escaped.
+@@ -1186,6 +1236,7 @@ absl::Status CheckNoNanFeatures(const dataset::proto::DataSpecification& spec,
+   for (const auto& col : spec.columns()) {
+     if (col.name() == label_col ||
+         (col.type() != dataset::proto::ColumnType::NUMERICAL &&
++         col.type() != dataset::proto::ColumnType::DISCRETIZED_NUMERICAL &&
+          col.type() != dataset::proto::ColumnType::CATEGORICAL) ||
+         col.count_nas() == 0) {
+       continue;
+@@ -1224,6 +1275,13 @@ absl::Status CheckNoNanFeatureCells(const dataset::VerticalDataset& ds,
+       const auto& v = col_or.value()->values();
+       n = std::count(v.begin(), v.end(),
+                      dataset::VerticalDataset::CategoricalColumn::kNaValue);
++    } else if (col.type() == dataset::proto::ColumnType::DISCRETIZED_NUMERICAL) {
++      const auto col_or = ds.ColumnWithCastWithStatus<
++          dataset::VerticalDataset::DiscretizedNumericalColumn>(i);
++      if (!col_or.ok()) return col_or.status();
++      const auto& v = col_or.value()->values();
++      n = std::count(v.begin(), v.end(),
++                     dataset::VerticalDataset::DiscretizedNumericalColumn::kNaValue);
+     } else {
+       continue;
+     }
+@@ -1363,8 +1421,10 @@ static void CheckNoIgnoredFlags() {
+   NEED(projection_density_factor, !ydf && oblique,
+        ydf ? kYdf : "needs --feature_split_type Oblique");
+   NEED(oblique_also_axis_aligned, oblique, "needs --feature_split_type Oblique");
+-  NEED(aa_sorting_strategy, !ydf && !oblique,
+-       ydf ? kYdf : "needs --feature_split_type 'Axis Aligned'");
++  NEED(aa_sorting_strategy,
++       !ydf && !oblique && absl::GetFlag(FLAGS_discretize_numerical_features) == 0,
++       ydf ? kYdf : "needs --feature_split_type 'Axis Aligned' without "
++                    "--discretize_numerical_features");
+   NEED(num_candidate_attributes, !ydf && !oblique,
+        ydf ? kYdf : "needs --feature_split_type 'Axis Aligned'");
+   NEED(dynamic_split_threshold, !ydf && absl::StartsWith(nst, "Dynamic"),
+@@ -1399,6 +1459,15 @@ static void CheckNoIgnoredFlags() {
+   NEED(allow_nan_features, mode == "csv" || mode == "tfrecord",
+        "needs --input_mode csv or tfrecord");
+   NEED(categorical_columns, mode == "csv", "needs --input_mode csv");
++  const bool discretize = absl::GetFlag(FLAGS_discretize_numerical_features) > 0;
++  // Discretized columns ignore the numerical split type and the sorting strategy.
++  NEED(discretize_numerical_features,
++       mode == "csv" && !oblique && discretize && (ydf || nst == "Exact") &&
++           absl::GetFlag(FLAGS_categorical_columns).empty() &&
++           absl::GetFlag(FLAGS_csv_single_pass_load),
++       "needs --input_mode csv, --feature_split_type 'Axis Aligned', "
++       "--numerical_split_type Exact or --ydf_defaults, the single-pass load, no "
++       "--categorical_columns and a value > 0");
+   const bool has_cats = !absl::GetFlag(FLAGS_categorical_columns).empty();
+   NEED(oblique_categorical_axis_aligned, oblique && has_cats,
+        "needs --feature_split_type Oblique and --categorical_columns");
+@@ -1512,6 +1581,14 @@ int main(int argc, char** argv) {
+         single_pass_ok = true;
+         LOG(INFO) << "Single-pass CSV load complete: " << tf_ds->nrow()
+                   << " rows, " << data_spec.columns_size() << " columns.";
++        if (const int bins = absl::GetFlag(FLAGS_discretize_numerical_features); bins > 0) {
++          const absl::Status st = DiscretizeNumericalFeatures(tf_ds.get(), label_col, bins);
++          if (!st.ok()) {
++            std::cerr << "Error: --discretize_numerical_features: " << st.message() << "\n";
++            return 1;
++          }
++          data_spec = tf_ds->data_spec();
++        }
+       } else {
+         LOG(WARNING) << "Single-pass CSV load not applicable ("
+                      << ds_or.status().message()
+@@ -1519,6 +1596,10 @@ int main(int argc, char** argv) {
+       }
+     }
+ 
++    if (!single_pass_ok && absl::GetFlag(FLAGS_discretize_numerical_features) > 0) {
++      std::cerr << "Error: --discretize_numerical_features needs the single-pass CSV load.\n";
++      return 1;
++    }
+     if (!single_pass_ok && categorical_flag.empty()) {
+       LOG(INFO) << "Inferring DataSpec from CSV: " << csv_path;
+       dataset::proto::DataSpecificationGuide guide;
+@@ -1756,7 +1837,9 @@ int main(int argc, char** argv) {
+ 
+     int num_numerical_features = 0;
+     for (int i = 0; i < data_spec.columns_size(); ++i) {
+-      if (data_spec.columns(i).type() == dataset::proto::NUMERICAL) {
++      // Discretized (pre-binned) features count like NUMERICAL ones.
++      if (data_spec.columns(i).type() == dataset::proto::NUMERICAL ||
++          data_spec.columns(i).type() == dataset::proto::DISCRETIZED_NUMERICAL) {
+         num_numerical_features++;
+       }
+     }
+@@ -1938,6 +2021,10 @@ int main(int argc, char** argv) {
+                             absl::GetFlag(FLAGS_virtual_workers),
+                             " virtual_column_replication=",
+                             absl::GetFlag(FLAGS_virtual_column_replication))
++                      : std::string())
++              << (absl::GetFlag(FLAGS_discretize_numerical_features) > 0
++                      ? absl::StrCat(" discretize_numerical_features=",
++                                     absl::GetFlag(FLAGS_discretize_numerical_features))
+                       : std::string());
+   }
+   if (print_params_only) return 0;
+diff --git a/yggdrasil_decision_forests/learner/decision_tree/training.cc b/yggdrasil_decision_forests/learner/decision_tree/training.cc
+index 73310391e..cd6bf073f 100644
+--- a/yggdrasil_decision_forests/learner/decision_tree/training.cc
++++ b/yggdrasil_decision_forests/learner/decision_tree/training.cc
+@@ -1480,6 +1480,258 @@ absl::StatusOr<bool> FindBestConditionOblique(
+   return false;
+ }
+ 
++// Zeroes "bins" and accumulates the labels of "examples" into them, one pass
++// over the rows. Per bin, rows arrive in "examples" order, as in the
++// per-feature FillExampleBucketSet.
++void AccumulateRowwiseDiscretizedHistogram(
++    const RowwiseDiscretizedHistogram& layout,
++    const absl::Span<const UnsignedExampleIdx> examples,
++    RowwiseDiscretizedHistogram::Bins* bins_vector) {
++  bins_vector->assign(layout.total_bins, RowwiseBin{0., 0., 0., 0.});
++  auto* const bins = bins_vector->data();
++  const float* const labels = layout.labels->data();
++  const auto* const columns = layout.columns.data();
++  const auto* const na_bin = layout.na_bin.data();
++  const auto* const first_bin = layout.first_bin.data();
++  const int num_columns = layout.columns.size();
++  // Same arithmetic as NormalDistributionDouble::Add<float>: the square is a
++  // float product, the sums are doubles.
++#if defined(__AVX__) && defined(SIMD_UPPER_BOUND)
++  auto row_increment = [](const float label) {
++    const __m128 l = _mm_set_ss(label);
++    const __m128 l2 = _mm_mul_ss(l, l);
++    return _mm256_cvtps_pd(_mm_setr_ps(label, _mm_cvtss_f32(l2), 1.f, 0.f));
++  };
++  auto add = [](RowwiseBin& bin, const __m256d inc) {
++    _mm256_store_pd(&bin.sum, _mm256_add_pd(_mm256_load_pd(&bin.sum), inc));
++  };
++#else
++  struct Increment {
++    double sum, sum_squares;
++  };
++  auto row_increment = [](const float label) {
++    const float label2 = label * label;
++    return Increment{label, label2};
++  };
++  auto add = [](RowwiseBin& bin, const Increment inc) {
++    bin.sum += inc.sum;
++    bin.sum_squares += inc.sum_squares;
++    bin.count += 1.;
++  };
++#endif
++  if (layout.matrix != nullptr) {
++    const uint8_t* const matrix = layout.matrix->data.data();
++    auto add_row = [&](const UnsignedExampleIdx example_idx) {
++      const auto inc = row_increment(labels[example_idx]);
++      const uint8_t* const row =
++          matrix + static_cast<size_t>(example_idx) * num_columns;
++      for (int col = 0; col < num_columns; col++) {
++        add(bins[first_bin[col] + row[col]], inc);
++      }
++    };
++    // Rows of deep nodes are scattered: fetch the bins and label of the row
++    // kPrefetchRows ahead (as XGBoost's RowsWiseBuildHistKernel does).
++    constexpr size_t kPrefetchRows = 16;
++    const size_t num_examples = examples.size();
++    size_t example_pos = 0;
++    for (; example_pos + kPrefetchRows < num_examples; example_pos++) {
++      const UnsignedExampleIdx ahead = examples[example_pos + kPrefetchRows];
++      const uint8_t* const ahead_row =
++          matrix + static_cast<size_t>(ahead) * num_columns;
++      __builtin_prefetch(ahead_row);
++      __builtin_prefetch(ahead_row + num_columns - 1);
++      __builtin_prefetch(labels + ahead);
++      add_row(examples[example_pos]);
++    }
++    for (; example_pos < num_examples; example_pos++) {
++      add_row(examples[example_pos]);
++    }
++    return;
++  }
++  for (const UnsignedExampleIdx example_idx : examples) {
++    const auto inc = row_increment(labels[example_idx]);
++    for (int col = 0; col < num_columns; col++) {
++      const auto value = columns[col][example_idx];
++      const int bin_idx =
++          first_bin[col] +
++          (ABSL_PREDICT_FALSE(value == dataset::kDiscretizedNumericalMissingValue)
++               ? na_bin[col]
++               : value);
++      add(bins[bin_idx], inc);
++    }
++  }
++}
++
++// Multi-threaded AccumulateRowwiseDiscretizedHistogram: one partial histogram
++// per row block, summed in block order (deterministic for a thread count).
++void AccumulateRowwiseDiscretizedHistogramParallel(
++    RowwiseDiscretizedHistogram& layout,
++    const absl::Span<const UnsignedExampleIdx> examples,
++    RowwiseDiscretizedHistogram::Bins* bins,
++    utils::concurrency::ThreadPool* pool) {
++  constexpr size_t kMinRowsPerBlock = 1 << 12;
++  const size_t num_blocks =
++      pool == nullptr
++          ? 1
++          : std::min<size_t>(pool->num_threads(),
++                             examples.size() / kMinRowsPerBlock);
++  if (num_blocks <= 1) {
++    AccumulateRowwiseDiscretizedHistogram(layout, examples, bins);
++    return;
++  }
++  auto& partials = layout.partials;
++  if (partials.size() < num_blocks) partials.resize(num_blocks);
++  utils::concurrency::ConcurrentForLoop(
++      num_blocks, pool, examples.size(),
++      [&](size_t block_idx, size_t begin_idx, size_t end_idx) {
++        AccumulateRowwiseDiscretizedHistogram(
++            layout, examples.subspan(begin_idx, end_idx - begin_idx),
++            &partials[block_idx]);
++      });
++  bins->resize(layout.total_bins);
++  utils::concurrency::ConcurrentForLoop(
++      num_blocks, pool, layout.total_bins,
++      [&](size_t, size_t begin_idx, size_t end_idx) {
++        for (size_t bin_idx = begin_idx; bin_idx < end_idx; bin_idx++) {
++          RowwiseBin sum = partials[0][bin_idx];
++          for (size_t block_idx = 1; block_idx < num_blocks; block_idx++) {
++            const RowwiseBin& part = partials[block_idx][bin_idx];
++            sum.sum += part.sum;
++            sum.sum_squares += part.sum_squares;
++            sum.count += part.count;
++          }
++          (*bins)[bin_idx] = sum;
++        }
++      });
++}
++
++// Largest row-wise histogram built with several threads. Each thread fills its
++// own copy, so wide data overflows the caches: use the per-feature path there.
++#ifndef YDF_ROWWISE_HIST_MAX_BYTES
++#define YDF_ROWWISE_HIST_MAX_BYTES (2 << 20)
++#endif
++
++// Fills cache->rowwise_hist for the node when every feature is tested and the
++// split search is unweighted variance-reduction regression on axis-aligned
++// splits. Uses the parent's subtraction result if there is one. Returns true
++// if the histograms are ready.
++bool MaybeBuildRowwiseDiscretizedHistogram(
++    const dataset::VerticalDataset& train_dataset,
++    const absl::Span<const UnsignedExampleIdx> selected_examples,
++    const std::vector<float>& weights,
++    const model::proto::TrainingConfig& config,
++    const model::proto::TrainingConfigLinking& config_link,
++    const proto::DecisionTreeTrainingConfig& dt_config,
++    const InternalTrainConfig& internal_config, const LabelStats& label_stats,
++    PerThreadCache* cache) {
++  auto& hist = cache->rowwise_hist;
++  hist.valid = false;
++  if (cache->rowwise_hist_eligible < 0) {
++    bool eligible =
++        config.task() == model::proto::Task::REGRESSION &&
++        !internal_config.hessian_score &&
++        (dt_config.split_axis_case() ==
++             proto::DecisionTreeTrainingConfig::SPLIT_AXIS_NOT_SET ||
++         dt_config.split_axis_case() ==
++             proto::DecisionTreeTrainingConfig::kAxisAlignedSplit) &&
++        NumericalAxisAlignedSplitsEnabled(dt_config) &&
++        !dt_config.internal().generate_fake_error_in_splitter() &&
++        dt_config.missing_value_policy() !=
++            proto::DecisionTreeTrainingConfig::RANDOM_LOCAL_IMPUTATION &&
++        NumAttributesToTest(dt_config, config_link.features_size(),
++                            config.task()) >= config_link.features_size();
++    hist.offset.assign(train_dataset.ncol(), -1);
++    hist.num_bins.assign(train_dataset.ncol(), 0);
++    hist.columns.clear();
++    hist.na_bin.clear();
++    hist.first_bin.clear();
++    hist.total_bins = 0;
++    for (const int32_t attr : config_link.features()) {
++      if (train_dataset.column(attr)->type() !=
++          dataset::proto::ColumnType::DISCRETIZED_NUMERICAL) {
++        continue;
++      }
++      const auto& spec = train_dataset.data_spec().columns(attr);
++      const int num_bins = spec.discretized_numerical().boundaries_size() + 1;
++      hist.columns.push_back(
++          train_dataset
++              .ColumnWithCastWithStatus<
++                  dataset::VerticalDataset::DiscretizedNumericalColumn>(attr)
++              .value()
++              ->values()
++              .data());
++      hist.na_bin.push_back(dataset::NumericalToDiscretizedNumerical(
++          spec, spec.numerical().mean()));
++      hist.first_bin.push_back(hist.total_bins);
++      hist.offset[attr] = hist.total_bins;
++      hist.num_bins[attr] = num_bins;
++      hist.total_bins += num_bins;
++    }
++    const auto* growth_pool = internal_config.tree_growth_pool;
++    if (growth_pool != nullptr && growth_pool->num_threads() > 1 &&
++        hist.total_bins * sizeof(RowwiseBin) > YDF_ROWWISE_HIST_MAX_BYTES) {
++      eligible = false;
++    }
++    cache->rowwise_hist_eligible = (eligible && !hist.columns.empty()) ? 1 : 0;
++
++    // Row-major byte bins, shared by the training's trees.
++    hist.matrix = nullptr;
++    RowwiseBinMatrix* matrix = internal_config.rowwise_bin_matrix.get();
++    if (cache->rowwise_hist_eligible == 1 && matrix != nullptr) {
++      const size_t num_rows = train_dataset.nrow();
++      if (matrix->source != hist.columns.front() ||
++          matrix->num_rows != num_rows) {
++        matrix->source = hist.columns.front();
++        matrix->num_rows = num_rows;
++        matrix->usable = hist.total_bins > 0;
++        for (const int32_t attr : config_link.features()) {
++          if (hist.num_bins[attr] > 256) matrix->usable = false;
++        }
++        matrix->data.clear();
++        if (matrix->usable) {
++          const size_t num_columns = hist.columns.size();
++          matrix->data.resize(num_rows * num_columns);
++          auto fill_rows = [&](size_t, size_t begin_row, size_t end_row) {
++            for (size_t col = 0; col < num_columns; col++) {
++              const auto* column = hist.columns[col];
++              const auto na = hist.na_bin[col];
++              for (size_t row = begin_row; row < end_row; row++) {
++                const auto value = column[row];
++                matrix->data[row * num_columns + col] = static_cast<uint8_t>(
++                    value == dataset::kDiscretizedNumericalMissingValue ? na
++                                                                        : value);
++              }
++            }
++          };
++          auto* pool = internal_config.tree_growth_pool;
++          if (pool != nullptr && pool->num_threads() > 1) {
++            utils::concurrency::ConcurrentForLoop(pool->num_threads(), pool,
++                                                  num_rows, fill_rows);
++          } else {
++            fill_rows(0, 0, num_rows);
++          }
++        }
++      }
++      if (matrix->usable) hist.matrix = matrix;
++    }
++  }
++  if (cache->rowwise_hist_eligible != 1 || !weights.empty()) {
++    hist.precomputed.clear();
++    return false;
++  }
++  hist.labels =
++      &utils::down_cast<const RegressionLabelStats&>(label_stats).label_data;
++  if (hist.precomputed.size() == static_cast<size_t>(hist.total_bins)) {
++    std::swap(hist.bins, hist.precomputed);
++  } else {
++    AccumulateRowwiseDiscretizedHistogramParallel(
++        hist, selected_examples, &hist.bins, internal_config.tree_growth_pool);
++  }
++  hist.precomputed.clear();
++  hist.valid = true;
++  return true;
++}
++
+ absl::StatusOr<bool> FindBestConditionSingleThreadManager(
+     const dataset::VerticalDataset& train_dataset,
+     const absl::Span<const UnsignedExampleIdx> selected_examples,
+@@ -1493,6 +1745,12 @@ absl::StatusOr<bool> FindBestConditionSingleThreadManager(
+     PerThreadCache* cache) {
+   // Single Thread Setup.
+   cache->splitter_cache_list.resize(1);
++  cache->splitter_cache_list[0].rowwise_hist = nullptr;
++  // The splitter sees the node's row-wise histograms only during this call.
++  struct ClearRowwiseHist {
++    PerThreadCache* cache;
++    ~ClearRowwiseHist() { cache->splitter_cache_list[0].rowwise_hist = nullptr; }
++  } clear_rowwise_hist{cache};
+ 
+   // Was a least one good split found?
+   bool found_good_condition = false;
+@@ -1536,6 +1794,12 @@ absl::StatusOr<bool> FindBestConditionSingleThreadManager(
+     remaining_attributes_to_test = NumAttributesToTest(
+         dt_config, candidate_attributes.size(), config.task());
+ 
++    if (MaybeBuildRowwiseDiscretizedHistogram(
++            train_dataset, selected_examples, weights, config, config_link,
++            dt_config, internal_config, label_stats, cache)) {
++      cache->splitter_cache_list[0].rowwise_hist = &cache->rowwise_hist;
++    }
++
+     // Index of the next attribute to be tested in "candidate_attributes".
+     int candidate_attribute_idx_in_candidate_list = 0;
+ 
+@@ -1790,6 +2054,23 @@ absl::StatusOr<bool> FindBestConditionConcurrentManager(
+                            random);
+   }
+ 
++  // Row-wise discretized histograms, read by every worker during this call.
++  struct ClearRowwiseHist {
++    PerThreadCache* cache;
++    ~ClearRowwiseHist() {
++      for (auto& splitter_cache : cache->splitter_cache_list) {
++        splitter_cache.rowwise_hist = nullptr;
++      }
++    }
++  } clear_rowwise_hist{cache};
++  if (MaybeBuildRowwiseDiscretizedHistogram(
++          train_dataset, selected_examples, weights, config, config_link,
++          dt_config, internal_config, label_stats, cache)) {
++    for (auto& splitter_cache : cache->splitter_cache_list) {
++      splitter_cache.rowwise_hist = &cache->rowwise_hist;
++    }
++  }
++
+   const int num_jobs = candidate_attributes.size() + num_oblique_jobs;
+   // All the oblique jobs need to be done.
+   // Note: When looking for oblique splits, the attribute jobs do not run the
+@@ -3315,6 +3596,31 @@ FindSplitLabelRegressionFeatureDiscretizedNumericalCart(
+   typename LabelNumericalBucket<weighted>::Initializer initializer(
+       label_distribution);
+ 
++  if constexpr (!weighted) {
++    // The node's buckets were already filled by the row-wise pass.
++    const RowwiseDiscretizedHistogram* hist = cache->rowwise_hist;
++    if (hist != nullptr && hist->valid &&
++        attribute_idx < static_cast<int32_t>(hist->offset.size()) &&
++        hist->offset[attribute_idx] >= 0) {
++      DCHECK_EQ(hist->num_bins[attribute_idx], num_bins);
++      using BucketSet = FeatureDiscretizedNumericalLabelNumerical<false>;
++      BucketSet& bucket_set =
++          *GetCachedExampleBucketSet<BucketSet>(&cache->cache_v2);
++      bucket_set.items.resize(num_bins);
++      const auto* src = hist->bins.data() + hist->offset[attribute_idx];
++      for (int bin_idx = 0; bin_idx < num_bins; bin_idx++) {
++        auto& label = bucket_set.items[bin_idx].label;
++        label.value.SetSums(src[bin_idx].sum, src[bin_idx].sum_squares,
++                            src[bin_idx].count);
++        label.count = static_cast<int64_t>(src[bin_idx].count);
++      }
++      return ScanSplits<BucketSet, LabelNumericalScoreAccumulator,
++                        /*bucket_interpolation=*/true>(
++          feature_filler, initializer, bucket_set, selected_examples.size(),
++          min_num_obs, attribute_idx, condition, &cache->cache_v2);
++    }
++  }
++
+   return FindBestSplit_LabelRegressionFeatureDiscretizedNumerical<weighted>(
+       selected_examples, feature_filler, label_filler, initializer, min_num_obs,
+       attribute_idx, condition, &cache->cache_v2);
+@@ -5188,7 +5494,12 @@ absl::Status DecisionTreeTrain(
+   // Decide if execution should happen in single-thread or concurrent mode.
+ 
+   std::optional<std::vector<UnsignedExampleIdx>> leaf_examples;
+-  std::vector<UnsignedExampleIdx> working_selected_examples;
++  std::vector<UnsignedExampleIdx> local_working_selected_examples;
++  std::vector<UnsignedExampleIdx>& working_selected_examples =
++      internal_config.reusable_cache != nullptr
++          ? internal_config.reusable_cache->working_selected_examples
++          : local_working_selected_examples;
++  working_selected_examples.clear();
+ 
+   // Fail if the data spec has invalid columns.
+   for (const auto feature_idx : config_link.features()) {
+@@ -5338,7 +5649,14 @@ absl::Status DecisionTreeCoreTrain(
+     absl::Span<UnsignedExampleIdx> selected_examples,
+     std::optional<absl::Span<UnsignedExampleIdx>> leaf_examples) {
+   dt->CreateRoot();
+-  PerThreadCache cache;
++  PerThreadCache local_cache;
++  PerThreadCache& cache = internal_config.reusable_cache != nullptr
++                              ? *internal_config.reusable_cache
++                              : local_cache;
++  // Tree-scoped state (the rest is scratch or depends only on the config).
++  cache.candidate_attributes.clear();
++  cache.rowwise_hist.valid = false;
++  cache.rowwise_hist.precomputed.clear();
+ 
+   auto selected_examples_rb = SelectedExamplesRollingBuffer::Create(
+       selected_examples, &cache.selected_example_buffer);
+@@ -5443,6 +5761,41 @@ ABSL_ATTRIBUTE_ALWAYS_INLINE static absl::Status NodeTrain(
+     }
+     // Stop the growth of the branch.
+     node->FinalizeAsLeaf(dt_config.store_detailed_label_distribution());
++    if (auto* recorder = internal_config.leaf_value_recorder) {
++      // Oblique routing may round differently from the tree walk.
++      const bool axis_aligned =
++          dt_config.split_axis_case() ==
++              proto::DecisionTreeTrainingConfig::SPLIT_AXIS_NOT_SET ||
++          dt_config.split_axis_case() ==
++              proto::DecisionTreeTrainingConfig::kAxisAlignedSplit;
++      if (leaf_examples.has_value() || !node->node().has_regressor() ||
++          !axis_aligned ||
++          dt_config.missing_value_policy() ==
++              proto::DecisionTreeTrainingConfig::RANDOM_LOCAL_IMPUTATION) {
++        recorder->usable = false;
++      } else {
++        const float value = node->node().regressor().top_value();
++        auto write = [&](size_t, size_t begin_idx, size_t end_idx) {
++          for (size_t i = begin_idx; i < end_idx; i++) {
++            recorder->value[selected_examples.active[i]] = value;
++          }
++        };
++        constexpr size_t kMinRowsPerBlock = 1 << 12;
++        auto* pool = internal_config.tree_growth_pool;
++        const size_t num_blocks =
++            pool == nullptr ? 1
++                            : std::min<size_t>(pool->num_threads(),
++                                               selected_examples.size() /
++                                                   kMinRowsPerBlock);
++        if (num_blocks > 1) {
++          utils::concurrency::ConcurrentForLoop(
++              num_blocks, pool, selected_examples.size(), write);
++        } else {
++          write(0, 0, selected_examples.size());
++        }
++        recorder->num_set += selected_examples.size();
++      }
++    }
+     return absl::OkStatus();
+   };
+ 
+@@ -5497,6 +5850,8 @@ ABSL_ATTRIBUTE_ALWAYS_INLINE static absl::Status NodeTrain(
+   {
+     CHRONO_SCOPE_COARSE(
+         ::yggdrasil_decision_forests::chrono_prof::kFindBestCondition);
++    cache->rowwise_hist.precomputed =
++        std::move(node_and_examples.rowwise_bins);
+     ASSIGN_OR_RETURN(
+         has_better_condition,
+         FindBestCondition(*train_dataset_for_splitter,
+@@ -5523,7 +5878,9 @@ ABSL_ATTRIBUTE_ALWAYS_INLINE static absl::Status NodeTrain(
+       internal::SplitExamplesInPlace(
+           *train_dataset_for_splitter, selected_examples,
+           node->node().condition(), splitter_dataset_is_compact,
+-          dt_config.internal_error_on_wrong_splitter_statistics()));
++          dt_config.internal_error_on_wrong_splitter_statistics(),
++          /*examples_are_training_examples=*/true,
++          internal_config.tree_growth_pool));
+   CHRONO_END_COARSE(split_examples_in_place,
+              ::yggdrasil_decision_forests::chrono_prof::kSplitExamplesInPlace);
+ 
+@@ -5580,6 +5937,48 @@ ABSL_ATTRIBUTE_ALWAYS_INLINE static absl::Status NodeTrain(
+         &neg_constraints));
+   }
+ 
++  // Histogram subtraction: build the smaller child's row-wise histogram, get
++  // the larger one as parent minus smaller. Only for children that may split.
++  RowwiseDiscretizedHistogram::Bins neg_rowwise_bins, pos_rowwise_bins;
++  if (cache->rowwise_hist.valid) {
++    CHRONO_SCOPE_COARSE(
++        ::yggdrasil_decision_forests::chrono_prof::kFindBestCondition);
++    auto& hist = cache->rowwise_hist;
++    hist.valid = false;
++    auto may_split = [&](const size_t num_examples) {
++      return num_examples >= dt_config.min_examples() &&
++             (dt_config.max_depth() < 0 || depth + 1 < dt_config.max_depth());
++    };
++    const bool neg_may_split =
++        may_split(example_split.negative_examples.size());
++    const bool pos_may_split =
++        may_split(example_split.positive_examples.size());
++    if (neg_may_split || pos_may_split) {
++      const bool pos_is_small = example_split.positive_examples.size() <=
++                                example_split.negative_examples.size();
++      auto& small_bins = pos_is_small ? pos_rowwise_bins : neg_rowwise_bins;
++      auto& large_bins = pos_is_small ? neg_rowwise_bins : pos_rowwise_bins;
++      AccumulateRowwiseDiscretizedHistogramParallel(
++          hist,
++          pos_is_small ? example_split.positive_examples.active
++                       : example_split.negative_examples.active,
++          &small_bins, internal_config.tree_growth_pool);
++      if (pos_is_small ? neg_may_split : pos_may_split) {
++        large_bins = std::move(hist.bins);
++        for (size_t bin_idx = 0; bin_idx < large_bins.size(); bin_idx++) {
++          auto& large = large_bins[bin_idx];
++          const auto& small = small_bins[bin_idx];
++          large.sum -= small.sum;
++          large.sum_squares -= small.sum_squares;
++          large.count -= small.count;
++        }
++      }
++      if (!(pos_is_small ? pos_may_split : neg_may_split)) {
++        small_bins.clear();
++      }
++    }
++  }
++
+   // Negative child.
+   node_stack.push_back(
+       {node->mutable_neg_child(), std::move(example_split.negative_examples),
+@@ -5596,6 +5995,8 @@ ABSL_ATTRIBUTE_ALWAYS_INLINE static absl::Status NodeTrain(
+                  std::move(node_only_example_split->positive_examples))
+            : std::nullopt,
+        depth + 1, pos_constraints, true});
++  node_stack[node_stack.size() - 2].rowwise_bins = std::move(neg_rowwise_bins);
++  node_stack.back().rowwise_bins = std::move(pos_rowwise_bins);
+ 
+ #ifdef NODEWISE_CHRONO
+   // Heap indices for the two children just pushed (neg is at size()-2, pos at
+@@ -6437,17 +6838,124 @@ absl::StatusOr<std::vector<float>> GenHistogramBins(
+   return candidate_splits;
+ }
+ 
++namespace {
++
++// Multi-threaded EvalConditionOnDataset for "attr >= threshold" conditions:
++// same output (positives then negatives, each in "examples" order). Returns
++// false, doing nothing, for other conditions or small nodes.
++absl::StatusOr<bool> ParallelEvalConditionOnDataset(
++    const dataset::VerticalDataset& dataset,
++    const SelectedExamplesRollingBuffer examples,
++    const proto::NodeCondition& condition,
++    utils::concurrency::ThreadPool* pool,
++    ExampleSplitRollingBuffer* example_split) {
++  constexpr size_t kMinRowsPerBlock = 1 << 12;
++  const size_t num_examples = examples.size();
++  const size_t num_blocks =
++      std::min<size_t>(pool->num_threads(), num_examples / kMinRowsPerBlock);
++  if (num_blocks <= 1) return false;
++  const bool na_value = condition.na_value();
++  // Reused across calls. A plain reference, so the pool threads write into
++  // the calling thread's buffer (not their own thread_local copy).
++  thread_local std::vector<uint8_t> is_pos_buffer;
++  std::vector<uint8_t>& is_pos = is_pos_buffer;
++  is_pos.resize(num_examples);
++  std::vector<size_t> block_num_pos(num_blocks);
++  auto flag_blocks = [&](auto eval) {
++    utils::concurrency::ConcurrentForLoop(
++        num_blocks, pool, num_examples,
++        [&](size_t block_idx, size_t begin_idx, size_t end_idx) {
++          size_t num_pos = 0;
++          for (size_t i = begin_idx; i < end_idx; i++) {
++            const bool pos = eval(examples.active[i]);
++            is_pos[i] = pos;
++            num_pos += pos;
++          }
++          block_num_pos[block_idx] = num_pos;
++        });
++  };
++  switch (condition.condition().type_case()) {
++    case proto::Condition::TypeCase::kDiscretizedHigherCondition: {
++      ASSIGN_OR_RETURN(const auto* column,
++                       dataset.ColumnWithCastWithStatus<
++                           dataset::VerticalDataset::DiscretizedNumericalColumn>(
++                           condition.attribute()));
++      const auto* values = column->values().data();
++      const int32_t threshold =
++          condition.condition().discretized_higher_condition().threshold();
++      flag_blocks([&](UnsignedExampleIdx example_idx) {
++        const auto value = values[example_idx];
++        return value == dataset::VerticalDataset::DiscretizedNumericalColumn::
++                            kNaValue
++                   ? na_value
++                   : value >= threshold;
++      });
++    } break;
++    case proto::Condition::TypeCase::kHigherCondition: {
++      ASSIGN_OR_RETURN(const auto* column,
++                       dataset.ColumnWithCastWithStatus<
++                           dataset::VerticalDataset::NumericalColumn>(
++                           condition.attribute()));
++      const auto* values = column->values().data();
++      const float threshold = condition.condition().higher_condition().threshold();
++      flag_blocks([&](UnsignedExampleIdx example_idx) {
++        const float value = values[example_idx];
++        return std::isnan(value) ? na_value : value >= threshold;
++      });
++    } break;
++    default:
++      return false;
++  }
++  // Each block writes its positives and negatives at their final offsets.
++  std::vector<size_t> pos_before(num_blocks);
++  size_t num_pos = 0;
++  for (size_t block_idx = 0; block_idx < num_blocks; block_idx++) {
++    pos_before[block_idx] = num_pos;
++    num_pos += block_num_pos[block_idx];
++  }
++  utils::concurrency::ConcurrentForLoop(
++      num_blocks, pool, num_examples,
++      [&](size_t block_idx, size_t begin_idx, size_t end_idx) {
++        size_t next_pos = pos_before[block_idx];
++        size_t next_neg = num_pos + (begin_idx - pos_before[block_idx]);
++        for (size_t i = begin_idx; i < end_idx; i++) {
++          const bool pos = is_pos[i];
++          examples.inactive[pos ? next_pos : next_neg] = examples.active[i];
++          next_pos += pos;
++          next_neg += !pos;
++        }
++      });
++  example_split->positive_examples = {
++      .active = examples.inactive.subspan(0, num_pos),
++      .inactive = examples.active.subspan(0, num_pos)};
++  example_split->negative_examples = {
++      .active = examples.inactive.subspan(num_pos),
++      .inactive = examples.active.subspan(num_pos)};
++  return true;
++}
++
++}  // namespace
++
+ absl::StatusOr<ExampleSplitRollingBuffer> SplitExamplesInPlace(
+     const dataset::VerticalDataset& dataset,
+     const SelectedExamplesRollingBuffer examples,
+     const proto::NodeCondition& condition, const bool dataset_is_dense,
+     const bool error_on_wrong_splitter_statistics,
+-    const bool examples_are_training_examples) {
++    const bool examples_are_training_examples,
++    utils::concurrency::ThreadPool* pool) {
+   DCHECK(std::is_sorted(examples.active.begin(), examples.active.end()));
+ 
+   ExampleSplitRollingBuffer example_split;
+-  RETURN_IF_ERROR(EvalConditionOnDataset(dataset, examples, condition,
+-                                         dataset_is_dense, &example_split));
++  bool split_done = false;
++  if (pool != nullptr && pool->num_threads() > 1 && !dataset_is_dense) {
++    ASSIGN_OR_RETURN(split_done,
++                     ParallelEvalConditionOnDataset(dataset, examples, condition,
++                                                    pool, &example_split));
++  }
++  if (!split_done) {
++    RETURN_IF_ERROR(EvalConditionOnDataset(dataset, examples, condition,
++                                           dataset_is_dense, &example_split));
++  }
+ 
+   DCHECK(std::is_sorted(example_split.positive_examples.active.begin(),
+                         example_split.positive_examples.active.end()));
+diff --git a/yggdrasil_decision_forests/learner/decision_tree/training.h b/yggdrasil_decision_forests/learner/decision_tree/training.h
+index 9b2e0342d..33760d9ea 100644
+--- a/yggdrasil_decision_forests/learner/decision_tree/training.h
++++ b/yggdrasil_decision_forests/learner/decision_tree/training.h
+@@ -45,12 +45,22 @@
+ #include "yggdrasil_decision_forests/learner/decision_tree/utils.h"
+ #include "yggdrasil_decision_forests/model/decision_tree/decision_tree.h"
+ #include "yggdrasil_decision_forests/model/decision_tree/decision_tree.pb.h"
++#include "yggdrasil_decision_forests/utils/concurrency.h"
+ #include "yggdrasil_decision_forests/utils/concurrency_streamprocessor.h"
+ #include "yggdrasil_decision_forests/utils/distribution.h"
+ #include "yggdrasil_decision_forests/utils/random.h"
+ 
+ namespace yggdrasil_decision_forests::model::decision_tree {
+ 
++// One histogram bin: the label sum, sum of squares and count, in one 256-bit
++// lane so a row adds to it with a single vector add.
++struct alignas(32) RowwiseBin {
++  double sum;
++  double sum_squares;
++  double count;
++  double unused;
++};
++
+ namespace internal {
+ class ProjectionEvaluatorCache;
+ 
+@@ -67,6 +77,8 @@ struct NodeAndExamples {
+   NodeConstraints constraints;
+   // If true, the leaf value of the node has already been set.
+   bool set_leaf_already_set;
++  // Row-wise discretized histogram of the node, computed by its parent.
++  std::vector<RowwiseBin> rowwise_bins = {};
+ #ifdef NODEWISE_CHRONO
+   // Heap index of the node (see chrono_prof::NodewiseChildId). Present only
+   // under --config=nodewise_chrono so every other build keeps this struct — one
+@@ -115,12 +127,53 @@ absl::StatusOr<ExampleSplitRollingBuffer> SplitExamplesInPlace(
+     SelectedExamplesRollingBuffer examples,
+     const proto::NodeCondition& condition, bool dataset_is_dense,
+     bool error_on_wrong_splitter_statistics,
+-    bool examples_are_training_examples = true);
++    bool examples_are_training_examples = true,
++    utils::concurrency::ThreadPool* pool = nullptr);
+ 
+ }  // namespace internal
+ 
+ struct InternalTrainConfig;
+ 
++// Row-major copy of the discretized features' bin indices (NA replaced), one
++// byte per value. Built once per training and shared by every tree.
++struct RowwiseBinMatrix {
++  const void* source = nullptr;  // First column's data, to detect a new dataset.
++  size_t num_rows = 0;
++  bool usable = false;
++  std::vector<uint8_t> data;
++};
++
++// Per-node label histograms of every DISCRETIZED_NUMERICAL feature, filled in
++// one row pass. Bins hold the same values, in the same order, as the
++// per-feature FillExampleBucketSet would compute.
++struct RowwiseDiscretizedHistogram {
++  using Bins = std::vector<RowwiseBin>;
++  // Row-major bins of the features, or null to read the columns.
++  const RowwiseBinMatrix* matrix = nullptr;
++  bool valid = false;
++  std::vector<int32_t> offset;  // Column idx -> first bin, -1 if absent.
++  std::vector<int32_t> num_bins;  // Column idx -> number of bins.
++  Bins bins;
++  // Bins of the node handed down by its parent (subtraction), or empty.
++  Bins precomputed;
++  // Layout of the discretized features, set once with the eligibility.
++  std::vector<const dataset::DiscretizedNumericalIndex*> columns;
++  std::vector<dataset::DiscretizedNumericalIndex> na_bin;
++  std::vector<int32_t> first_bin;
++  int32_t total_bins = 0;
++  const std::vector<float>* labels = nullptr;
++  // Per-block partial histograms of the multi-threaded build.
++  std::vector<Bins> partials;
++};
++
++// Leaf value of each training example, written as the leaves are finalized,
++// so the caller can update its predictions without walking the tree.
++struct LeafValueRecorder {
++  std::vector<float> value;  // Example idx -> top_value of its leaf.
++  size_t num_set = 0;
++  bool usable = true;
++};
++
+ // A collection of objects used by split-finding methods.
+ //
+ // The purpose of this cache structure is to avoid repeated allocation of the
+@@ -134,6 +187,9 @@ struct InternalTrainConfig;
+ // "numerical_features" is allocated to contains one item for each numerical
+ // features).
+ struct SplitterPerThreadCache {
++  // Row-wise histograms of the current node (owned by the manager), or null.
++  const RowwiseDiscretizedHistogram* rowwise_hist = nullptr;
++
+   // Objects used by splitters.
+   utils::IntegersConfusionMatrixDouble confusion;
+   utils::IntegersConfusionMatrixInt64 confusion_without_weights;
+@@ -306,6 +362,14 @@ struct PerThreadCache {
+   // guaranteed no-op" (see FindBestConditionConcurrentManager). Depends only on
+   // the data spec + config, but costs O(F) to evaluate. -1 unset, 0 no, 1 yes.
+   int axis_aligned_jobs_are_noop = -1;
++
++  // Row-wise discretized histograms of the node being split (see
++  // MaybeBuildRowwiseDiscretizedHistogram). -1 unset, 0 not eligible, 1 yes.
++  RowwiseDiscretizedHistogram rowwise_hist;
++  int rowwise_hist_eligible = -1;
++
++  // Copy of the tree's selected examples (see DecisionTreeTrain).
++  std::vector<UnsignedExampleIdx> working_selected_examples;
+ };
+ 
+ // Signature of a function that sets the value (i.e. the prediction) of a leaf
+@@ -408,6 +472,20 @@ struct InternalTrainConfig {
+   // Seed for the honest trees split. If not given, the default random engine is
+   // used.
+   std::optional<int64_t> honest_split_seed;
++
++  // Shared across the trees of a training: row-major discretized bins, filled
++  // on first use by the row-wise histogram builder.
++  std::shared_ptr<RowwiseBinMatrix> rowwise_bin_matrix;
++
++  // If set, receives the leaf value of every selected example.
++  LeafValueRecorder* leaf_value_recorder = nullptr;
++
++  // Idle during tree growth (the GBT loss thread pool), or null.
++  utils::concurrency::ThreadPool* tree_growth_pool = nullptr;
++
++  // If set, reused by every tree of a training instead of a fresh cache, so
++  // its buffers are allocated once. Tree-scoped state is reset per tree.
++  std::shared_ptr<PerThreadCache> reusable_cache;
+ };
+ 
+ // Find the best condition for a leaf node. Return true if a condition better
+diff --git a/yggdrasil_decision_forests/learner/gradient_boosted_trees/gradient_boosted_trees.cc b/yggdrasil_decision_forests/learner/gradient_boosted_trees/gradient_boosted_trees.cc
+index 0af8c66bf..c29fba687 100644
+--- a/yggdrasil_decision_forests/learner/gradient_boosted_trees/gradient_boosted_trees.cc
++++ b/yggdrasil_decision_forests/learner/gradient_boosted_trees/gradient_boosted_trees.cc
+@@ -1422,6 +1422,14 @@ GradientBoostedTreesLearner::TrainWithStatusImpl(
+   auto split_finder_processor =
+       decision_tree::CreateSplitterFinderStreamProcessor(
+           deployment_.num_threads());
++  // Row-major discretized bins, filled by the first tree, reused by the rest.
++  auto rowwise_bin_matrix =
++      std::make_shared<decision_tree::RowwiseBinMatrix>();
++  // Leaf value of each training example, to update the predictions without
++  // walking the new tree.
++  decision_tree::LeafValueRecorder leaf_value_recorder;
++  // One splitter cache for all the trees (buffers allocated once).
++  auto reusable_tree_cache = std::make_shared<decision_tree::PerThreadCache>();
+   // Create Threadpool for the losses.
+   std::unique_ptr<utils::concurrency::ThreadPool> thread_pool;
+   if (deployment_.num_threads() > 1) {
+@@ -1570,6 +1578,22 @@ GradientBoostedTreesLearner::TrainWithStatusImpl(
+             sub_train_predictions, begin_training,
+             split_finder_processor.get());
+         internal_config.preprocessing = &preprocessing;
++        internal_config.rowwise_bin_matrix = rowwise_bin_matrix;
++        internal_config.tree_growth_pool = thread_pool.get();
++        // num_set == nrow proves full coverage only because GBT samples
++        // without replacement (no duplicate rows in selected_examples).
++        leaf_value_recorder.num_set = 0;
++        leaf_value_recorder.usable =
++            gradients.size() == 1 && !dart_extraction &&
++            selected_examples.size() == gradient_sub_train_dataset.nrow();
++        if (leaf_value_recorder.usable) {
++          leaf_value_recorder.value.resize(gradient_sub_train_dataset.nrow());
++          internal_config.leaf_value_recorder = &leaf_value_recorder;
++        }
++        internal_config.set_leaf_value_functor =
++            SetLeafValueWithNewtonRaphsonStepFunctor(
++                *config.gbt_config, gradients[grad_idx], thread_pool.get());
++        internal_config.reusable_cache = reusable_tree_cache;
+         if (vector_sequence_computer) {
+           internal_config.vector_sequence_computer =
+               vector_sequence_computer.get();
+@@ -1623,9 +1647,17 @@ GradientBoostedTreesLearner::TrainWithStatusImpl(
+         }
+       } else {
+         // Update the predictions on the training dataset.
+-        RETURN_IF_ERROR(UpdatePredictions(
+-            internal::RemoveUniquePtr(new_trees), gradient_sub_train_dataset,
+-            &sub_train_predictions, &mean_abs_prediction, thread_pool.get()));
++        if (leaf_value_recorder.usable &&
++            leaf_value_recorder.num_set == gradient_sub_train_dataset.nrow()) {
++          RETURN_IF_ERROR(UpdatePredictionsFromLeafValues(
++              leaf_value_recorder.value, &sub_train_predictions,
++              &mean_abs_prediction, thread_pool.get()));
++        } else {
++          RETURN_IF_ERROR(UpdatePredictions(
++              internal::RemoveUniquePtr(new_trees), gradient_sub_train_dataset,
++              &sub_train_predictions, &mean_abs_prediction,
++              thread_pool.get()));
++        }
+ 
+         if (has_validation_dataset) {
+           // Update the predictions on the validation dataset.
+diff --git a/yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_utils.cc b/yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_utils.cc
+index ebea7d0bb..d510b0cdc 100644
+--- a/yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_utils.cc
++++ b/yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_utils.cc
+@@ -49,6 +49,92 @@ bool IsLogitLoss(proto::Loss loss) {
+ }
+ }  // namespace
+ 
++absl::Status SetLeafValueWithNewtonRaphsonStepFromSums(
++    const proto::GradientBoostedTreesTrainingConfig& gbt_config,
++    const double sum_weighted_gradient,
++    const double sum_weighted_square_gradient, double sum_weighted_hessian,
++    const double sum_weights, decision_tree::NodeWithChildren* node) {
++  const bool use_hessian_gain = gbt_config.use_hessian_gain();
++  DCheckIsFinite(sum_weighted_gradient);
++  DCheckIsFinite(sum_weighted_hessian);
++
++  if (sum_weighted_hessian <= kMinHessianForNewtonStep) {
++    sum_weighted_hessian = kMinHessianForNewtonStep;
++  }
++
++  auto* reg = node->mutable_node()->mutable_regressor();
++
++  // Save the label statistics used to train the child nodes.
++  if (use_hessian_gain) {
++    reg->set_sum_gradients(sum_weighted_gradient);
++    reg->set_sum_hessians(sum_weighted_hessian);
++    reg->set_sum_weights(sum_weights);
++  } else {
++    reg->mutable_distribution()->set_sum(sum_weighted_gradient);
++    reg->mutable_distribution()->set_sum_squares(sum_weighted_square_gradient);
++    reg->mutable_distribution()->set_count(sum_weights);
++  }
++
++  const double numerator = decision_tree::l1_threshold(
++      sum_weighted_gradient, gbt_config.l1_regularization());
++  const double denominator =
++      sum_weighted_hessian + gbt_config.l2_regularization();
++  float value = gbt_config.shrinkage() * numerator / denominator;
++  // TODO - b/311636358: Move this information to the AbstractLoss class.
++  const auto& loss = gbt_config.loss();
++  if (IsLogitLoss(loss)) {
++    value = std::clamp(value, -gbt_config.clamp_leaf_logit(),
++                       gbt_config.clamp_leaf_logit());
++  }
++  reg->set_top_value(value);
++  return absl::OkStatus();
++}
++
++// Unweighted SetLeafValueWithNewtonRaphsonStep, sums over row blocks in
++// parallel, added in block order (deterministic for a thread count).
++absl::Status SetLeafValueWithNewtonRaphsonStepParallel(
++    const proto::GradientBoostedTreesTrainingConfig& gbt_config,
++    const absl::Span<const UnsignedExampleIdx> selected_examples,
++    const GradientData& gradients, utils::concurrency::ThreadPool* pool,
++    decision_tree::NodeWithChildren* node) {
++  constexpr size_t kMinRowsPerBlock = 1 << 12;
++  const size_t num_blocks = std::min<size_t>(
++      pool->num_threads(), selected_examples.size() / kMinRowsPerBlock);
++  if (num_blocks <= 1) {
++    return SetLeafValueWithNewtonRaphsonStep</*weighted=*/false>(
++        gbt_config, selected_examples, {}, gradients, node);
++  }
++  const bool use_hessian_gain = gbt_config.use_hessian_gain();
++  struct Sums {
++    double gradient = 0, square_gradient = 0, hessian = 0;
++  };
++  std::vector<Sums> block_sums(num_blocks);
++  utils::concurrency::ConcurrentForLoop(
++      num_blocks, pool, selected_examples.size(),
++      [&](size_t block_idx, size_t begin_idx, size_t end_idx) {
++        Sums sums;
++        for (size_t i = begin_idx; i < end_idx; i++) {
++          const auto example_idx = selected_examples[i];
++          const float unit_gradient = gradients.gradient[example_idx];
++          sums.gradient += unit_gradient;
++          sums.hessian += gradients.hessian[example_idx];
++          if (!use_hessian_gain) {
++            sums.square_gradient += unit_gradient * unit_gradient;
++          }
++        }
++        block_sums[block_idx] = sums;
++      });
++  Sums total;
++  for (const auto& sums : block_sums) {
++    total.gradient += sums.gradient;
++    total.square_gradient += sums.square_gradient;
++    total.hessian += sums.hessian;
++  }
++  return SetLeafValueWithNewtonRaphsonStepFromSums(
++      gbt_config, total.gradient, total.square_gradient, total.hessian,
++      selected_examples.size(), node);
++}
++
+ // Set the value of a leaf node.
+ template <bool weighted>
+ absl::Status SetLeafValueWithNewtonRaphsonStep(
+@@ -100,39 +186,9 @@ absl::Status SetLeafValueWithNewtonRaphsonStep(
+     }
+   }
+ 
+-  DCheckIsFinite(sum_weighted_gradient);
+-  DCheckIsFinite(sum_weighted_hessian);
+-
+-  if (sum_weighted_hessian <= kMinHessianForNewtonStep) {
+-    sum_weighted_hessian = kMinHessianForNewtonStep;
+-  }
+-
+-  auto* reg = node->mutable_node()->mutable_regressor();
+-
+-  // Save the label statistics used to train the child nodes.
+-  if (use_hessian_gain) {
+-    reg->set_sum_gradients(sum_weighted_gradient);
+-    reg->set_sum_hessians(sum_weighted_hessian);
+-    reg->set_sum_weights(sum_weights);
+-  } else {
+-    reg->mutable_distribution()->set_sum(sum_weighted_gradient);
+-    reg->mutable_distribution()->set_sum_squares(sum_weighted_square_gradient);
+-    reg->mutable_distribution()->set_count(sum_weights);
+-  }
+-
+-  const double numerator = decision_tree::l1_threshold(
+-      sum_weighted_gradient, gbt_config.l1_regularization());
+-  const double denominator =
+-      sum_weighted_hessian + gbt_config.l2_regularization();
+-  float value = gbt_config.shrinkage() * numerator / denominator;
+-  // TODO - b/311636358: Move this information to the AbstractLoss class.
+-  const auto& loss = gbt_config.loss();
+-  if (IsLogitLoss(loss)) {
+-    value = std::clamp(value, -gbt_config.clamp_leaf_logit(),
+-                       gbt_config.clamp_leaf_logit());
+-  }
+-  reg->set_top_value(value);
+-  return absl::OkStatus();
++  return SetLeafValueWithNewtonRaphsonStepFromSums(
++      gbt_config, sum_weighted_gradient, sum_weighted_square_gradient,
++      sum_weighted_hessian, sum_weights, node);
+ }
+ 
+ template absl::Status SetLeafValueWithNewtonRaphsonStep<true>(
+@@ -150,14 +206,18 @@ template absl::Status SetLeafValueWithNewtonRaphsonStep<false>(
+ decision_tree::CreateSetLeafValueFunctor
+ SetLeafValueWithNewtonRaphsonStepFunctor(
+     const proto::GradientBoostedTreesTrainingConfig& gbt_config,
+-    const GradientData& gradients) {
+-  return [&gradients, &gbt_config](
++    const GradientData& gradients, utils::concurrency::ThreadPool* pool) {
++  return [&gradients, &gbt_config, pool](
+              const dataset::VerticalDataset& train_dataset,
+              const absl::Span<const UnsignedExampleIdx> selected_examples,
+              const absl::Span<const float> weights,
+              const model::proto::TrainingConfig& config,
+              const model::proto::TrainingConfigLinking& config_link,
+              decision_tree::NodeWithChildren* node) -> absl::Status {
++    if (weights.empty() && pool != nullptr && pool->num_threads() > 1) {
++      return SetLeafValueWithNewtonRaphsonStepParallel(
++          gbt_config, selected_examples, gradients, pool, node);
++    }
+     if (weights.empty()) {
+       return SetLeafValueWithNewtonRaphsonStep</*weighted=*/false>(
+           gbt_config, selected_examples, weights, gradients, node);
+@@ -293,6 +353,51 @@ absl::Status UpdatePredictions(
+   return absl::OkStatus();
+ }
+ 
++absl::Status UpdatePredictionsFromLeafValues(
++    const std::vector<float>& leaf_values, std::vector<float>* predictions,
++    double* mean_abs_prediction, utils::concurrency::ThreadPool* thread_pool) {
++  const UnsignedExampleIdx num_examples = leaf_values.size();
++  if (predictions->size() != num_examples) {
++    return absl::InternalError("Leaf values and predictions differ in size");
++  }
++  if (num_examples == 0) {
++    if (mean_abs_prediction) {
++      *mean_abs_prediction = 0.0;
++    }
++    return absl::OkStatus();
++  }
++  // Same blocks and summation order as UpdatePredictions.
++  auto update_range = [&](size_t begin_idx, size_t end_idx) {
++    // Keep the sum sequential: fast-math must not split it into partial sums.
++#pragma clang fp reassociate(off)
++    double sum_abs_predictions = 0;
++    for (size_t example_idx = begin_idx; example_idx < end_idx; example_idx++) {
++      const float value = leaf_values[example_idx];
++      (*predictions)[example_idx] += value;
++      sum_abs_predictions += std::abs(value);
++    }
++    return sum_abs_predictions;
++  };
++  double sum_abs_predictions = 0;
++  if (thread_pool != nullptr && thread_pool->num_threads() > 1) {
++    std::vector<double> block_sums(thread_pool->num_threads(), 0.0);
++    utils::concurrency::ConcurrentForLoop(
++        block_sums.size(), thread_pool, num_examples,
++        [&](size_t block_idx, size_t begin_idx, size_t end_idx) {
++          block_sums[block_idx] = update_range(begin_idx, end_idx);
++        });
++    for (const double block_sum : block_sums) {
++      sum_abs_predictions += block_sum;
++    }
++  } else {
++    sum_abs_predictions = update_range(0, num_examples);
++  }
++  if (mean_abs_prediction) {
++    *mean_abs_prediction = sum_abs_predictions / num_examples;
++  }
++  return absl::OkStatus();
++}
++
+ }  // namespace gradient_boosted_trees
+ }  // namespace model
+ }  // namespace yggdrasil_decision_forests
+diff --git a/yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_utils.h b/yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_utils.h
+index 752dbcf28..9481741c2 100644
+--- a/yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_utils.h
++++ b/yggdrasil_decision_forests/learner/gradient_boosted_trees/loss/loss_utils.h
+@@ -75,7 +75,16 @@ absl::Status SetLeafValueWithNewtonRaphsonStep(
+ decision_tree::CreateSetLeafValueFunctor
+ SetLeafValueWithNewtonRaphsonStepFunctor(
+     const proto::GradientBoostedTreesTrainingConfig& gbt_config,
+-    const GradientData& gradients);
++    const GradientData& gradients,
++    utils::concurrency::ThreadPool* pool = nullptr);
++
++// Tail of SetLeafValueWithNewtonRaphsonStep: sets the node from the sums over
++// its examples (gradient, squared gradient, hessian, weights).
++absl::Status SetLeafValueWithNewtonRaphsonStepFromSums(
++    const proto::GradientBoostedTreesTrainingConfig& gbt_config,
++    double sum_weighted_gradient, double sum_weighted_square_gradient,
++    double sum_weighted_hessian, double sum_weights,
++    decision_tree::NodeWithChildren* node);
+ 
+ template <bool weighted>
+ absl::Status SetLeafValueWithNewtonRaphsonStep(
+@@ -90,6 +99,13 @@ absl::Status UpdatePredictions(
+     double* mean_abs_prediction,
+     utils::concurrency::ThreadPool* thread_pool = nullptr);
+ 
++// Same result as UpdatePredictions with one tree, from the leaf value of each
++// example ("leaf_values[i]" = value of the leaf example i falls into).
++absl::Status UpdatePredictionsFromLeafValues(
++    const std::vector<float>& leaf_values, std::vector<float>* predictions,
++    double* mean_abs_prediction,
++    utils::concurrency::ThreadPool* thread_pool = nullptr);
++
+ }  // namespace gradient_boosted_trees
+ }  // namespace model
+ }  // namespace yggdrasil_decision_forests
+diff --git a/yggdrasil_decision_forests/model/decision_tree/decision_tree.cc b/yggdrasil_decision_forests/model/decision_tree/decision_tree.cc
+index 515935674..56e27242f 100644
+--- a/yggdrasil_decision_forests/model/decision_tree/decision_tree.cc
++++ b/yggdrasil_decision_forests/model/decision_tree/decision_tree.cc
+@@ -979,16 +979,16 @@ absl::Status EvalConditionTemplate(EvalFn eval_fn,
+       static_cast<std::ptrdiff_t>(examples.size()) - 1;
+   DCHECK_EQ(examples.active.size(), examples.inactive.size());
+ 
++  // Branchless: write the example at both free slots, then advance one side.
++  // The other slot is still free and gets overwritten later (when one slot
++  // remains, both writes hit it with the same value).
+   if (!dataset_is_dense) {
+     for (const UnsignedExampleIdx example_idx : examples.active) {
+       ASSIGN_OR_RETURN(const bool eval, eval_fn(data, example_idx, na_value));
+-      if (eval) {
+-        examples.inactive[next_pos_idx] = example_idx;
+-        next_pos_idx++;
+-      } else {
+-        examples.inactive[next_neg_idx] = example_idx;
+-        next_neg_idx--;
+-      }
++      examples.inactive[next_pos_idx] = example_idx;
++      examples.inactive[next_neg_idx] = example_idx;
++      next_pos_idx += eval;
++      next_neg_idx -= !eval;
+     }
+   } else {
+     UnsignedExampleIdx dense_example_idx = 0;
+@@ -996,13 +996,10 @@ absl::Status EvalConditionTemplate(EvalFn eval_fn,
+       ASSIGN_OR_RETURN(const bool eval,
+                        eval_fn(data, dense_example_idx, na_value));
+       dense_example_idx++;
+-      if (eval) {
+-        examples.inactive[next_pos_idx] = example_idx;
+-        next_pos_idx++;
+-      } else {
+-        examples.inactive[next_neg_idx] = example_idx;
+-        next_neg_idx--;
+-      }
++      examples.inactive[next_pos_idx] = example_idx;
++      examples.inactive[next_neg_idx] = example_idx;
++      next_pos_idx += eval;
++      next_neg_idx -= !eval;
+     }
+   }
+   DCHECK_EQ(next_pos_idx, next_neg_idx + 1);
+diff --git a/yggdrasil_decision_forests/utils/distribution.h b/yggdrasil_decision_forests/utils/distribution.h
+index cb0437f15..65cc8aa57 100644
+--- a/yggdrasil_decision_forests/utils/distribution.h
++++ b/yggdrasil_decision_forests/utils/distribution.h
+@@ -124,6 +124,13 @@ class NormalDistributionDouble {
+   // Number of observations.
+   double NumObservations() const { return count_; }
+ 
++  // Overwrites the running sums, e.g. with sums accumulated elsewhere.
++  void SetSums(const double sum, const double sum_squares, const double count) {
++    sum_ = sum;
++    sum_squares_ = sum_squares;
++    count_ = count;
++  }
++
+  private:
+   double sum_ = 0;
+   double sum_squares_ = 0;
