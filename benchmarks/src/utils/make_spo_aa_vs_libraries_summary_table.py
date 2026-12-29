@@ -33,15 +33,18 @@ METHODS = [("aa", "AA-GBT")] + LIBS
 TIMED = ["aa_opt", "aa_opt_bin"] + [m for m, _ in LIBS]  # speedup columns
 
 
-# (row label, source, suite key, metric, expected dataset count)
+# TabReD members of kdd28_regression (chronological holdout, one fold), its other sets are TabArena.
+TABRED_REG = {"cooking-time", "delivery-eta", "maps-routing", "sberbank-housing", "weather"}
+# (row label, source, suite key, metric, dataset filter)
 ROWS = [
-    ("TabArena binary", "main", "spaa", "auc_edge", 33),
-    ("OpenML CC18", "main", "cc18", "auc_edge", 34),
-    (r"OpenML ${\ge}100$ features", "main", "wide", "auc_edge", 8),
-    ("TabArena multiclass", "main", "multiclass", "auc_edge", 7),
-    ("Large-scale", "wide_tall", "wide_tall_candidates", "auc_edge", 17),
-    ("TabArena, TabReD regr.", "main", "regression", "rel_rmse_red", 18),
-    ("Large-scale regr.", "wide_tall", "wide_tall_candidates", "rel_rmse_red", 7),
+    ("TabArena binary", "main", "spaa", "auc_edge", None),
+    ("OpenML CC18", "main", "cc18", "auc_edge", None),
+    (r"OpenML ${\ge}100$ features", "main", "wide", "auc_edge", None),
+    ("TabArena multiclass", "main", "multiclass", "auc_edge", None),
+    ("Large-scale", "wide_tall", "wide_tall_candidates", "auc_edge", None),
+    ("TabArena regr.", "main", "regression", "rel_rmse_red", lambda ds: ~ds.isin(TABRED_REG)),
+    ("TabReD regr.", "main", "regression", "rel_rmse_red", lambda ds: ds.isin(TABRED_REG)),
+    ("Large-scale regr.", "wide_tall", "wide_tall_candidates", "rel_rmse_red", None),
 ]
 
 
@@ -141,13 +144,15 @@ def main():
              + r" & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Pre-Hist.)} & XGB & LGBM & CatB \\", r"\midrule"]
     section = {"auc_edge": "Classification (AUC)"}
     prev = None
-    for label, src, suite, metric, _ in ROWS:
+    for label, src, suite, metric, keep in ROWS:
         if metric != prev:
             if prev is not None:
                 lines.append(r"\midrule")
             lines.append(r"\multicolumn{21}{@{}l}{\textit{%s}} \\" % section.get(metric, "Regression (RMSE / label std)"))
         prev = metric
         g = d[(d.src == src) & (d.suite == suite) & (d.metric == metric)]
+        if keep is not None:
+            g = g[keep(g.dataset)]
         h, tt = g[g.xgboost.notna()], g[g.spo_s.notna()]
         avg = [h[m].mean() for m in ["spo"] + [m for m, _ in METHODS]]
         top = (min if metric == "rel_rmse_red" else max)(avg)
