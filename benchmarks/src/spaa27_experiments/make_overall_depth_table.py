@@ -87,7 +87,7 @@ CAPTION = "End-to-end SPO-RF training time (s) by tree depth."
 LABEL = "tab:train-time-by-depth"
 # User's wording (2026-12-29), printed under the table when the vectorized Equal Width arms are in it.
 EW_NOTE = ("$^*$We vectorized Equal Width to make the comparison fair. YDF's scalar Equal Width is "
-           "$\\sim$10\\% slower than Vectorized Random")
+           "$\\sim$4\\% slower than Vectorized Random")
 
 # --gbt: SPO-GBT arms, one depth section. Dynamic arms were not run (directive 2026-09-24).
 GBT_ARMS = [
