@@ -44,6 +44,8 @@ The AVX-512 kernels need `-march=native` (or a CPU with AVX-512) and 64 bins. `B
 - `2026-12-12_ew_binning_lower_bound/`: lower bound and `blk512`, MinMax, repeats, ProjEval vs DRAM traffic, lookup-only
   comparison, upstream-arithmetic kernel, Highway kernel, the A/B of the inline change on `main`. The `*.patch` files are
   the code as timed, against 025a72b3 + revert of 5e42cd20.
+- `2026-12-28_spaa_train_time_by_depth_252_cells_highway_vs_inlined_vs_vec_random/`: Highway kernel, stock update, on
+  every tab:train-time-by-depth cell. 0.91 (64 bins) and 0.90 (256 bins) of Vec. Random. First 256-bin timing.
 
 ## Status
 
