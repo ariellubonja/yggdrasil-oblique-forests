@@ -187,6 +187,10 @@ Claude Code is the hub and this repo is the source of truth.
   **Cost of distributed cells is not train_s x threads (measured 2026-11-30):** CPU per cell barely grows with W (Mac, 100-tree
   trunk cell: W = 4 41.5 CPU-s, W = 32 82 CPU-s, waiting workers block), so that formula overstates W = 16 and W = 32. Estimate from
   measured CPU-s or cells/min instead (`ariel_notes/results/2026-11-30_mt_worker_cpu_load_probe_w4_vs_w32_trunk/advisor/`).
+- **⚠️ Warn before unequal comparisons (user directive, 2026-12-29):** when an experiment is about to run whose arms differ in more
+  than the thing being compared (loop, build, box, date, flags), the pre-launch message opens with a yellow warning icon: "⚠️ Unequal
+  comparison: ...", what the run cannot show because of it, and the cheapest fair alternative with its cost. Never as a closing caveat.
+  Origin: 2026-12-28, ~$73 on vectorized Equal Width with a split loop vs Vec. Random without it.
 - **Memory-fit tests: largest dataset first (user directive, 2026-12-11):** when a run checks whether cells fit in RAM, run the
   most memory-hungry dataset first. Run the smaller ones only if it OOMs (if the largest fits, the smaller ones do too).
 - **Runs over $200 need the user's OK (user directive, 2026-12-10):** before launching any proposed run (EC2, Vertex, any

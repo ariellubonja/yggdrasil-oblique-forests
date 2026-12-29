@@ -309,7 +309,11 @@ every recorded accuracy exactly. Driver `spaa_head_check.py`, results
 
 ## 12. Equal Width histogram baseline (2026-12-10/11)
 
-**tab:train-time-by-depth uses the 2026-12-28 rerun** (inlined EW lookup, `bf07d481`): 252 rows replaced in `speedup_map.csv`,
+**tab:train-time-by-depth shows vectorized Equal Width since 2026-12-29** (Overleaf 9132730): arms `spo_rf_ew64_highway` and
+`spo_rf_ew256_highway`, 252 rows appended to `speedup_map.csv`. Code, patch, boxes and checks: branch `vectorized-equal-width` @ 14f85bb65,
+`benchmarks/results/runtime/equal_width_vectorization/2026-12-28_spaa_train_time_by_depth_252_cells_highway_vs_inlined_vs_vec_random/README.md`.
+That build also has a split (blocked) histogram loop, which the Vec. Random and Vec. Dynamic columns do not have.
+Plain Equal Width (arms `spo_rf_ew64`, `spo_rf_ew256`), no longer in the table: 2026-12-28 rerun (inlined EW lookup, `bf07d481`), 252 rows replaced in `speedup_map.csv`,
 1.10x to 1.69x faster than the 2026-12-10 rows, same flags. Commit, boxes, calibration and the old rows:
 `speedup_map_by_dataset/equal_width_rerun_2026-12-28/README.md`. The 612 suite rows (AUC table) still carry 2026-12-10 train times.
 The text below describes the 2026-12-10 run.

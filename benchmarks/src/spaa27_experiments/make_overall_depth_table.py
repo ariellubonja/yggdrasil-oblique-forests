@@ -38,8 +38,9 @@ ARMS = [  # (arm, header line 1, header line 2)
     ("spo_rf_exact_hwy", "Exact", "HWY"),
     ("spo_rf_rand_scalar", "Random Hist.", "scalar, 64 bins"),
     ("spo_rf_rand256_scalar", "Random Hist.", "scalar, 256 bins"),
-    ("spo_rf_ew64", "Equal Width Hist.", "64 bins"),  # added 2026-12-10
-    ("spo_rf_ew256", "Equal Width Hist.", "256 bins"),
+    # Vectorized (Highway) Equal Width since 2026-12-29, branch vectorized-equal-width. Plain rows: spo_rf_ew{64,256}.
+    ("spo_rf_ew64_highway", "Vec. Equal Width Hist.", "AVX-512, 64 bins"),
+    ("spo_rf_ew256_highway", "Vec. Equal Width Hist.", "AVX-512, 256 bins"),
     ("spo_rf_rand_vec", "Vec. Random Hist.", "AVX2, 64 bins"),
     ("spo_rf_rand256_vec", "Vec. Random Hist.", "AVX-512, 256 bins"),
     # ("spo_rf_dyn_scalar", "Dynamic Hist.", "scalar, 64 bins \\& HWY"),  # dropped 2026-09-14
