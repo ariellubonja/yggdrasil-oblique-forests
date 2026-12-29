@@ -33,17 +33,18 @@ METHODS = [("aa", "AA-GBT")] + LIBS
 TIMED = ["aa_opt", "aa_opt_bin"] + [m for m, _ in LIBS]  # speedup columns
 
 
-# TabReD members of kdd28_regression (chronological holdout, one fold), its other sets are TabArena.
-TABRED_REG = {"cooking-time", "delivery-eta", "maps-routing", "sberbank-housing", "weather"}
+# TabReD members of kdd28_tabarena33 and kdd28_regression (chronological holdout, one fold), the other sets are TabArena.
+TABRED = {"ecom-offers", "homecredit-default", "homesite-insurance", "cooking-time", "delivery-eta", "maps-routing", "sberbank-housing", "weather"}
 # (row label, source, suite key, metric, dataset filter)
 ROWS = [
-    ("TabArena binary", "main", "spaa", "auc_edge", None),
+    ("TabArena binary", "main", "spaa", "auc_edge", lambda ds: ~ds.isin(TABRED)),
+    ("TabReD binary", "main", "spaa", "auc_edge", lambda ds: ds.isin(TABRED)),
     ("OpenML CC18", "main", "cc18", "auc_edge", None),
     (r"OpenML ${\ge}100$ features", "main", "wide", "auc_edge", None),
     ("TabArena multiclass", "main", "multiclass", "auc_edge", None),
     ("Large-scale", "wide_tall", "wide_tall_candidates", "auc_edge", None),
-    ("TabArena regr.", "main", "regression", "rel_rmse_red", lambda ds: ~ds.isin(TABRED_REG)),
-    ("TabReD regr.", "main", "regression", "rel_rmse_red", lambda ds: ds.isin(TABRED_REG)),
+    ("TabArena regr.", "main", "regression", "rel_rmse_red", lambda ds: ~ds.isin(TABRED)),
+    ("TabReD regr.", "main", "regression", "rel_rmse_red", lambda ds: ds.isin(TABRED)),
     ("Large-scale regr.", "wide_tall", "wide_tall_candidates", "rel_rmse_red", None),
 ]
 
