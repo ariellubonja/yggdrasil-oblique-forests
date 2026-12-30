@@ -94,13 +94,13 @@ GBT_ARMS = [
     ("spo_gbt_exact_hwy", "Exact", "HWY"),
     ("spo_gbt_rand_scalar", "Random Hist.", "scalar, 64 bins"),
     ("spo_gbt_rand256_scalar", "Random Hist.", "scalar, 256 bins"),
-    # Equal Width GBT columns wait for their runs (user: GBT threads TBD, 2026-12-11):
-    # ("spo_gbt_ew64", "Equal Width Hist.", "64 bins"),
-    # ("spo_gbt_ew256", "Equal Width Hist.", "256 bins"),
+    # Vectorized (Highway) Equal Width, run 2026-12-30, branch vectorized-equal-width.
+    ("spo_gbt_ew64_highway", "Equal Width Hist.$^*$", "AVX-512, 64 bins"),
+    ("spo_gbt_ew256_highway", "Equal Width Hist.$^*$", "AVX-512, 256 bins"),
     ("spo_gbt_rand_vec", "Vec. Random Hist.", "AVX2, 64 bins"),
     ("spo_gbt_rand256_vec", "Vec. Random Hist.", "AVX-512, 256 bins"),
 ]
-GBT_GROUPS = [("Baselines", 3), ("Our Methods", 2)]  # 5 with the Equal Width columns
+GBT_GROUPS = [("Baselines", 5), ("Our Methods", 2)]
 GBT_SPEEDUP_REF = {"spo_gbt_rand_vec": ["spo_gbt_exact_hwy"],
                    "spo_gbt_rand256_vec": ["spo_gbt_exact_hwy"]}
 GBT_DEPTHS = [6]
@@ -224,7 +224,9 @@ def emit_tex(df: pd.DataFrame, nrep: int, bare: bool = False) -> str:
             "    \\caption{" + part + CAPTION + "}",
             "    \\label{" + LABEL + ("" if page == 0 else f"-p{page + 1}") + "}",
         ] + (["    \\par\\smallskip\\raggedright\\footnotesize " + EW_NOTE]
-             if any(k == "spo_rf_ew64_highway" for k, _, _ in ARMS) else []) + (
+             if any(k == "spo_rf_ew64_highway" for k, _, _ in ARMS) else
+             ["    \\par\\smallskip\\raggedright\\footnotesize " + EW_NOTE.split(" YDF's")[0]]  # the 4 % is SPO-RF
+             if any(k == "spo_gbt_ew64_highway" for k, _, _ in ARMS) else []) + (
             [] if bare else ["\\end{table*}", ""])
     return "\n".join(L[1:] if bare else L)
 

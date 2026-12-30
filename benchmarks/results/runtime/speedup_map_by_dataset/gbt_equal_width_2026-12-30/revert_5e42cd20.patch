@@ -1,0 +1,77 @@
+diff --git a/yggdrasil_decision_forests/learner/distributed_decision_tree/oblique.cc b/yggdrasil_decision_forests/learner/distributed_decision_tree/oblique.cc
+index 41ca10b5..b06a8796 100644
+--- a/yggdrasil_decision_forests/learner/distributed_decision_tree/oblique.cc
++++ b/yggdrasil_decision_forests/learner/distributed_decision_tree/oblique.cc
+@@ -238,13 +238,13 @@ absl::Status ScoreProjectionChunk(
+       terms.push_back({column, item.weight});
+     }
+ 
+-    // ApplyProjection: rows outer, terms inner, fp32 fma chain. Same order and
+-    // rounding as the model's EvalCondition and the serving engine.
++    // ApplyProjection: rows outer, terms inner, scalar fp32 accumulator. Same
++    // order as ProjectionEvaluator::Evaluate and the model's EvalCondition.
+     for (ExampleIndex i = 0; i < num_examples; i++) {
+       const ExampleIndex row = rows[i];
+       float value = 0;
+       for (const auto& term : terms) {
+-        value = std::fma(term.column[row], term.weight, value);
++        value += term.column[row] * term.weight;
+       }
+       // TODO: Test packing (value, label) like single-machine FlatBucketTraits.
+       // Tested vs. K128v128 on 2026-11-30: a 128-bit (value, gradient, hessian) record was
+@@ -793,7 +793,7 @@ absl::Status EvaluateObliqueSplits(
+     auto& active_node = active_nodes[active_node_idx];
+     float value = 0;
+     for (const auto& term : active_node.terms) {
+-      value = std::fma(term.column[example_idx], term.weight, value);
++      value += term.column[example_idx] * term.weight;
+     }
+     active_node.writer.Write(value >= active_node.threshold);
+   }
+diff --git a/yggdrasil_decision_forests/model/decision_tree/decision_tree.cc b/yggdrasil_decision_forests/model/decision_tree/decision_tree.cc
+index 51593567..7ab9e14e 100644
+--- a/yggdrasil_decision_forests/model/decision_tree/decision_tree.cc
++++ b/yggdrasil_decision_forests/model/decision_tree/decision_tree.cc
+@@ -896,8 +896,7 @@ struct EvalConditionOblique {
+         }
+         value = na_replacements[item_idx];
+       }
+-      // Explicit fma: every oblique evaluator must round alike (see serving).
+-      sum = std::fma(value, weights[item_idx], sum);
++      sum += value * weights[item_idx];
+     }
+     return sum >= threshold;
+   }
+@@ -1335,7 +1334,7 @@ absl::StatusOr<bool> EvalConditionFromColumn(
+           DCHECK_EQ(oblique.na_replacements_size(), oblique.attributes_size());
+           value = oblique.na_replacements(item_idx);
+         }
+-        sum = std::fma(value, oblique.weights(item_idx), sum);
++        sum += value * oblique.weights(item_idx);
+       }
+       return sum >= oblique.threshold();
+     }
+@@ -1503,7 +1502,7 @@ absl::StatusOr<bool> EvalCondition(const proto::NodeCondition& condition,
+           DCHECK_EQ(oblique.na_replacements_size(), oblique.attributes_size());
+           value = oblique.na_replacements(item_idx);
+         }
+-        sum = std::fma(value, oblique.weights(item_idx), sum);
++        sum += value * oblique.weights(item_idx);
+       }
+       return sum >= condition.condition().oblique_condition().threshold();
+     }
+diff --git a/yggdrasil_decision_forests/serving/decision_forest/decision_forest_serving.cc b/yggdrasil_decision_forests/serving/decision_forest/decision_forest_serving.cc
+index 41c8d509..067fd242 100644
+--- a/yggdrasil_decision_forests/serving/decision_forest/decision_forest_serving.cc
++++ b/yggdrasil_decision_forests/serving/decision_forest/decision_forest_serving.cc
+@@ -193,9 +193,7 @@ inline bool EvalCondition(const typename Model::NodeType* node,
+         const auto attribute_value = examples.GetNumerical(
+             example_idx, {attributes[projection_idx]}, model);
+         const float weight = weights[projection_idx];
+-        // Explicit fma, as the slow path and the distributed trainer: an
+-        // implicit "+= a * b" contracts or not per compiler / flags.
+-        sum = std::fma(attribute_value, weight, sum);
++        sum += weight * attribute_value;
+       }
+       return sum >= model.oblique_weights[node->oblique_projection_offset +
+                                           num_projection];
