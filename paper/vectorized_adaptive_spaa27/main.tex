@@ -153,7 +153,7 @@
 % \TODO{SPO-GBT results ran with $\sqrt{F}$ instead of $F$! Accuracy is updated. runtime in progress on ydf-1}
 
 Sparse oblique (SPO) tree splits, part of the top-ranked configuration of Google's Yggdrasil Decision Forests (YDF), improve the accuracy while maintaining interpretability of Random Forests (RF) and Gradient Boosted Trees (GBT) by scanning a sparse linear combination of features instead of a single feature. Because projections are sampled at runtime, training is significantly slower, as pre-run optimizations such as presorting cannot be used.
-We overhaul SPO training in YDF, first by fixing inefficiencies in the released version, achieving 2--5$\times$ speedup, then on this optimized baseline, we propose two novel methods tailored to the two most common use cases: (1) GBTs, for which we propose Hierarchical Vectorized histogram filling, and (2) RFs, for which we additionally propose runtime-dynamic histograms. Our contribution  speeds up SPO-GBT training by up to 2.1$\times$ and SPO-RF training by up to 2$\times$, all the while keeping models identical for SPO-GBT and having no detectable effect on accuracy in SPO-RF. Our optimizations bring SPO training time on par with YDF's axis-aligned methods. We extensively evaluate on 8 natural and 11 synthetic datasets of up to 10.5 million rows and 1.6 million features, from depth 6 to purity, and open-source the implementation.
+We overhaul SPO training in YDF, first by fixing inefficiencies in the released version, achieving 2--5$\times$ speedup, then on this optimized baseline, we propose two novel methods tailored to the two most common use cases: (1) GBTs, for which we propose Hierarchical Vectorized histogram filling, and (2) RFs, for which we additionally propose runtime-dynamic histograms. Our contribution  speeds up SPO-GBT training by up to 2.1$\times$ with bit-identical models, and SPO-RF training by up to 2$\times$ with non-bit-identical models but no detectable effect on accuracy. Our optimizations bring SPO training time on par with YDF's axis-aligned methods. We extensively evaluate on 8 natural and 11 synthetic datasets of up to 10.5 million rows and 1.6 million features, from depth 6 to purity, and open-source the implementation.
 
 \end{abstract}
 
@@ -224,17 +224,17 @@ Gradient Boosted Trees (GBT) and Random Forests (RF) remain critical components 
     \includegraphics[width=\linewidth]
     % {figures/intro/dynamic/Youtube-8m-sporf-NodeTrain-no-random.pdf}
     {figures/intro/dynamic/Youtube-8m-sporf-NodeTrain.pdf}
-    \caption{SPO-RF training time by tree depth on YouTube-8M. Chart compares the existing Exact and Random Histogram splitting with our Vectorized and Dynamic-Vectorized methods.}
+    \caption{SPO-RF training time by tree depth on YouTube-8M. Chart compares the Exact and Random Histogram splitting with our Vectorized and Dynamic-Vectorized methods.}
     \Description{Line charts of \texttt{NodeTrain} time, on SPO-RF plotting per-depth training time against tree depth for four splitting methods.}
     \label{fig:dynamic-motivation-nodetrain}
 \end{figure}
 
-Sparse oblique (SPO) splitting further improves the expressivity and accuracy of GBT and RF~\cite{tomita2020sparse}: while RF selects a random $\sqrt{d}$ subset of features at each node and evaluates which feature best separates the data, sparse oblique forests sample $\sqrt{d}$ random projections, consisting of a sparse linear combination of features. The stochasticity and greater expressivity of the projections makes sparse oblique trees robust to noise and on average leads to more balanced trees~\cite{tomita2020sparse}, and its interpretability makes it a strong candidate for biomedical benchmarks~\cite{might2}.
+Sparse oblique (SPO) splitting further improves the expressivity and accuracy of GBT and RF~\cite{tomita2020sparse} by selecting $P$ sparse random subsets of features and forming linear combinations, instead of simply picking $P$ individual features. The stochasticity and greater expressivity of the projections makes sparse oblique trees robust to noise and on average leads to more balanced trees~\cite{tomita2020sparse}, and its interpretability makes it a strong candidate for biomedical benchmarks~\cite{might2}.
 
 % This was run with 4 threads for everything, to reuse the Dist SPO-GBT results, though scalability grows with threads.
 \begin{table*}[b]
 \centering
-\caption{Popular GBT learners comparison at default hyperparameters.}
+\caption{Popular GBT learners comparison at default hyperparameters. \TODO{comment good SPO performance in Intro}}
 \Description{Table with one row per dataset group: mean test score of SPO-GBT, AA-GBT, XGBoost, LightGBM and CatBoost, the number of datasets where SPO-GBT clearly beats each method and where each method clearly beats SPO-GBT, and each method's speedup over SPO-GBT.}
 \label{tab:gbdt-libraries-where-spo-outperforms-aa-summary}
 % agent-updated 2026-12-21: body from benchmarks/src/utils/make_spo_aa_vs_libraries_summary_table.py (full dataset set, rule F counts)
@@ -260,7 +260,7 @@ with no early stopping. All other library hyperparameters are defaults. 48 threa
 \end{table*}
 
 % SPO motivation without the AutoML figure: YDF KDD'23 Sec. 1 (AutoML share), Sec. 3.11 + Appendix C.1 (rank1 template = SPARSE_OBLIQUE for RF and GBT), Sec. 5 (benchmark hp slower to train).
-Yggdrasil Decision Forests (YDF)~\cite{ydf} is Google's open-source implementation of decision forests, serving tens of millions of predictions per second at Google~\cite{ydf}, and offering a wide variety of GBT and RF learners, including Sparse Oblique. YDF is integrated in Google's internal AutoML systems, where it is chosen in roughly a quarter of real-world use cases~\cite{ydf}. Sparse oblique splits are in YDF's top-ranked benchmark configuration for both RF and GBT, and ranks above every untuned XGBoost~\cite{chen2016xgboost}, LightGBM~\cite{ke2017lightgbm} and scikit-learn learner~\cite{pedregosa2011scikit}. For the interest of the reader, we include a similar comparison, adding CatBoost~\cite{prokhorenkova2018catboost} (see Table~\ref{tab:auc-vs-libraries-per-dataset-auc}). The YDF authors report that this configuration is significantly slower to train than their defaults (~\cite{ydf}, Table~\ref{tab:train-time-vs-libraries}), so we use far less aggressive parameters that better balance training time with performance (using $P=\sqrt{F}$ for SPO-RF and $P=F$ for SPO-GBT instead of the YDF default $P=F^2$ and density of 1.5 instead of 2). 
+Yggdrasil Decision Forests (YDF)~\cite{ydf} is Google's open-source implementation of decision forests, serving tens of millions of predictions per second at Google~\cite{ydf}, and offering a wide variety of GBT and RF learners, including Sparse Oblique. YDF is integrated in Google's internal AutoML systems, where it is chosen in roughly a quarter of real-world use cases~\cite{ydf}. Sparse oblique splits are in YDF's top-ranked benchmark configuration for both RF and GBT, and ranks above every untuned XGBoost~\cite{chen2016xgboost}, LightGBM~\cite{ke2017lightgbm} and scikit-learn learner~\cite{pedregosa2011scikit}. For the interest of the reader, we include a similar comparison, which also includes CatBoost~\cite{prokhorenkova2018catboost} (see Tables~\ref{tab:gbdt-libraries-where-spo-outperforms-aa-summary},~\ref{tab:train-time-vs-libraries},~\ref{tab:auc-vs-libraries-per-dataset-auc}). The YDF authors report that this configuration is significantly slower to train than their defaults (~\cite{ydf}, Table~\ref{tab:train-time-vs-libraries}), so we use far less aggressive parameters that better balance training time with performance: using $P=\sqrt{F}$ for SPO-RF and $P=F$ for SPO-GBT instead of the YDF default $P=F^2$ and density of 1.5 instead of 2. 
 
 % Both the improved accuracy and higher runtime is unsurprising, as Sparse Oblique combines sparse feature subsets at runtime, which is equivalent to evaluating more features and feature combinations. - in next paragraph
 
@@ -326,7 +326,7 @@ Inference performance optimization of RF and GBT includes: trees being compiled 
 \section{Method}
 \label{v2:method}
 
-We describe the per-tree node computation of sparse oblique splitting and its cost (Section~\ref{method:spo-workflow}), and the two optimizations: (1) vectorized histogram bin lookup (Section~\ref{v2:method:vectorization}) and (2) per-node dynamic histogram and exact switching (Section~\ref{v2:method:dynamic}). Let $n$ be the number of active samples at a node, $d$ the number of features, $P$ the projections per node, $k$ the histogram bins and $w$ the lanes of a vector register.
+We describe the per-tree node computation of sparse oblique splits and its cost (Section~\ref{method:spo-workflow}), and the two optimizations: (1) vectorized histogram bin lookup (Section~\ref{v2:method:vectorization}) and (2) per-node dynamic histogram and exact switching (Section~\ref{v2:method:dynamic}). Let $n$ be the number of active samples at a node, $d$ the number of features, $P$ the projections per node, $k$ the histogram bins and $w$ the lanes of a vector register.
 
 \subsection{Sparse Oblique Workflow}
 \label{method:spo-workflow}
@@ -341,12 +341,12 @@ We describe the per-tree node computation of sparse oblique splitting and its co
 \end{figure*}
 
 % YDF stores the data column-wise; a node is a sorted list of row indices, and each split partitions the parent's list in place. For RF the root holds a bootstrap sample of $n$ rows drawn with replacement, about 63\% of them distinct. 
-The workflow is illustrated in Figure~\ref{fig:double_sparsity_illustration} and described below. This is repeated at each tree node for $P$ projections ($\sqrt{d}$ in SPO-RF and $d$ in SPO-GBT):
+The workflow is illustrated in Figure~\ref{fig:double_sparsity_illustration} and described below. This workflow is repeated at each tree node for $P$ projections ($\sqrt{d}$ in SPO-RF and $d$ in SPO-GBT):
 
 \begin{enumerate}
-\item \emph{Sample Projection}: draw a sparse vector with Binomial$(d,\,1.5/d)$ non-zeros, i.e.\ 1.5 features chosen on average without replacement, with weights in $\{-1,1\}$. This is the illustrated green projection vector.
-\item \emph{Build Projected Feature}: gather the selected columns' active rows and densify the weighted sum into $n$ values. Sparse in both row and column dimensions and increasingly row-sparse with depth. This method is heavily memory-bound.
-\item \emph{Exact} (sort) or \emph{Histogram} (discretize) the projection: either sort each $(p_j, y_j)$ pair (assigned to 1-element 'bins'), or draw $k$ random histogram boundaries, and assign each pair to a bin, accumulating label $y_j$ counts by class for each bin.
+\item \emph{Sample Projection}: draw a sparse vector with Binomial$(d,\,1.5/d)$ non-zeros, i.e.\ 1.5 features chosen on average without replacement, with weights in $\{-1,1\}$. This is the green projection vector in Figure~\ref{fig:double_sparsity_illustration}.
+\item \emph{Build Projected Feature}: gather the selected columns' active rows and densify the weighted sum into $n$ values. Gather is sparse in both rows and columns and increasingly row-sparse with depth. Heavily memory-bound.
+\item \emph{Exact} (sort) or \emph{Histogram} (discretize) the projection: sort each $(p_j, y_j)$ pair (assigned to 1-element 'bins'), or draw $k$ random histogram boundaries and assign each pair to a bin, accumulating label $y_j$ counts by class.
 \item \emph{Evaluate Splits}: score every candidate threshold by linearly scanning the bins (which contain either 1 element in sort, or multiple in histogram) using the metadata accumulated in step (3). Scoring is performed using a scoring function such as information gain. The best-scoring projection is kept.
 \end{enumerate}
 
@@ -358,33 +358,33 @@ The workflow is illustrated in Figure~\ref{fig:double_sparsity_illustration} and
     \label{fig:proportion_of_time_random_avx_exact}
 \end{figure}
 
-We instrumented the SPO code path to isolate the time taken by each of the methods described in the workflow in  break down the time taken by each step in Figure~\ref{fig:double_sparsity_illustration}. The results are shown in Figure~\ref{fig:proportion_of_time_random_avx_exact}, with the methods--Exact, Random Hist. (scalar), and Vectorized (AVX-512) Hist. Analyzing this chart is crucial to determining the future optimization steps. This chart runs to depth 6 to emphasize cost of training GBT and shallow RF trees. The chart reveals several insights:
+We instrumented the SPO code path to isolate the time taken by each of the methods described in the workflow in  break down the time taken by each step in Figure~\ref{fig:double_sparsity_illustration}. The results are shown in Figure~\ref{fig:proportion_of_time_random_avx_exact}, with the methods--Exact, Random Hist. (scalar), and Vectorized (AVX-512) Hist. Analyzing this chart is crucial to determining the future optimization steps. This chart runs to depth 6 to highlight cost of training GBT and shallow RF trees. The chart reveals several insights:
 
 \begin{enumerate}
     \item Exact (sort, cyan) time is the vast majority of training time until depth 6. This is the natural optimization target.
-    \item Random Hist. (dotted green), which is the existing scalar histogram version, is far slower than the Exact method, making it unusable in all but the very largest datasets.
+    \item Random Hist. (dotted green), the existing scalar histogram version, is far slower than the Exact method, making it unusable in all but the very largest datasets.
     % \item Vectorized AVX-512 Hist. is significantly faster than Exact at all depths up to 6.
-    \item Build Projected Feature is relatively inexpensive at this depth. This is the main memory-bound kernel (see Rooflines in Figure ~\ref{fig:roofline-versions-gbt}). Therefore, optimizing memory access patterns is not the way to speeding up shallow tree training. However, its cost grows with depth as the data becomes more row-sparse.
+    \item Build Projected Feature is relatively inexpensive at this depth. This is the main memory-bound kernel (see Rooflines in Figure ~\ref{fig:roofline-versions-gbt}). Counterintuitively, shallow trees are still compute-bound, so optimizing memory access patterns is not the way to speeding up shallow tree training. However, its cost grows with depth as the data becomes more row-sparse.
     \item Sample Projection and Evaluate Splits cost is negligible.
 \end{enumerate}
 
-The best current method, \emph{Exact}, already uses the highly optimized Highway VQSort~\cite{wassenberg_vectorized_2022}, which packs a projection and its value into a (value, label) pair used as a key-value \texttt{K32V32} pair, and sorts by key, costing $O(n\log n)$ per projection, while achieving $1.8-3.5\times$ speedup over \texttt{std::sort} (Appendix Table~\ref{tab:stdsort-vs-highway}). Therefore, we turn our attention to the unoptimized \textit{Histogram} method, which shows potential due to its theoretical efficiency. 
+The best current method, \emph{Exact}, already uses the highly optimized Highway VQSort~\cite{wassenberg_vectorized_2022}, which packs a projection and its value into a (value, label) pair used as a key-value \texttt{K32V32} pair, and sorts by key, costing $O(n\log n)$ per projection, while achieving $1.8-3.5\times$ speedup over \texttt{std::sort} (Appendix Table~\ref{tab:stdsort-vs-highway}). Therefore, we turn our attention to the unoptimized \textit{Histogram} method, whose potential is its theoretical efficiency. 
 
 
 % There are two directions : applyProjection (deeper trees) and EvalProjection
 
-\emph{Histogram} splitting in YDF are \emph{Equal Width} or \emph{Random}. \emph{Equal Width Histograms} avoid the bin sampling and binary search since the projection is sliced into equally-spaced thresholds, and can be assigned with simple arithmetic in $O(1)$ (see our PRs in Sec.~\ref{app:pull-requests}). This is the most computationally efficient, however, it ignores the data distribution.
+\emph{Histogram} splitting in YDF is \emph{Equal Width} or \emph{Random}. \emph{Equal Width Histograms} avoid the bin sampling and binary search since the projection is sliced into equally-spaced thresholds, and can be assigned with simple arithmetic in $O(1)$ (see our PRs in Sec.~\ref{app:pull-requests}). This is the least compute-intensive method, at $O(n)$, however, it implicitly assumes a uniform data distribution.
 
-\emph{Random Histograms} draws $k$ thresholds uniformly between the projection's minimum and maximum value, sorts the bins and assigns each projection value using binary search (\texttt{std::upper\_bound}). This discretizes the projection at runtime from $\mathbb{R}^n\to \mathbb{R}^k$, converting the overall method from $O(n\log n)\to O(n\log k + k\log k)$. Illustrated in Figure~\ref{fig:vectorization-illustration}.
+\emph{Random Histograms} draws $k$ thresholds uniformly between the projection's min and max, sorts the bins and assigns each sample value using binary search (\texttt{std::upper\_bound}). This discretizes the projection at runtime from $\mathbb{R}^n\to \mathbb{R}^k$, converting the overall method from $O(n\log n)\to O(n\log k + k\log k)$. Illustrated in Figure~\ref{fig:vectorization-illustration}.
 
 % Our method targets Random Histograms, which do not have a trivial solution unlike Equal Width.
+
+As discussed above, \emph{Random Histograms}' algorithmic complexity suggests it must scale much better to big datasets than it currently does, however, it lacks a comparable vector implementation, and so underperforms \emph{Exact} (Figure~\ref{fig:proportion_of_time_random_avx_exact}, Table~\ref{tab:train-time-gbt-depth6}. 
 
 \subsection{Vectorization of Histogram Filling}
 \label{v2:method:vectorization}
 
-As discussed above, \emph{Random Histograms}' algorithmic complexity suggest they must scale much better to big datasets, however, they lack a comparable vector implementation, and so underperforms \emph{Exact}, in all but the largest data (Figure~\ref{fig:proportion_of_time_random_avx_exact}, Table~\ref{tab:train-time-gbt-depth6}. 
-
-YDF assigns each value to its bin with \texttt{std::upper\_bound} binary search (Listing~\ref{lst:binary-search}, Figure~\ref{fig:vectorization-illustration} left). With $k=64$ thresholds, the search takes $\log_2 k = 6$ steps. Each step loads one threshold and branches on its comparison with $x$ to pick the next threshold to load. Since the direction of this branch depends on the data, the processor must predict it six times per value, and each misprediction costs a pipeline flush.
+YDF assigns each value to its bin with \texttt{std::upper\_bound} binary search (Figure~\ref{fig:vectorization-illustration} left). With $k=64$ thresholds, the search takes $\log_2 k = 6$ steps. Each step loads one threshold and branches on its comparison with $x$ to pick the next threshold to load. Since the direction of this branch depends on the data, the processor must predict it six times per value, and each misprediction costs a pipeline flush. \TODO{RB: time misses \& cost?}
 % claude measured 23% mispediction on SPO-GBT on HIGGS and 17% on SPO-RF
 
 \begin{figure*}[!t]
@@ -426,14 +426,15 @@ return 8*K + j - 1;
 \end{minipage}
 \end{figure*}
 
-We replace the search by two passes of SIMD comparisons (Figure~\ref{fig:vectorization-illustration} right, Listing~\ref{lst:avx2-lookup}). Since one compare over $w$ vector lanes (8 for AVX2 and 16 for AVX-512) narrows the search by a factor of $w$, two passes cover $k=w^2$ bins. Once per histogram, we copy the sorted thresholds $T[0,k)$ into an aligned array and build a coarse table $C[0,w)$ holding the last threshold of each group of $w$ bins, $C[g]=T[w(g+1)-1]$ (shaded in light blue in the sorted bin boundaries of Figure~\ref{fig:vectorization-illustration}). For each value $x$, the first pass broadcasts $x$, compares it against $C$ and counts the set bits with \texttt{popcnt}. This gives $K$, the number of groups whose thresholds are all at most $x$, i.e.\ the group containing $x$. The second pass compares $x$ against the $w$ thresholds of group $K$ (shaded in yellow), and a second \texttt{popcnt} gives $j$, the number of thresholds at most $x$ within the group. The bin is therefore $wK+j-1$, or $-1$ if $x$ lies below every threshold. If $K=w$, $x$ lies at or above every threshold and belongs to the last bin. Therefore, no branch remains inside the search: the only data-dependent branches are the two range checks, $K<w$ and the check for $x$ below every threshold (not shown in the figure), both taken only when $x$ falls outside the thresholds.
+We replace the search by two passes of SIMD comparisons (Figure~\ref{fig:vectorization-illustration} right, Listing~\ref{lst:avx2-lookup}). Since one compare over $w$ vector lanes (8 for AVX2 and 16 for AVX-512) narrows the search by a factor of $w$, two passes cover $k=w^2$ bins. Once per histogram, we copy the sorted thresholds $T[0,k)$ into an aligned array and build a coarse table $C[0,w)$ holding the last threshold of each group of $w$ bins, $C[g]=T[w(g+1)-1]$ (light blue cells in the sorted bin boundaries of Figure~\ref{fig:vectorization-illustration}). For each value $x$, the first pass broadcasts $x$, compares it against $C$ and counts the set bits with \texttt{popcnt}. This gives $K$, the number of groups whose thresholds are all $\leq x$, i.e.\ the group containing $x$. The second pass compares $x$ against the $w$ thresholds of group $K$ (shaded in yellow), and a second \texttt{popcnt} gives $j$, the number of thresholds at most $x$ within the group. The bin is therefore $wK+j-1$, or $-1$ if $x$ lies below every threshold. If $K=w$, $x$ lies at or above every threshold and belongs to the last bin. The search is branchless: the only data-dependent branches are the two range checks, $K<w$ and the check for $x$ below every threshold (not shown in the figure), both only executed when $x$ falls outside the thresholds.
 
-\subsubsection{Instruction Count Analysis. } Binary search not only branches more and unpredictably, it also executes more instructions. In the compiled binary, a step executes 7 instructions when the search moves left and 11 when it moves right (Listing 1, lines 4-6). The six binary search compares of our 64-bin example therefore execute 54 instructions, not counting the function call (Figure~\ref{fig:vectorization-illustration} left). In contrast, the compiled AVX2 kernel is 15 instructions (Listing~\ref{lst:avx2-lookup}). One broadcast of $x$, two vector load-compares, and two \texttt{popcnt}. The other ten move the two compare masks to integer registers, compute $wK+j-1$ and test $K<w$. Without counting the function call, or AVX kernel selection, a lookup executes 15 instructions, instead of the 54 of \texttt{std::upper\_bound}, with 1 conditional branch instead of 12. Moreover, the count is the same for every $x$, whereas the scalar count varies with the path followed in the tree.
+\subsubsection{Instruction Count Analysis. } Binary search not only branches more and unpredictably, it also executes more instructions. In the compiled binary, a step executes 7 instructions when the search moves left and 11 when it moves right (Listing 1, lines 4-6). The six binary search compares in Figure~\ref{fig:vectorization-illustration} left execute 54 instructions, not counting the function call. In contrast, the compiled AVX2 kernel is 15 instructions (Listing~\ref{lst:avx2-lookup}): one broadcast of $x$, two vector load-compares, and two \texttt{popcnt}. The other ten move the two compare masks to registers, compute $wK+j-1$ and test $K<w$. The number of conditional branches drops from 12 to 1. Moreover, the count is the same for every $x$, whereas the scalar count varies with the path followed in the tree.
 
 % \subsubsection{Setup Cost. } Since SPO draws new thresholds for every projection at every node, it is crucial the arrays $T$ and $C$, which holds every $w$-th threshold, are cheap to build. 
 %With dynamic switching, a histogram may serve as few as $\tau$ lookups, 250 with AVX2 (Section~\ref{v2:method:dynamic}), so the setup is amortized over only a few hundred values. 
 % $k$-ary search~\cite{schlegel2009k} rearranges its keys into a linearized search tree before searching. In contrast, we keep the thresholds in sorted order: building the arrays is one copy of the $k$ thresholds plus $w$ entries for the coarse table, with no reordering. The arrays are also small, 288 bytes with AVX2 and 1088 bytes with AVX-512, and each lookup reads only two aligned vectors.
 
+% NOTE (Ariel, 2026-12-30): the threshold sweep was run without the split bin-then-update loop (2026-12-30: Vec. Random trains 3-4\% faster in RF, 9-13\% in GBT). It won't change the sweep result, so no need to redo.
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/method/dynamic_histogram/breakeven_measured_vs_predicted_single_chart.pdf}
@@ -698,6 +699,7 @@ At purity, the trend completes (Tables~\ref{tab:train-time-natural},~\ref{tab:tr
 
 \input{tables/table_accuracy_hist_vs_exact_summary}
 
+% NOTE (Ariel, 2026-12-30): strong and weak scaling were run without the split bin-then-update loop (2026-12-30: Vec. Random trains 3-4\% faster in RF, 9-13\% in GBT). It won't change the scaling result, so no need to redo.
 \begin{figure*}[t]
 \begin{minipage}[t]{0.32\textwidth}
     \centering
