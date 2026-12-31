@@ -29,6 +29,10 @@ separately (Model 1). The FindBestConditionOblique level stays a cross-check.
 | `run_fullrange_bank.sh` | vectorized arms with node banks up to the root: `build`, `gate` (synthetic control within 3 % of 2026-12-16 at 48 threads), `run`, `all` |
 | `analyze_fullrange_bank.py` | those banks: cost per row by size, drift, predicted vs measured saving, contention test |
 
+`--arms` also takes `ew64` and `ew256` (Equal Width, `HISTOGRAM_EQUAL_WIDTH`, EvaluateProjection level only, added 2026-12-31). Which Equal Width
+kernel runs is a build choice of `training.cc`: the vectorized one exists only as patches (see the `build_recipe/` of
+`finder_microbench_m7i_equal_width_vs_vec_random_vs_exact_one_split_loop_build`).
+
 Per-node CSVs (`finder_microbench_nodes_*.csv`) and the S2 node histograms are committed gzipped. The readers accept either form.
 The node dumper target is `//benchmarks/src/cc18_gbt_feature_study:dump_forest_nodes`.
 

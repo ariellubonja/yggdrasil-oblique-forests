@@ -75,7 +75,8 @@ ABSL_FLAG(float, projection_density_factor, 1.5f, "SPAA RF profile default.");
 ABSL_FLAG(std::string, level, "EvaluateProjection",
           "Comma list of EvaluateProjection (finder call per projection) and FindBestConditionOblique "
           "(whole oblique split search per node).");
-ABSL_FLAG(std::string, arms, "exact,hist64,hist256", "Comma list of exact, hist64, hist256.");
+ABSL_FLAG(std::string, arms, "exact,hist64,hist256",
+          "Comma list of exact, hist64, hist256, ew64, ew256 (Equal Width, EvaluateProjection level only).");
 ABSL_FLAG(std::string, ap, "real", "EvaluateProjection level, comma list: real (Evaluate before each call) | none (precomputed slab).");
 ABSL_FLAG(std::string, arm_order, "alternate", "alternate (new arm order per node) | blocked (one arm per bin).");
 ABSL_FLAG(std::string, threads, "1", "Comma list of replica counts; 'nproc' = all hardware threads.");
@@ -255,8 +256,10 @@ Configs MakeConfigs(const VerticalDataset& ds, int label_idx) {
   return c;
 }
 
-enum Arm { kExact = 0, kHist64 = 1, kHist256 = 2 };
-const char* kArmName[] = {"exact", "hist64", "hist256"};
+enum Arm { kExact = 0, kHist64 = 1, kHist256 = 2, kEw64 = 3, kEw256 = 4, kNumArms = 5 };
+const char* kArmName[] = {"exact", "hist64", "hist256", "ew64", "ew256"};
+bool IsEqualWidth(Arm a) { return a == kEw64 || a == kEw256; }
+using ArmTicks = std::array<double, kNumArms>;
 
 // EvaluateProjection level: what the driver passes to EvaluateProjection after its downgrade.
 dt::proto::DecisionTreeTrainingConfig ArmConfigEval(const Configs& c, Arm a) {
@@ -264,6 +267,9 @@ dt::proto::DecisionTreeTrainingConfig ArmConfigEval(const Configs& c, Arm a) {
   auto* ns = d.mutable_numerical_split();
   if (a == kExact) {
     ns->set_type(dt::proto::NumericalSplit::EXACT);
+  } else if (IsEqualWidth(a)) {  // the harness's 'Equal Width' type
+    ns->set_type(dt::proto::NumericalSplit::HISTOGRAM_EQUAL_WIDTH);
+    ns->set_num_candidates(a == kEw64 ? 64 : 256);
   } else {
     ns->set_type(dt::proto::NumericalSplit::DYNAMIC_RANDOM_HISTOGRAM);
     ns->set_num_candidates(a == kHist64 ? 64 : 256);
@@ -285,6 +291,8 @@ dt::proto::DecisionTreeTrainingConfig ArmConfigNode(const Configs& c, Arm a) {
 
 std::string BinnerName(Arm a) {
   if (a == kExact) return "-";
+  // The Equal Width kernel is a build choice of training.cc: see the run log.
+  if (IsEqualWidth(a)) return a == kEw64 ? "equal_width_64" : "equal_width_256";
 #if defined(__x86_64__) && !defined(DISABLE_STD_UPPER_BOUND_VECTORIZATION)
   if (a == kHist64 && __builtin_cpu_supports("avx2")) return "avx2_64";
   if (a == kHist256 && __builtin_cpu_supports("avx512f")) return "avx512_256";
@@ -491,7 +499,7 @@ struct Shared {
 
 // ticks[pass][node][arm] (EvaluateProjection level: summed over the P calls), invalid[node].
 struct ThreadResult {
-  std::vector<std::vector<std::array<double, 3>>> ticks;
+  std::vector<std::vector<ArmTicks>> ticks;
   std::vector<int> invalid;
 };
 
@@ -505,7 +513,7 @@ class Worker {
 
   void Run(std::atomic<int>* barrier, int total, ThreadResult* out) {
     const auto& bank = *s_.bank;
-    out->ticks.assign(s_.passes, std::vector<std::array<double, 3>>(bank.size(), {0, 0, 0}));
+    out->ticks.assign(s_.passes, std::vector<ArmTicks>(bank.size(), ArmTicks{}));
     out->invalid.assign(bank.size(), 0);
     const int nb = s_.nodes_of_bin.size();
     const int start = (static_cast<int64_t>(tid_) * nb) / std::max(1, total);
@@ -706,7 +714,13 @@ int main(int argc, char** argv) {
     if (a == "exact") arms.push_back(kExact);
     else if (a == "hist64") arms.push_back(kHist64);
     else if (a == "hist256") arms.push_back(kHist256);
-    else Fail("--arms entries must be exact, hist64 or hist256");
+    else if (a == "ew64") arms.push_back(kEw64);
+    else if (a == "ew256") arms.push_back(kEw256);
+    else Fail("--arms entries must be exact, hist64, hist256, ew64 or ew256");
+  }
+  for (Arm a : arms) {
+    if (IsEqualWidth(a) && std::find(levels.begin(), levels.end(), true) != levels.end())
+      Fail("ew64 and ew256 run at --level=EvaluateProjection only");
   }
   if (arms.empty() || levels.empty() || aps.empty() || thread_counts.empty())
     Fail("empty --arms, --level, --ap or --threads");
@@ -795,6 +809,7 @@ int main(int argc, char** argv) {
       << "\nhardware_threads=" << std::thread::hardware_concurrency()
       << "\nunsigned_example_idx_bytes=" << sizeof(UnsignedExampleIdx)
       << "\nbinner_hist64=" << BinnerName(kHist64) << "\nbinner_hist256=" << BinnerName(kHist256)
+      << "\nbinner_ew64=" << BinnerName(kEw64) << "\nbinner_ew256=" << BinnerName(kEw256)
       << "\nsort_exact=" << SortName(kExact) << "\nnum_projections=" << cfg.num_projections
       << "\nnum_features=" << cfg.link.numerical_features_size()
       << "\nbank_nodes=" << bank.size() << "\neffective_dt_config=" << cfg.base.ShortDebugString()
@@ -817,7 +832,7 @@ int main(int argc, char** argv) {
       else for (const auto& a : aps) cells.push_back({lv, t, a});
 
   for (const Cell& c : cells) {
-    s.arm_cfg.assign(3, cfg.base);
+    s.arm_cfg.assign(kNumArms, cfg.base);
     for (Arm a : arms) s.arm_cfg[a] = c.node ? ArmConfigNode(cfg, a) : ArmConfigEval(cfg, a);
     const auto t0 = std::chrono::steady_clock::now();
     std::vector<ThreadResult> res(c.threads);
@@ -834,7 +849,7 @@ int main(int argc, char** argv) {
     const int calls = c.node ? 1 : cfg.num_projections;
 
     // Per node and arm: median over passes per thread, then mean/sd/min/max over threads.
-    std::vector<std::array<double, 3>> node_ns(bank.size());
+    std::vector<ArmTicks> node_ns(bank.size());
     for (size_t id = 0; id < bank.size(); ++id) {
       for (Arm a : arms) {
         std::vector<double> per_thread;
@@ -860,7 +875,9 @@ int main(int argc, char** argv) {
       }
     }
     // Per bin: mean over nodes, bootstrap CI over nodes.
-    std::vector<std::array<double, 3>> bin_mean(b.count, {NAN, NAN, NAN});
+    ArmTicks nan_arms;
+    nan_arms.fill(NAN);
+    std::vector<ArmTicks> bin_mean(b.count, nan_arms);
     std::vector<double> bin_n(b.count, NAN);
     std::mt19937_64 boot(Seed(absl::GetFlag(FLAGS_seed), 31, c.threads));
     for (int bi = 0; bi < b.count; ++bi) {
