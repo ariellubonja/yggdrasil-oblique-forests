@@ -1,0 +1,1989 @@
+==== PROVENANCE ====
+date_utc: 2026-12-30T16:16:01Z
+git_sha: 67bee862
+git_branch: 
+machine: Intel(R) Xeon(R) Platinum 8488C (nproc=48)
+machine_serial: ec201a15-5c55-ef6d-1cd0-412a0a735ac4
+compiler: Intel(R) oneAPI DPC++/C++ Compiler 2025.2.1 (2025.2.0.20250806)
+EXTRA_BAZEL_CONFIGS: <none>
+EXTRA_TRAIN_ARGS: --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+NUM_TREES_DIVISOR: 1
+NUM_TREES: 240  NUM_RUNS: 1
+DYNAMIC_SPLIT_THRESHOLDS: 1 100 200 300 400 500 600 700 800 900 1000 1200 1400 1600 1800 2000 2500 3000 3500 4000 4500 5000 6000 7000 8000 9000 10000
+CSV_DATASETS: benchmarks/data/youtube8m/youtube8m_video_train.csv|class  TRUNK_DATASETS: <none>
+====================
+
+
+======== DYNAMIC THRESHOLD SWEEP  configs: <none>  args: --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256 ========
+
+
+
+======== Threshold 1 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=1 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798647362.215708   18022 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798647372.990732   18022 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798647372.990798   18022 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798647372.990805   18022 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798647372.990821   18022 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798647372.990822   18022 train_oblique_forest.cc:1743] dynamic_split_threshold = 1 (from flag)
+I0000 00:00:1798647372.990824   18022 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 1 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798647372.990825   18022 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798647372.990827   18022 train_oblique_forest.cc:1892] Final training config: goo.gle/debugstr    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 1 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 1 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798647372.991577   18022 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798647372.991589   18022 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.7759s
+I0000 00:00:1798647372.991688   18022 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798647372.991690   18022 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798647372.991900   18022 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798647372.991947   18022 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798647372.992154   18022 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798647403.039616   18205 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 1924638
+Num positive examples (from split evaluation): 961056
+Num positive examples (from split learning): 961057
+Num negative examples (from split evaluation): 963582
+
+Condition: goo.gle/debugstr    
+na_value: false
+attribute: 318
+condition {
+  oblique_condition {
+    attributes: 318
+    attributes: 610
+    attributes: 1025
+    weights: -1
+    weights: 1
+    weights: 1
+    threshold: 0.152005598
+    na_replacements: 0.00497018965
+    na_replacements: -0.000153429442
+    na_replacements: 0.00099622563
+  }
+}
+num_training_examples_without_weight: 1924638
+num_training_examples_with_weight: 1924638
+split_score: 0.0119343391
+num_pos_training_examples_without_weight: 961057
+num_pos_training_examples_with_weight: 961057
+
+Attribute spec: goo.gle/debugstr    
+type: NUMERICAL
+name: "rgb_317"
+numerical {
+  mean: 0.0049701898649005729
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.45364095623041456
+}
+count_nas: 0
+
+I0000 00:00:1798647422.786428   18188 random_forest.cc:881] Train tree 1/240  [index:29 total:49.79s tree:49.79s]
+I0000 00:00:1798647474.941578   18188 random_forest.cc:881] Train tree 49/240  [index:48 total:1m41.95s tree:52.16s]
+I0000 00:00:1798647526.333422   18188 random_forest.cc:881] Train tree 97/240  [index:96 total:2m33.34s tree:51.39s]
+I0000 00:00:1798647578.471909   18203 random_forest.cc:881] Train tree 145/240  [index:145 total:3m25.48s tree:49.75s]
+I0000 00:00:1798647629.628643   18188 random_forest.cc:881] Train tree 193/240  [index:193 total:4m16.64s tree:51.04s]
+I0000 00:00:1798647640.055817   18022 random_forest.cc:899] random_forest.cc Training block took: 267.064 s
+W0000 00:00:1798647640.055855   18022 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=1 median=267.064s stddev=N/As n=1
+
+
+======== Threshold 100 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=100 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798647640.672738   18272 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798647651.538226   18272 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798647651.538293   18272 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798647651.538300   18272 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798647651.538317   18272 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798647651.538318   18272 train_oblique_forest.cc:1743] dynamic_split_threshold = 100 (from flag)
+I0000 00:00:1798647651.538320   18272 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 100 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798647651.538321   18272 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798647651.538323   18272 train_oblique_forest.cc:1892] Final training config: goo.gle/debugproto    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 100 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 100 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798647651.539068   18272 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798647651.539079   18272 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8664s
+I0000 00:00:1798647651.539186   18272 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798647651.539188   18272 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798647651.539381   18272 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798647651.539426   18272 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798647651.539626   18272 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798647694.878643   18457 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 582501
+Num positive examples (from split evaluation): 341641
+Num positive examples (from split learning): 341639
+Num negative examples (from split evaluation): 240860
+
+Condition: goo.gle/debugproto    
+na_value: false
+attribute: 4
+condition {
+  oblique_condition {
+    attributes: 4
+    attributes: 196
+    attributes: 753
+    weights: -1
+    weights: 1
+    weights: 1
+    threshold: 0.278822124
+    na_replacements: 0.128493905
+    na_replacements: -0.002938736
+    na_replacements: 0.00415970618
+  }
+}
+num_training_examples_without_weight: 582501
+num_training_examples_with_weight: 582501
+split_score: 0.0135661336
+num_pos_training_examples_without_weight: 341639
+num_pos_training_examples_with_weight: 341639
+
+Attribute spec: goo.gle/debugproto    
+type: NUMERICAL
+name: "rgb_3"
+numerical {
+  mean: 0.12849390223048204
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.74021677780933814
+}
+count_nas: 0
+
+I0000 00:00:1798647699.479274   18430 random_forest.cc:881] Train tree 1/240  [index:19 total:47.94s tree:47.94s]
+I0000 00:00:1798647748.414610   18430 random_forest.cc:881] Train tree 49/240  [index:48 total:1m36.87s tree:48.94s]
+I0000 00:00:1798647797.664784   18430 random_forest.cc:881] Train tree 97/240  [index:96 total:2m26.13s tree:49.25s]
+I0000 00:00:1798647848.742333   18430 random_forest.cc:881] Train tree 145/240  [index:144 total:3m17.20s tree:51.08s]
+I0000 00:00:1798647901.828951   18430 random_forest.cc:881] Train tree 193/240  [index:192 total:4m10.29s tree:53.09s]
+I0000 00:00:1798647913.778461   18272 random_forest.cc:899] random_forest.cc Training block took: 262.239 s
+W0000 00:00:1798647913.778499   18272 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=100 median=262.239s stddev=N/As n=1
+
+
+======== Threshold 200 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=200 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798647914.393343   18518 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798647925.240954   18518 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798647925.241026   18518 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798647925.241033   18518 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798647925.241050   18518 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798647925.241051   18518 train_oblique_forest.cc:1743] dynamic_split_threshold = 200 (from flag)
+I0000 00:00:1798647925.241053   18518 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 200 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798647925.241054   18518 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798647925.241055   18518 train_oblique_forest.cc:1892] Final training config: goo.gle/debugstr   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 200 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 200 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798647925.241795   18518 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798647925.241807   18518 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8485s
+I0000 00:00:1798647925.241904   18518 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798647925.241907   18518 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798647925.242099   18518 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798647925.242144   18518 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798647925.242348   18518 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798647944.649971   18700 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 198
+Num positive examples (from split evaluation): 180
+Num positive examples (from split learning): 181
+Num negative examples (from split evaluation): 18
+
+Condition: goo.gle/debugstr   
+na_value: false
+attribute: 720
+condition {
+  oblique_condition {
+    attributes: 720
+    attributes: 744
+    attributes: 1032
+    weights: -1
+    weights: 1
+    weights: 1
+    threshold: -0.752448916
+    na_replacements: -0.00121606363
+    na_replacements: -5.91914722e-05
+    na_replacements: -0.0183833744
+  }
+}
+num_training_examples_without_weight: 198
+num_training_examples_with_weight: 198
+split_score: 0.0959007069
+num_pos_training_examples_without_weight: 181
+num_pos_training_examples_with_weight: 181
+
+Attribute spec: goo.gle/debugstr   
+type: NUMERICAL
+name: "rgb_719"
+numerical {
+  mean: -0.0012160636141519618
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.43015421086243222
+}
+count_nas: 0
+
+I0000 00:00:1798647974.393852   18698 random_forest.cc:881] Train tree 1/240  [index:32 total:49.15s tree:49.15s]
+I0000 00:00:1798648025.575071   18696 random_forest.cc:881] Train tree 49/240  [index:73 total:1m40.33s tree:48.78s]
+I0000 00:00:1798648075.938919   18698 random_forest.cc:881] Train tree 97/240  [index:100 total:2m30.70s tree:49.68s]
+I0000 00:00:1798648124.628119   18698 random_forest.cc:881] Train tree 145/240  [index:144 total:3m19.39s tree:48.69s]
+I0000 00:00:1798648176.847551   18698 random_forest.cc:881] Train tree 193/240  [index:192 total:4m11.61s tree:52.22s]
+I0000 00:00:1798648186.693917   18518 random_forest.cc:899] random_forest.cc Training block took: 261.452 s
+W0000 00:00:1798648186.693959   18518 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=200 median=261.452s stddev=N/As n=1
+
+
+======== Threshold 300 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=300 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798648187.303688   18759 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798648198.212831   18759 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798648198.212902   18759 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798648198.212909   18759 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798648198.212925   18759 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798648198.212926   18759 train_oblique_forest.cc:1743] dynamic_split_threshold = 300 (from flag)
+I0000 00:00:1798648198.212928   18759 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 300 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798648198.212929   18759 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798648198.212931   18759 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 300 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 300 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798648198.213674   18759 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798648198.213686   18759 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.91s
+I0000 00:00:1798648198.213784   18759 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798648198.213786   18759 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798648198.213979   18759 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798648198.214026   18759 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798648198.214231   18759 random_forest.cc:663] num_threads being used: 48
+I0000 00:00:1798648247.186623   18939 random_forest.cc:881] Train tree 1/240  [index:41 total:48.97s tree:48.97s]
+W0000 00:00:1798648272.301092   18905 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 2069
+Num positive examples (from split evaluation): 1441
+Num positive examples (from split learning): 1442
+Num negative examples (from split evaluation): 628
+
+Condition: goo.gle/debugonly   
+na_value: false
+attribute: 519
+condition {
+  oblique_condition {
+    attributes: 519
+    attributes: 989
+    attributes: 1061
+    weights: 1
+    weights: 1
+    weights: -1
+    threshold: -0.380181819
+    na_replacements: 0.00197721133
+    na_replacements: -0.00145390653
+    na_replacements: 0.00666713528
+  }
+}
+num_training_examples_without_weight: 2069
+num_training_examples_with_weight: 2069
+split_score: 0.0162555687
+num_pos_training_examples_without_weight: 1442
+num_pos_training_examples_with_weight: 1442
+
+Attribute spec: goo.gle/debugonly   
+type: NUMERICAL
+name: "rgb_518"
+numerical {
+  mean: 0.0019772113606351567
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.44494736545802377
+}
+count_nas: 0
+
+I0000 00:00:1798648297.682335   18939 random_forest.cc:881] Train tree 49/240  [index:48 total:1m39.47s tree:50.50s]
+I0000 00:00:1798648348.290556   18939 random_forest.cc:881] Train tree 97/240  [index:96 total:2m30.08s tree:50.61s]
+I0000 00:00:1798648399.152406   18944 random_forest.cc:881] Train tree 145/240  [index:145 total:3m20.94s tree:49.59s]
+I0000 00:00:1798648449.883989   18939 random_forest.cc:881] Train tree 193/240  [index:193 total:4m11.67s tree:50.58s]
+I0000 00:00:1798648458.304796   18759 random_forest.cc:899] random_forest.cc Training block took: 260.091 s
+W0000 00:00:1798648458.304831   18759 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=300 median=260.091s stddev=N/As n=1
+
+
+======== Threshold 400 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=400 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798648458.928075   19007 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798648469.801810   19007 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798648469.801880   19007 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798648469.801886   19007 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798648469.801903   19007 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798648469.801904   19007 train_oblique_forest.cc:1743] dynamic_split_threshold = 400 (from flag)
+I0000 00:00:1798648469.801906   19007 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 400 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798648469.801908   19007 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798648469.801909   19007 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 400 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 400 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798648469.802653   19007 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798648469.802664   19007 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8746s
+I0000 00:00:1798648469.802761   19007 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798648469.802763   19007 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798648469.802963   19007 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798648469.803005   19007 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798648469.803213   19007 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798648488.230131   19187 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 6481
+Num positive examples (from split evaluation): 3685
+Num positive examples (from split learning): 3684
+Num negative examples (from split evaluation): 2796
+
+Condition: goo.gle/debugonly   
+na_value: false
+attribute: 11
+condition {
+  oblique_condition {
+    attributes: 11
+    attributes: 672
+    attributes: 967
+    weights: 1
+    weights: 1
+    weights: -1
+    threshold: -0.365083307
+    na_replacements: 0.0279919282
+    na_replacements: 0.00504898047
+    na_replacements: 0.00247799559
+  }
+}
+num_training_examples_without_weight: 6481
+num_training_examples_with_weight: 6481
+split_score: 0.0299362708
+num_pos_training_examples_without_weight: 3684
+num_pos_training_examples_with_weight: 3684
+
+Attribute spec: goo.gle/debugonly   
+type: NUMERICAL
+name: "rgb_10"
+numerical {
+  mean: 0.027991928104790342
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.66569916622587444
+}
+count_nas: 0
+
+I0000 00:00:1798648517.414501   19171 random_forest.cc:881] Train tree 1/240  [index:29 total:47.61s tree:47.61s]
+I0000 00:00:1798648567.085026   19187 random_forest.cc:881] Train tree 49/240  [index:83 total:1m37.28s tree:45.04s]
+I0000 00:00:1798648615.530936   19187 random_forest.cc:881] Train tree 97/240  [index:96 total:2m25.73s tree:48.45s]
+I0000 00:00:1798648667.728120   19187 random_forest.cc:881] Train tree 145/240  [index:144 total:3m17.92s tree:52.20s]
+I0000 00:00:1798648719.845803   19171 random_forest.cc:881] Train tree 193/240  [index:193 total:4m10.04s tree:49.36s]
+I0000 00:00:1798648730.650794   19007 random_forest.cc:899] random_forest.cc Training block took: 260.848 s
+W0000 00:00:1798648730.650833   19007 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=400 median=260.848s stddev=N/As n=1
+
+
+======== Threshold 500 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=500 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798648731.264754   19254 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798648742.074800   19254 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798648742.074865   19254 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798648742.074871   19254 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798648742.074887   19254 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798648742.074888   19254 train_oblique_forest.cc:1743] dynamic_split_threshold = 500 (from flag)
+I0000 00:00:1798648742.074890   19254 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 500 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798648742.074891   19254 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798648742.074892   19254 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 500 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 500 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798648742.075634   19254 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798648742.075646   19254 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8109s
+I0000 00:00:1798648742.075744   19254 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798648742.075746   19254 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798648742.075950   19254 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798648742.075997   19254 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798648742.076198   19254 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798648751.835476   19431 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 75363
+Num positive examples (from split evaluation): 2345
+Num positive examples (from split learning): 2346
+Num negative examples (from split evaluation): 73018
+
+Condition: goo.gle/debugonly   
+na_value: false
+attribute: 95
+condition {
+  oblique_condition {
+    attributes: 95
+    attributes: 423
+    attributes: 768
+    weights: 1
+    weights: 1
+    weights: -1
+    threshold: 1.21762431
+    na_replacements: 0.00566219632
+    na_replacements: 2.78635107e-05
+    na_replacements: 0.00164293137
+  }
+}
+num_training_examples_without_weight: 75363
+num_training_examples_with_weight: 75363
+split_score: 0.00022318415
+num_pos_training_examples_without_weight: 2346
+num_pos_training_examples_with_weight: 2346
+
+Attribute spec: goo.gle/debugonly   
+type: NUMERICAL
+name: "rgb_94"
+numerical {
+  mean: 0.0056621963652545943
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.50281210544928034
+}
+count_nas: 0
+
+I0000 00:00:1798648790.970817   19419 random_forest.cc:881] Train tree 1/240  [index:29 total:48.89s tree:48.89s]
+I0000 00:00:1798648840.394125   19419 random_forest.cc:881] Train tree 49/240  [index:48 total:1m38.32s tree:49.42s]
+I0000 00:00:1798648889.458318   19419 random_forest.cc:881] Train tree 97/240  [index:96 total:2m27.38s tree:49.06s]
+I0000 00:00:1798648940.824230   19419 random_forest.cc:881] Train tree 145/240  [index:144 total:3m18.75s tree:51.37s]
+I0000 00:00:1798648991.962313   19419 random_forest.cc:881] Train tree 193/240  [index:192 total:4m9.89s tree:51.14s]
+I0000 00:00:1798649001.900636   19254 random_forest.cc:899] random_forest.cc Training block took: 259.825 s
+W0000 00:00:1798649001.900676   19254 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=500 median=259.825s stddev=N/As n=1
+
+
+======== Threshold 600 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=600 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798649002.515707   19500 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798649013.289689   19500 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798649013.289757   19500 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798649013.289764   19500 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798649013.289781   19500 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798649013.289782   19500 train_oblique_forest.cc:1743] dynamic_split_threshold = 600 (from flag)
+I0000 00:00:1798649013.289784   19500 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 600 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798649013.289785   19500 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798649013.289787   19500 train_oblique_forest.cc:1892] Final training config: goo.gle/debugstr    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 600 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 600 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798649013.290536   19500 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798649013.290547   19500 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.7749s
+I0000 00:00:1798649013.290643   19500 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798649013.290646   19500 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798649013.290838   19500 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798649013.290883   19500 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798649013.291082   19500 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798649028.768631   19660 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 15112
+Num positive examples (from split evaluation): 7016
+Num positive examples (from split learning): 7013
+Num negative examples (from split evaluation): 8096
+
+Condition: goo.gle/debugstr    
+na_value: false
+attribute: 27
+condition {
+  oblique_condition {
+    attributes: 27
+    attributes: 489
+    attributes: 666
+    weights: -1
+    weights: -1
+    weights: 1
+    threshold: -0.162011549
+    na_replacements: 0.0122543341
+    na_replacements: -0.00153492601
+    na_replacements: -0.00214552367
+  }
+}
+num_training_examples_without_weight: 15112
+num_training_examples_with_weight: 15112
+split_score: 0.00188638188
+num_pos_training_examples_without_weight: 7013
+num_pos_training_examples_with_weight: 7013
+
+Attribute spec: goo.gle/debugstr    
+type: NUMERICAL
+name: "rgb_26"
+numerical {
+  mean: 0.012254334186102424
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.63693563630972483
+}
+count_nas: 0
+
+I0000 00:00:1798649062.287711   19655 random_forest.cc:881] Train tree 1/240  [index:21 total:49.00s tree:48.99s]
+I0000 00:00:1798649113.409183   19661 random_forest.cc:881] Train tree 49/240  [index:77 total:1m40.12s tree:48.26s]
+I0000 00:00:1798649163.032885   19661 random_forest.cc:881] Train tree 97/240  [index:96 total:2m29.74s tree:49.62s]
+I0000 00:00:1798649214.646057   19648 random_forest.cc:881] Train tree 145/240  [index:145 total:3m21.35s tree:50.56s]
+I0000 00:00:1798649264.439577   19661 random_forest.cc:881] Train tree 193/240  [index:193 total:4m11.15s tree:49.56s]
+I0000 00:00:1798649273.674306   19500 random_forest.cc:899] random_forest.cc Training block took: 260.384 s
+W0000 00:00:1798649273.674344   19500 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=600 median=260.384s stddev=N/As n=1
+
+
+======== Threshold 700 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=700 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798649274.282842   19738 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798649285.174124   19738 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798649285.174196   19738 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798649285.174202   19738 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798649285.174219   19738 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798649285.174220   19738 train_oblique_forest.cc:1743] dynamic_split_threshold = 700 (from flag)
+I0000 00:00:1798649285.174222   19738 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 700 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798649285.174224   19738 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798649285.174225   19738 train_oblique_forest.cc:1892] Final training config: goo.gle/debugstr    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 700 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 700 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798649285.174963   19738 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798649285.174974   19738 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8922s
+I0000 00:00:1798649285.175075   19738 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798649285.175077   19738 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798649285.175274   19738 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798649285.175318   19738 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798649285.175517   19738 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798649306.815323   19913 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 421
+Num positive examples (from split evaluation): 277
+Num positive examples (from split learning): 275
+Num negative examples (from split evaluation): 144
+
+Condition: goo.gle/debugstr    
+na_value: false
+attribute: 566
+condition {
+  oblique_condition {
+    attributes: 566
+    attributes: 750
+    attributes: 842
+    weights: -1
+    weights: 1
+    weights: 1
+    threshold: -0.35689339
+    na_replacements: 0.00250359392
+    na_replacements: 0.00197241129
+    na_replacements: -0.000754149281
+  }
+}
+num_training_examples_without_weight: 421
+num_training_examples_with_weight: 421
+split_score: 0.0442679226
+num_pos_training_examples_without_weight: 275
+num_pos_training_examples_with_weight: 275
+
+Attribute spec: goo.gle/debugstr    
+type: NUMERICAL
+name: "rgb_565"
+numerical {
+  mean: 0.0025035939357286783
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.43959832966105478
+}
+count_nas: 0
+
+I0000 00:00:1798649334.508754   19890 random_forest.cc:881] Train tree 1/240  [index:26 total:49.33s tree:49.33s]
+I0000 00:00:1798649384.621177   19890 random_forest.cc:881] Train tree 49/240  [index:48 total:1m39.45s tree:50.11s]
+I0000 00:00:1798649434.186575   19890 random_forest.cc:881] Train tree 97/240  [index:96 total:2m29.01s tree:49.57s]
+I0000 00:00:1798649484.850389   19889 random_forest.cc:881] Train tree 145/240  [index:146 total:3m19.67s tree:47.96s]
+I0000 00:00:1798649534.526290   19890 random_forest.cc:881] Train tree 193/240  [index:193 total:4m9.35s tree:49.38s]
+I0000 00:00:1798649544.290275   19738 random_forest.cc:899] random_forest.cc Training block took: 259.115 s
+W0000 00:00:1798649544.290314   19738 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=700 median=259.115s stddev=N/As n=1
+
+
+======== Threshold 800 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=800 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798649544.909536   19990 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798649555.782516   19990 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798649555.782585   19990 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798649555.782592   19990 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798649555.782609   19990 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798649555.782611   19990 train_oblique_forest.cc:1743] dynamic_split_threshold = 800 (from flag)
+I0000 00:00:1798649555.782612   19990 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 800 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798649555.782613   19990 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798649555.782615   19990 train_oblique_forest.cc:1892] Final training config: goo.gle/debugproto    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 800 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 800 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798649555.783361   19990 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798649555.783373   19990 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8739s
+I0000 00:00:1798649555.783470   19990 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798649555.783473   19990 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798649555.783669   19990 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798649555.783714   19990 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798649555.783917   19990 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798649569.722539   20135 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 20054
+Num positive examples (from split evaluation): 6616
+Num positive examples (from split learning): 6614
+Num negative examples (from split evaluation): 13438
+
+Condition: goo.gle/debugproto    
+na_value: false
+attribute: 302
+condition {
+  oblique_condition {
+    attributes: 302
+    attributes: 1035
+    attributes: 1148
+    weights: 1
+    weights: -1
+    weights: 1
+    threshold: 0.382483602
+    na_replacements: -0.00220482587
+    na_replacements: 0.031858854
+    na_replacements: -0.000835439598
+  }
+}
+num_training_examples_without_weight: 20054
+num_training_examples_with_weight: 20054
+split_score: 0.0052615446
+num_pos_training_examples_without_weight: 6614
+num_pos_training_examples_with_weight: 6614
+
+Attribute spec: goo.gle/debugproto    
+type: NUMERICAL
+name: "rgb_301"
+numerical {
+  mean: -0.0022048258551379931
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.46521236673452981
+}
+count_nas: 0
+
+I0000 00:00:1798649604.743799   20148 random_forest.cc:881] Train tree 1/240  [index:26 total:48.96s tree:48.96s]
+I0000 00:00:1798649654.619108   20148 random_forest.cc:881] Train tree 49/240  [index:48 total:1m38.84s tree:49.88s]
+I0000 00:00:1798649704.605196   20148 random_forest.cc:881] Train tree 97/240  [index:96 total:2m28.82s tree:49.99s]
+I0000 00:00:1798649755.764462   20148 random_forest.cc:881] Train tree 145/240  [index:144 total:3m19.98s tree:51.16s]
+I0000 00:00:1798649807.872059   20158 random_forest.cc:881] Train tree 193/240  [index:193 total:4m12.09s tree:50.75s]
+I0000 00:00:1798649817.577275   19990 random_forest.cc:899] random_forest.cc Training block took: 261.794 s
+W0000 00:00:1798649817.577315   19990 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=800 median=261.794s stddev=N/As n=1
+
+
+======== Threshold 900 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=900 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798649818.186038   20238 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798649829.759017   20238 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798649829.759090   20238 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798649829.759096   20238 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798649829.759113   20238 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798649829.759114   20238 train_oblique_forest.cc:1743] dynamic_split_threshold = 900 (from flag)
+I0000 00:00:1798649829.759116   20238 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 900 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798649829.759117   20238 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798649829.759119   20238 train_oblique_forest.cc:1892] Final training config: goo.gle/debugproto  learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 900 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 900 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798649829.759862   20238 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798649829.759874   20238 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 11.5739s
+I0000 00:00:1798649829.759971   20238 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798649829.759973   20238 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798649829.760169   20238 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798649829.760219   20238 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798649829.760417   20238 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798649855.547682   20426 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 55
+Num positive examples (from split evaluation): 11
+Num positive examples (from split learning): 12
+Num negative examples (from split evaluation): 44
+
+Condition: goo.gle/debugproto  
+na_value: false
+attribute: 379
+condition {
+  oblique_condition {
+    attributes: 379
+    attributes: 518
+    attributes: 693
+    weights: -1
+    weights: -1
+    weights: -1
+    threshold: 0.583778262
+    na_replacements: 0.00164302054
+    na_replacements: 0.00247569242
+    na_replacements: -0.00240359525
+  }
+}
+num_training_examples_without_weight: 55
+num_training_examples_with_weight: 55
+split_score: 0.163561866
+num_pos_training_examples_without_weight: 12
+num_pos_training_examples_with_weight: 12
+
+Attribute spec: goo.gle/debugproto  
+type: NUMERICAL
+name: "rgb_378"
+numerical {
+  mean: 0.0016430205939194549
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.44573411081764652
+}
+count_nas: 0
+
+I0000 00:00:1798649878.416502   20419 random_forest.cc:881] Train tree 1/240  [index:29 total:48.66s tree:48.65s]
+I0000 00:00:1798649928.215287   20423 random_forest.cc:881] Train tree 49/240  [index:77 total:1m38.45s tree:46.46s]
+I0000 00:00:1798649978.621565   20423 random_forest.cc:881] Train tree 97/240  [index:96 total:2m28.86s tree:50.41s]
+I0000 00:00:1798650028.079170   20423 random_forest.cc:881] Train tree 145/240  [index:144 total:3m18.32s tree:49.46s]
+I0000 00:00:1798650078.517682   20419 random_forest.cc:881] Train tree 193/240  [index:193 total:4m8.76s tree:49.57s]
+I0000 00:00:1798650089.462093   20238 random_forest.cc:899] random_forest.cc Training block took: 259.702 s
+W0000 00:00:1798650089.462133   20238 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=900 median=259.702s stddev=N/As n=1
+
+
+======== Threshold 1000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=1000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798650090.101989   20485 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798650100.850955   20485 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798650100.851020   20485 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798650100.851027   20485 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798650100.851044   20485 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798650100.851045   20485 train_oblique_forest.cc:1743] dynamic_split_threshold = 1000 (from flag)
+I0000 00:00:1798650100.851047   20485 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 1000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798650100.851048   20485 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798650100.851050   20485 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly  learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 1000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 1000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798650100.851785   20485 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798650100.851797   20485 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.7498s
+I0000 00:00:1798650100.851893   20485 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798650100.851896   20485 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798650100.852087   20485 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798650100.852134   20485 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798650100.852333   20485 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798650105.992670   20635 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 645
+Num positive examples (from split evaluation): 419
+Num positive examples (from split learning): 416
+Num negative examples (from split evaluation): 226
+
+Condition: goo.gle/debugonly  
+na_value: false
+attribute: 724
+condition {
+  oblique_condition {
+    attributes: 724
+    attributes: 985
+    attributes: 1027
+    weights: 1
+    weights: 1
+    weights: 1
+    threshold: 0.128640115
+    na_replacements: -0.00303593394
+    na_replacements: 0.000415258226
+    na_replacements: 0.0252625775
+  }
+}
+num_training_examples_without_weight: 645
+num_training_examples_with_weight: 645
+split_score: 0.021945484
+num_pos_training_examples_without_weight: 416
+num_pos_training_examples_with_weight: 416
+
+Attribute spec: goo.gle/debugonly  
+type: NUMERICAL
+name: "rgb_723"
+numerical {
+  mean: -0.003035933984988443
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.42520305769104272
+}
+count_nas: 0
+
+I0000 00:00:1798650148.747290   20659 random_forest.cc:881] Train tree 1/240  [index:29 total:47.89s tree:47.89s]
+I0000 00:00:1798650199.389858   20659 random_forest.cc:881] Train tree 49/240  [index:48 total:1m38.54s tree:50.64s]
+I0000 00:00:1798650246.316899   20659 random_forest.cc:881] Train tree 97/240  [index:96 total:2m25.46s tree:46.93s]
+I0000 00:00:1798650297.082775   20659 random_forest.cc:881] Train tree 145/240  [index:144 total:3m16.23s tree:50.77s]
+I0000 00:00:1798650348.782691   20659 random_forest.cc:881] Train tree 193/240  [index:192 total:4m7.93s tree:51.70s]
+I0000 00:00:1798650360.795225   20485 random_forest.cc:899] random_forest.cc Training block took: 259.943 s
+W0000 00:00:1798650360.795264   20485 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=1000 median=259.943s stddev=N/As n=1
+
+
+======== Threshold 1200 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=1200 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798650361.413710   20773 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798650372.292386   20773 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798650372.292453   20773 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798650372.292460   20773 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798650372.292476   20773 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798650372.292477   20773 train_oblique_forest.cc:1743] dynamic_split_threshold = 1200 (from flag)
+I0000 00:00:1798650372.292479   20773 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 1200 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798650372.292480   20773 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798650372.292482   20773 train_oblique_forest.cc:1892] Final training config: goo.gle/debugstr  learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 1200 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 1200 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798650372.293221   20773 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798650372.293233   20773 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8796s
+I0000 00:00:1798650372.293335   20773 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798650372.293337   20773 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798650372.293531   20773 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798650372.293575   20773 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798650372.293773   20773 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798650415.314528   20945 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 1061
+Num positive examples (from split evaluation): 856
+Num positive examples (from split learning): 855
+Num negative examples (from split evaluation): 205
+
+Condition: goo.gle/debugstr  
+na_value: false
+attribute: 512
+condition {
+  oblique_condition {
+    attributes: 512
+    attributes: 1025
+    attributes: 1133
+    weights: 1
+    weights: -1
+    weights: 1
+    threshold: -0.778069854
+    na_replacements: -0.00253268098
+    na_replacements: 0.00099622563
+    na_replacements: 0.0146242147
+  }
+}
+num_training_examples_without_weight: 1061
+num_training_examples_with_weight: 1061
+split_score: 0.0202932544
+num_pos_training_examples_without_weight: 855
+num_pos_training_examples_with_weight: 855
+
+Attribute spec: goo.gle/debugstr  
+type: NUMERICAL
+name: "rgb_511"
+numerical {
+  mean: -0.002532681022467054
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.44473602661396472
+}
+count_nas: 0
+
+I0000 00:00:1798650421.619333   20940 random_forest.cc:881] Train tree 1/240  [index:29 total:49.33s tree:49.32s]
+I0000 00:00:1798650471.861256   20940 random_forest.cc:881] Train tree 49/240  [index:48 total:1m39.57s tree:50.24s]
+I0000 00:00:1798650522.783428   20942 random_forest.cc:881] Train tree 97/240  [index:103 total:2m30.49s tree:48.32s]
+I0000 00:00:1798650571.128440   20942 random_forest.cc:881] Train tree 145/240  [index:144 total:3m18.83s tree:48.34s]
+I0000 00:00:1798650623.266522   20927 random_forest.cc:881] Train tree 193/240  [index:193 total:4m10.97s tree:49.84s]
+I0000 00:00:1798650633.406427   20773 random_forest.cc:899] random_forest.cc Training block took: 261.113 s
+W0000 00:00:1798650633.406467   20773 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=1200 median=261.113s stddev=N/As n=1
+
+
+======== Threshold 1400 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=1400 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798650634.036843   21037 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798650644.912857   21037 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798650644.912928   21037 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798650644.912936   21037 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798650644.912953   21037 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798650644.912954   21037 train_oblique_forest.cc:1743] dynamic_split_threshold = 1400 (from flag)
+I0000 00:00:1798650644.912956   21037 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 1400 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798650644.912957   21037 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798650644.912959   21037 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 1400 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 1400 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798650644.913697   21037 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798650644.913709   21037 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8769s
+I0000 00:00:1798650644.913808   21037 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798650644.913811   21037 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798650644.914006   21037 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798650644.914050   21037 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798650644.914254   21037 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798650652.933730   21186 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 487
+Num positive examples (from split evaluation): 388
+Num positive examples (from split learning): 386
+Num negative examples (from split evaluation): 99
+
+Condition: goo.gle/debugonly    
+na_value: false
+attribute: 242
+condition {
+  oblique_condition {
+    attributes: 242
+    attributes: 599
+    attributes: 1033
+    weights: 1
+    weights: -1
+    weights: 1
+    threshold: -1.44238365
+    na_replacements: 0.00348233245
+    na_replacements: 0.00225915667
+    na_replacements: 0.00108832063
+  }
+}
+num_training_examples_without_weight: 487
+num_training_examples_with_weight: 487
+split_score: 0.0221463516
+num_pos_training_examples_without_weight: 386
+num_pos_training_examples_with_weight: 386
+
+Attribute spec: goo.gle/debugonly    
+type: NUMERICAL
+name: "rgb_241"
+numerical {
+  mean: 0.003482332500279098
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.46976064555128777
+}
+count_nas: 0
+
+I0000 00:00:1798650693.866220   21188 random_forest.cc:881] Train tree 1/240  [index:9 total:48.95s tree:48.95s]
+I0000 00:00:1798650745.125556   21188 random_forest.cc:881] Train tree 49/240  [index:48 total:1m40.21s tree:51.26s]
+I0000 00:00:1798650795.289095   21188 random_forest.cc:881] Train tree 97/240  [index:96 total:2m30.37s tree:50.16s]
+I0000 00:00:1798650845.997043   21214 random_forest.cc:881] Train tree 145/240  [index:145 total:3m21.08s tree:49.65s]
+I0000 00:00:1798650896.967704   21188 random_forest.cc:881] Train tree 193/240  [index:193 total:4m12.05s tree:50.47s]
+I0000 00:00:1798650905.010250   21037 random_forest.cc:899] random_forest.cc Training block took: 260.097 s
+W0000 00:00:1798650905.010291   21037 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=1400 median=260.097s stddev=N/As n=1
+
+
+======== Threshold 1600 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=1600 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798650905.628384   21287 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798650916.509131   21287 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798650916.509202   21287 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798650916.509209   21287 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798650916.509226   21287 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798650916.509227   21287 train_oblique_forest.cc:1743] dynamic_split_threshold = 1600 (from flag)
+I0000 00:00:1798650916.509229   21287 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 1600 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798650916.509230   21287 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798650916.509232   21287 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 1600 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 1600 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798650916.509969   21287 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798650916.509980   21287 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8816s
+I0000 00:00:1798650916.510079   21287 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798650916.510081   21287 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798650916.510277   21287 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798650916.510324   21287 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798650916.510522   21287 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798650944.547383   21452 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 154
+Num positive examples (from split evaluation): 83
+Num positive examples (from split learning): 81
+Num negative examples (from split evaluation): 71
+
+Condition: goo.gle/debugonly   
+na_value: false
+attribute: 30
+condition {
+  oblique_condition {
+    attributes: 30
+    attributes: 271
+    attributes: 282
+    weights: -1
+    weights: -1
+    weights: 1
+    threshold: -0.99447912
+    na_replacements: 0.00917043258
+    na_replacements: -0.00358352251
+    na_replacements: -0.00278521911
+  }
+}
+num_training_examples_without_weight: 154
+num_training_examples_with_weight: 154
+split_score: 0.0712233
+num_pos_training_examples_without_weight: 81
+num_pos_training_examples_with_weight: 81
+
+Attribute spec: goo.gle/debugonly   
+type: NUMERICAL
+name: "rgb_29"
+numerical {
+  mean: 0.0091704321227159616
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.61434230896146824
+}
+count_nas: 0
+
+I0000 00:00:1798650965.386136   21472 random_forest.cc:881] Train tree 1/240  [index:21 total:48.88s tree:48.87s]
+I0000 00:00:1798651016.039499   21460 random_forest.cc:881] Train tree 49/240  [index:64 total:1m39.53s tree:48.46s]
+I0000 00:00:1798651067.355316   21460 random_forest.cc:881] Train tree 97/240  [index:96 total:2m30.84s tree:51.32s]
+I0000 00:00:1798651117.522327   21460 random_forest.cc:881] Train tree 145/240  [index:144 total:3m21.01s tree:50.17s]
+I0000 00:00:1798651168.000851   21432 random_forest.cc:881] Train tree 193/240  [index:193 total:4m11.49s tree:49.59s]
+I0000 00:00:1798651177.193407   21287 random_forest.cc:899] random_forest.cc Training block took: 260.683 s
+W0000 00:00:1798651177.193449   21287 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=1600 median=260.683s stddev=N/As n=1
+
+
+======== Threshold 1800 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=1800 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798651177.804562   21532 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798651188.757109   21532 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798651188.757187   21532 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798651188.757194   21532 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798651188.757211   21532 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798651188.757212   21532 train_oblique_forest.cc:1743] dynamic_split_threshold = 1800 (from flag)
+I0000 00:00:1798651188.757214   21532 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 1800 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798651188.757215   21532 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798651188.757217   21532 train_oblique_forest.cc:1892] Final training config: goo.gle/debugstr   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 1800 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 1800 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798651188.757952   21532 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798651188.757963   21532 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.9534s
+I0000 00:00:1798651188.758062   21532 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798651188.758065   21532 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798651188.758262   21532 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798651188.758306   21532 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798651188.758503   21532 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798651209.615710   21705 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 1672
+Num positive examples (from split evaluation): 1120
+Num positive examples (from split learning): 1121
+Num negative examples (from split evaluation): 552
+
+Condition: goo.gle/debugstr   
+na_value: false
+attribute: 1
+condition {
+  oblique_condition {
+    attributes: 1
+    attributes: 98
+    attributes: 325
+    weights: -1
+    weights: 1
+    weights: -1
+    threshold: 0.0971286893
+    na_replacements: -0.0113771847
+    na_replacements: 0.00287505868
+    na_replacements: -0.00342453201
+  }
+}
+num_training_examples_without_weight: 1672
+num_training_examples_with_weight: 1672
+split_score: 0.0410898142
+num_pos_training_examples_without_weight: 1121
+num_pos_training_examples_with_weight: 1121
+
+Attribute spec: goo.gle/debugstr   
+type: NUMERICAL
+name: "rgb_0"
+numerical {
+  mean: -0.011377184969264639
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.6481147188320856
+}
+count_nas: 0
+
+I0000 00:00:1798651237.323749   21698 random_forest.cc:881] Train tree 1/240  [index:29 total:48.57s tree:48.56s]
+I0000 00:00:1798651287.162096   21698 random_forest.cc:881] Train tree 49/240  [index:48 total:1m38.40s tree:49.84s]
+I0000 00:00:1798651337.145959   21698 random_forest.cc:881] Train tree 97/240  [index:96 total:2m28.39s tree:49.98s]
+I0000 00:00:1798651387.579000   21698 random_forest.cc:881] Train tree 145/240  [index:144 total:3m18.82s tree:50.43s]
+I0000 00:00:1798651438.002981   21698 random_forest.cc:881] Train tree 193/240  [index:192 total:4m9.24s tree:50.42s]
+I0000 00:00:1798651449.532541   21532 random_forest.cc:899] random_forest.cc Training block took: 260.775 s
+W0000 00:00:1798651449.532584   21532 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=1800 median=260.775s stddev=N/As n=1
+
+
+======== Threshold 2000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=2000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798651450.148058   21780 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798651461.023469   21780 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798651461.023534   21780 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798651461.023540   21780 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798651461.023557   21780 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798651461.023558   21780 train_oblique_forest.cc:1743] dynamic_split_threshold = 2000 (from flag)
+I0000 00:00:1798651461.023560   21780 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 2000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798651461.023561   21780 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798651461.023563   21780 train_oblique_forest.cc:1892] Final training config: goo.gle/debugproto   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 2000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 2000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798651461.024312   21780 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798651461.024323   21780 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8763s
+I0000 00:00:1798651461.024421   21780 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798651461.024423   21780 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798651461.024617   21780 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798651461.024663   21780 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798651461.024864   21780 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798651468.001983   21965 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 365801
+Num positive examples (from split evaluation): 113816
+Num positive examples (from split learning): 113817
+Num negative examples (from split evaluation): 251985
+
+Condition: goo.gle/debugproto   
+na_value: false
+attribute: 3
+condition {
+  oblique_condition {
+    attributes: 3
+    attributes: 117
+    attributes: 637
+    weights: -1
+    weights: -1
+    weights: 1
+    threshold: -1.19245303
+    na_replacements: -0.0274112467
+    na_replacements: 0.00465247
+    na_replacements: 0.0039112838
+  }
+}
+num_training_examples_without_weight: 365801
+num_training_examples_with_weight: 365801
+split_score: 0.00169624097
+num_pos_training_examples_without_weight: 113817
+num_pos_training_examples_with_weight: 113817
+
+Attribute spec: goo.gle/debugproto   
+type: NUMERICAL
+name: "rgb_2"
+numerical {
+  mean: -0.027411246940365914
+  min_value: -1.98973
+  max_value: 2.0078125
+  standard_deviation: 0.8109989095825888
+}
+count_nas: 0
+
+I0000 00:00:1798651509.045118   21965 random_forest.cc:881] Train tree 1/240  [index:38 total:48.02s tree:48.01s]
+I0000 00:00:1798651559.136613   21965 random_forest.cc:881] Train tree 49/240  [index:48 total:1m38.11s tree:50.09s]
+I0000 00:00:1798651610.725356   21965 random_forest.cc:881] Train tree 97/240  [index:96 total:2m29.70s tree:51.59s]
+I0000 00:00:1798651662.691311   21965 random_forest.cc:881] Train tree 145/240  [index:144 total:3m21.67s tree:51.97s]
+I0000 00:00:1798651713.641912   21943 random_forest.cc:881] Train tree 193/240  [index:193 total:4m12.62s tree:49.82s]
+I0000 00:00:1798651722.809076   21780 random_forest.cc:899] random_forest.cc Training block took: 261.785 s
+W0000 00:00:1798651722.809116   21780 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=2000 median=261.785s stddev=N/As n=1
+
+
+======== Threshold 2500 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=2500 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798651723.425727   22025 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798651734.307799   22025 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798651734.307872   22025 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798651734.307878   22025 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798651734.307895   22025 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798651734.307896   22025 train_oblique_forest.cc:1743] dynamic_split_threshold = 2500 (from flag)
+I0000 00:00:1798651734.307898   22025 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 2500 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798651734.307899   22025 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798651734.307900   22025 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 2500 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 2500 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798651734.308643   22025 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798651734.308655   22025 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.883s
+I0000 00:00:1798651734.308751   22025 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798651734.308753   22025 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798651734.308953   22025 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798651734.308998   22025 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798651734.309204   22025 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798651743.456401   22174 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 255
+Num positive examples (from split evaluation): 128
+Num positive examples (from split learning): 129
+Num negative examples (from split evaluation): 127
+
+Condition: goo.gle/debugonly    
+na_value: false
+attribute: 397
+condition {
+  oblique_condition {
+    attributes: 397
+    attributes: 557
+    attributes: 689
+    weights: -1
+    weights: -1
+    weights: -1
+    threshold: 0.0151507305
+    na_replacements: -0.00274181
+    na_replacements: 0.000965236279
+    na_replacements: -0.000243668866
+  }
+}
+num_training_examples_without_weight: 255
+num_training_examples_with_weight: 255
+split_score: 0.0256904196
+num_pos_training_examples_without_weight: 129
+num_pos_training_examples_with_weight: 129
+
+Attribute spec: goo.gle/debugonly    
+type: NUMERICAL
+name: "rgb_396"
+numerical {
+  mean: -0.0027418099806741695
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.45112374051688492
+}
+count_nas: 0
+
+I0000 00:00:1798651783.704511   22195 random_forest.cc:881] Train tree 1/240  [index:29 total:49.40s tree:49.39s]
+I0000 00:00:1798651834.697533   22182 random_forest.cc:881] Train tree 49/240  [index:54 total:1m40.39s tree:50.06s]
+I0000 00:00:1798651885.329692   22182 random_forest.cc:881] Train tree 97/240  [index:96 total:2m31.02s tree:50.63s]
+I0000 00:00:1798651936.767105   22186 random_forest.cc:881] Train tree 145/240  [index:145 total:3m22.46s tree:50.63s]
+I0000 00:00:1798651987.237549   22217 random_forest.cc:881] Train tree 193/240  [index:196 total:4m12.93s tree:49.53s]
+I0000 00:00:1798651996.149220   22025 random_forest.cc:899] random_forest.cc Training block took: 261.841 s
+W0000 00:00:1798651996.149261   22025 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=2500 median=261.841s stddev=N/As n=1
+
+
+======== Threshold 3000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=3000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798651996.765488   22243 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798652007.643960   22243 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798652007.644029   22243 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798652007.644035   22243 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798652007.644051   22243 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798652007.644053   22243 train_oblique_forest.cc:1743] dynamic_split_threshold = 3000 (from flag)
+I0000 00:00:1798652007.644055   22243 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 3000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798652007.644056   22243 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798652007.644058   22243 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 3000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 3000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798652007.644799   22243 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798652007.644811   22243 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8794s
+I0000 00:00:1798652007.644910   22243 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798652007.644912   22243 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798652007.645107   22243 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798652007.645154   22243 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798652007.645360   22243 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798652013.971467   22414 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 1444
+Num positive examples (from split evaluation): 779
+Num positive examples (from split learning): 777
+Num negative examples (from split evaluation): 665
+
+Condition: goo.gle/debugonly    
+na_value: false
+attribute: 2
+condition {
+  oblique_condition {
+    attributes: 2
+    attributes: 384
+    attributes: 825
+    weights: 1
+    weights: -1
+    weights: 1
+    threshold: 0.0941915959
+    na_replacements: 0.0941807255
+    na_replacements: 0.00124109501
+    na_replacements: 0.000557782536
+  }
+}
+num_training_examples_without_weight: 1444
+num_training_examples_with_weight: 1444
+split_score: 0.026707679
+num_pos_training_examples_without_weight: 777
+num_pos_training_examples_with_weight: 777
+
+Attribute spec: goo.gle/debugonly    
+type: NUMERICAL
+name: "rgb_1"
+numerical {
+  mean: 0.094180728264873267
+  min_value: -1.9921875
+  max_value: 1.8297981
+  standard_deviation: 0.77615272006021452
+}
+count_nas: 0
+
+I0000 00:00:1798652056.618742   22400 random_forest.cc:881] Train tree 1/240  [index:26 total:48.97s tree:48.97s]
+I0000 00:00:1798652105.057812   22400 random_forest.cc:881] Train tree 49/240  [index:48 total:1m37.41s tree:48.44s]
+I0000 00:00:1798652155.722014   22400 random_forest.cc:881] Train tree 97/240  [index:96 total:2m28.08s tree:50.66s]
+I0000 00:00:1798652206.744523   22400 random_forest.cc:881] Train tree 145/240  [index:144 total:3m19.10s tree:51.02s]
+I0000 00:00:1798652257.077402   22422 random_forest.cc:881] Train tree 193/240  [index:193 total:4m9.43s tree:50.22s]
+I0000 00:00:1798652269.807886   22243 random_forest.cc:899] random_forest.cc Training block took: 262.163 s
+W0000 00:00:1798652269.807927   22243 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=3000 median=262.163s stddev=N/As n=1
+
+
+======== Threshold 3500 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=3500 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798652270.436258   22490 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798652281.329125   22490 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798652281.329194   22490 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798652281.329201   22490 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798652281.329218   22490 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798652281.329220   22490 train_oblique_forest.cc:1743] dynamic_split_threshold = 3500 (from flag)
+I0000 00:00:1798652281.329222   22490 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 3500 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798652281.329223   22490 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798652281.329225   22490 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly  learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 3500 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 3500 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798652281.329964   22490 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798652281.329975   22490 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8938s
+I0000 00:00:1798652281.330074   22490 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798652281.330077   22490 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798652281.330275   22490 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798652281.330320   22490 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798652281.330515   22490 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798652295.233987   22649 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 961
+Num positive examples (from split evaluation): 383
+Num positive examples (from split learning): 381
+Num negative examples (from split evaluation): 578
+
+Condition: goo.gle/debugonly  
+na_value: false
+attribute: 99
+condition {
+  oblique_condition {
+    attributes: 99
+    attributes: 715
+    attributes: 1073
+    weights: -1
+    weights: 1
+    weights: -1
+    threshold: 0.355952173
+    na_replacements: -0.00192366599
+    na_replacements: 0.00067261915
+    na_replacements: 0.0337049589
+  }
+}
+num_training_examples_without_weight: 961
+num_training_examples_with_weight: 961
+split_score: 0.0447826199
+num_pos_training_examples_without_weight: 381
+num_pos_training_examples_with_weight: 381
+
+Attribute spec: goo.gle/debugonly  
+type: NUMERICAL
+name: "rgb_98"
+numerical {
+  mean: -0.0019236660365893157
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.52591856093545264
+}
+count_nas: 0
+
+I0000 00:00:1798652327.891719   22656 random_forest.cc:881] Train tree 1/240  [index:29 total:46.56s tree:46.56s]
+I0000 00:00:1798652377.205796   22656 random_forest.cc:881] Train tree 49/240  [index:48 total:1m35.88s tree:49.31s]
+I0000 00:00:1798652429.274560   22656 random_forest.cc:881] Train tree 97/240  [index:96 total:2m27.94s tree:52.07s]
+I0000 00:00:1798652481.102330   22656 random_forest.cc:881] Train tree 145/240  [index:144 total:3m19.77s tree:51.83s]
+I0000 00:00:1798652533.146081   22656 random_forest.cc:881] Train tree 193/240  [index:192 total:4m11.82s tree:52.04s]
+I0000 00:00:1798652544.022995   22490 random_forest.cc:899] random_forest.cc Training block took: 262.693 s
+W0000 00:00:1798652544.023034   22490 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=3500 median=262.693s stddev=N/As n=1
+
+
+======== Threshold 4000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=4000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798652544.638596   22736 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798652555.525040   22736 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798652555.525114   22736 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798652555.525121   22736 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798652555.525138   22736 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798652555.525139   22736 train_oblique_forest.cc:1743] dynamic_split_threshold = 4000 (from flag)
+I0000 00:00:1798652555.525141   22736 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 4000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798652555.525142   22736 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798652555.525144   22736 train_oblique_forest.cc:1892] Final training config: goo.gle/debugproto   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 4000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 4000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798652555.525882   22736 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798652555.525894   22736 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8873s
+I0000 00:00:1798652555.525991   22736 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798652555.525993   22736 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798652555.526190   22736 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798652555.526238   22736 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798652555.526440   22736 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798652573.042763   22884 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 261
+Num positive examples (from split evaluation): 252
+Num positive examples (from split learning): 253
+Num negative examples (from split evaluation): 9
+
+Condition: goo.gle/debugproto   
+na_value: false
+attribute: 859
+condition {
+  oblique_condition {
+    attributes: 859
+    attributes: 908
+    attributes: 1030
+    weights: 1
+    weights: 1
+    weights: 1
+    threshold: -1.82979119
+    na_replacements: -0.000201633608
+    na_replacements: 0.000377493183
+    na_replacements: -0.0610317364
+  }
+}
+num_training_examples_without_weight: 261
+num_training_examples_with_weight: 261
+split_score: 0.0400263816
+num_pos_training_examples_without_weight: 253
+num_pos_training_examples_with_weight: 253
+
+Attribute spec: goo.gle/debugproto   
+type: NUMERICAL
+name: "rgb_858"
+numerical {
+  mean: -0.00020163361070956115
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.41456858933897689
+}
+count_nas: 0
+
+I0000 00:00:1798652604.055406   22886 random_forest.cc:881] Train tree 1/240  [index:29 total:48.53s tree:48.52s]
+I0000 00:00:1798652655.703322   22924 random_forest.cc:881] Train tree 49/240  [index:77 total:1m40.18s tree:47.67s]
+I0000 00:00:1798652707.299027   22924 random_forest.cc:881] Train tree 97/240  [index:96 total:2m31.77s tree:51.60s]
+I0000 00:00:1798652756.570143   22894 random_forest.cc:881] Train tree 145/240  [index:145 total:3m21.04s tree:49.25s]
+I0000 00:00:1798652808.035653   22924 random_forest.cc:881] Train tree 193/240  [index:193 total:4m12.51s tree:49.62s]
+I0000 00:00:1798652818.599547   22736 random_forest.cc:899] random_forest.cc Training block took: 263.074 s
+W0000 00:00:1798652818.599588   22736 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=4000 median=263.074s stddev=N/As n=1
+
+
+======== Threshold 4500 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=4500 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798652819.225255   22982 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798652830.094727   22982 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798652830.094802   22982 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798652830.094809   22982 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798652830.094826   22982 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798652830.094827   22982 train_oblique_forest.cc:1743] dynamic_split_threshold = 4500 (from flag)
+I0000 00:00:1798652830.094829   22982 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 4500 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798652830.094830   22982 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798652830.094832   22982 train_oblique_forest.cc:1892] Final training config: goo.gle/debugstr   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 4500 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 4500 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798652830.095582   22982 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798652830.095593   22982 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8704s
+I0000 00:00:1798652830.095690   22982 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798652830.095693   22982 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798652830.095889   22982 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798652830.095937   22982 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798652830.096138   22982 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798652836.014227   23153 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 1507
+Num positive examples (from split evaluation): 853
+Num positive examples (from split learning): 852
+Num negative examples (from split evaluation): 654
+
+Condition: goo.gle/debugstr   
+na_value: false
+attribute: 2
+condition {
+  oblique_condition {
+    attributes: 2
+    attributes: 215
+    attributes: 731
+    weights: -1
+    weights: -1
+    weights: -1
+    threshold: 0.145974249
+    na_replacements: 0.0941807255
+    na_replacements: -0.00211484218
+    na_replacements: 0.0026307595
+  }
+}
+num_training_examples_without_weight: 1507
+num_training_examples_with_weight: 1507
+split_score: 0.0254128445
+num_pos_training_examples_without_weight: 852
+num_pos_training_examples_with_weight: 852
+
+Attribute spec: goo.gle/debugstr   
+type: NUMERICAL
+name: "rgb_1"
+numerical {
+  mean: 0.094180728264873267
+  min_value: -1.9921875
+  max_value: 1.8297981
+  standard_deviation: 0.77615272006021452
+}
+count_nas: 0
+
+I0000 00:00:1798652879.495323   23168 random_forest.cc:881] Train tree 1/240  [index:12 total:49.40s tree:49.40s]
+I0000 00:00:1798652931.215312   23149 random_forest.cc:881] Train tree 49/240  [index:62 total:1m41.12s tree:49.52s]
+I0000 00:00:1798652982.516559   23149 random_forest.cc:881] Train tree 97/240  [index:96 total:2m32.42s tree:51.30s]
+I0000 00:00:1798653033.931340   23139 random_forest.cc:881] Train tree 145/240  [index:147 total:3m23.84s tree:50.33s]
+I0000 00:00:1798653085.572134   23154 random_forest.cc:881] Train tree 193/240  [index:193 total:4m15.48s tree:51.41s]
+I0000 00:00:1798653094.313587   22982 random_forest.cc:899] random_forest.cc Training block took: 264.218 s
+W0000 00:00:1798653094.313628   22982 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=4500 median=264.218s stddev=N/As n=1
+
+
+======== Threshold 5000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=5000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798653094.930299   23231 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798653105.773445   23231 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798653105.773511   23231 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798653105.773517   23231 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798653105.773533   23231 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798653105.773534   23231 train_oblique_forest.cc:1743] dynamic_split_threshold = 5000 (from flag)
+I0000 00:00:1798653105.773536   23231 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 5000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798653105.773537   23231 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798653105.773539   23231 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly    learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 5000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 5000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798653105.774280   23231 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798653105.774291   23231 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.844s
+I0000 00:00:1798653105.774388   23231 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798653105.774391   23231 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798653105.774587   23231 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798653105.774631   23231 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798653105.774833   23231 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798653113.046740   23416 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 91615
+Num positive examples (from split evaluation): 40010
+Num positive examples (from split learning): 40006
+Num negative examples (from split evaluation): 51605
+
+Condition: goo.gle/debugonly    
+na_value: false
+attribute: 132
+condition {
+  oblique_condition {
+    attributes: 132
+    attributes: 401
+    attributes: 683
+    weights: 1
+    weights: 1
+    weights: 1
+    threshold: -0.0196099672
+    na_replacements: -0.00231245277
+    na_replacements: -0.00109200331
+    na_replacements: -0.00141624105
+  }
+}
+num_training_examples_without_weight: 91615
+num_training_examples_with_weight: 91615
+split_score: 0.00260022422
+num_pos_training_examples_without_weight: 40006
+num_pos_training_examples_with_weight: 40006
+
+Attribute spec: goo.gle/debugonly    
+type: NUMERICAL
+name: "rgb_131"
+numerical {
+  mean: -0.0023124527002246747
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.50956399833157917
+}
+count_nas: 0
+
+I0000 00:00:1798653154.020016   23411 random_forest.cc:881] Train tree 1/240  [index:43 total:48.25s tree:48.24s]
+I0000 00:00:1798653202.139569   23411 random_forest.cc:881] Train tree 49/240  [index:48 total:1m36.36s tree:48.12s]
+I0000 00:00:1798653251.632673   23411 random_forest.cc:881] Train tree 97/240  [index:96 total:2m25.86s tree:49.49s]
+I0000 00:00:1798653302.793257   23411 random_forest.cc:881] Train tree 145/240  [index:144 total:3m17.02s tree:51.16s]
+I0000 00:00:1798653357.355668   23411 random_forest.cc:881] Train tree 193/240  [index:192 total:4m11.58s tree:54.56s]
+I0000 00:00:1798653370.292001   23231 random_forest.cc:899] random_forest.cc Training block took: 264.518 s
+W0000 00:00:1798653370.292041   23231 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=5000 median=264.518s stddev=N/As n=1
+
+
+======== Threshold 6000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=6000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798653370.914891   23478 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798653381.821382   23478 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798653381.821447   23478 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798653381.821454   23478 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798653381.821471   23478 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798653381.821473   23478 train_oblique_forest.cc:1743] dynamic_split_threshold = 6000 (from flag)
+I0000 00:00:1798653381.821474   23478 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 6000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798653381.821475   23478 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798653381.821477   23478 train_oblique_forest.cc:1892] Final training config: goo.gle/debugproto   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 6000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 6000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798653381.822223   23478 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798653381.822235   23478 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.9074s
+I0000 00:00:1798653381.822334   23478 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798653381.822336   23478 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798653381.822532   23478 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798653381.822577   23478 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798653381.822778   23478 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798653389.578903   23646 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 3509
+Num positive examples (from split evaluation): 1085
+Num positive examples (from split learning): 1088
+Num negative examples (from split evaluation): 2424
+
+Condition: goo.gle/debugproto   
+na_value: false
+attribute: 63
+condition {
+  oblique_condition {
+    attributes: 63
+    attributes: 146
+    attributes: 986
+    weights: -1
+    weights: -1
+    weights: 1
+    threshold: 0.0464097187
+    na_replacements: -0.00612662686
+    na_replacements: 0.00526441867
+    na_replacements: 0.000909969967
+  }
+}
+num_training_examples_without_weight: 3509
+num_training_examples_with_weight: 3509
+split_score: 0.0137571618
+num_pos_training_examples_without_weight: 1088
+num_pos_training_examples_with_weight: 1088
+
+Attribute spec: goo.gle/debugproto   
+type: NUMERICAL
+name: "rgb_62"
+numerical {
+  mean: -0.006126626820129143
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.55204237987255167
+}
+count_nas: 0
+
+I0000 00:00:1798653431.226611   23639 random_forest.cc:881] Train tree 1/240  [index:21 total:49.40s tree:49.40s]
+I0000 00:00:1798653481.997852   23639 random_forest.cc:881] Train tree 49/240  [index:48 total:1m40.18s tree:50.77s]
+I0000 00:00:1798653532.357728   23639 random_forest.cc:881] Train tree 97/240  [index:96 total:2m30.53s tree:50.36s]
+I0000 00:00:1798653584.792612   23639 random_forest.cc:881] Train tree 145/240  [index:144 total:3m22.97s tree:52.43s]
+I0000 00:00:1798653635.925398   23651 random_forest.cc:881] Train tree 193/240  [index:193 total:4m14.10s tree:50.48s]
+I0000 00:00:1798653647.036366   23478 random_forest.cc:899] random_forest.cc Training block took: 265.214 s
+W0000 00:00:1798653647.036409   23478 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=6000 median=265.214s stddev=N/As n=1
+
+
+======== Threshold 7000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=7000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798653647.648480   23725 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798653658.448337   23725 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798653658.448405   23725 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798653658.448412   23725 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798653658.448428   23725 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798653658.448429   23725 train_oblique_forest.cc:1743] dynamic_split_threshold = 7000 (from flag)
+I0000 00:00:1798653658.448431   23725 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 7000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798653658.448432   23725 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798653658.448434   23725 train_oblique_forest.cc:1892] Final training config: goo.gle/debugstr   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 7000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 7000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798653658.449169   23725 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798653658.449185   23725 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8007s
+I0000 00:00:1798653658.449283   23725 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798653658.449286   23725 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798653658.449479   23725 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798653658.449527   23725 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798653658.449729   23725 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798653665.436640   23905 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 41434
+Num positive examples (from split evaluation): 19183
+Num positive examples (from split learning): 19182
+Num negative examples (from split evaluation): 22251
+
+Condition: goo.gle/debugstr   
+na_value: false
+attribute: 7
+condition {
+  oblique_condition {
+    attributes: 7
+    attributes: 531
+    attributes: 649
+    weights: 1
+    weights: 1
+    weights: 1
+    threshold: 0.857116938
+    na_replacements: -0.0404509045
+    na_replacements: 0.00097869942
+    na_replacements: -0.000404439546
+  }
+}
+num_training_examples_without_weight: 41434
+num_training_examples_with_weight: 41434
+split_score: 0.0246884692
+num_pos_training_examples_without_weight: 19182
+num_pos_training_examples_with_weight: 19182
+
+Attribute spec: goo.gle/debugstr   
+type: NUMERICAL
+name: "rgb_6"
+numerical {
+  mean: -0.040450905314224933
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.7330063989946396
+}
+count_nas: 0
+
+I0000 00:00:1798653707.484295   23898 random_forest.cc:881] Train tree 1/240  [index:29 total:49.03s tree:49.03s]
+I0000 00:00:1798653758.767371   23898 random_forest.cc:881] Train tree 49/240  [index:48 total:1m40.32s tree:51.28s]
+I0000 00:00:1798653808.947910   23891 random_forest.cc:881] Train tree 97/240  [index:101 total:2m30.50s tree:47.36s]
+I0000 00:00:1798653860.830957   23891 random_forest.cc:881] Train tree 145/240  [index:144 total:3m22.38s tree:51.88s]
+I0000 00:00:1798653913.059110   23898 random_forest.cc:881] Train tree 193/240  [index:193 total:4m14.61s tree:50.62s]
+I0000 00:00:1798653924.564872   23725 random_forest.cc:899] random_forest.cc Training block took: 266.116 s
+W0000 00:00:1798653924.564912   23725 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=7000 median=266.116s stddev=N/As n=1
+
+
+======== Threshold 8000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=8000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798653925.178166   23997 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798653936.019957   23997 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798653936.020027   23997 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798653936.020034   23997 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798653936.020051   23997 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798653936.020052   23997 train_oblique_forest.cc:1743] dynamic_split_threshold = 8000 (from flag)
+I0000 00:00:1798653936.020054   23997 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 8000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798653936.020055   23997 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798653936.020057   23997 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 8000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 8000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798653936.020800   23997 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798653936.020812   23997 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.8427s
+I0000 00:00:1798653936.020911   23997 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798653936.020913   23997 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798653936.021116   23997 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798653936.021162   23997 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798653936.021369   23997 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798653942.732852   24147 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 1274
+Num positive examples (from split evaluation): 503
+Num positive examples (from split learning): 501
+Num negative examples (from split evaluation): 771
+
+Condition: goo.gle/debugonly   
+na_value: false
+attribute: 67
+condition {
+  oblique_condition {
+    attributes: 67
+    attributes: 458
+    attributes: 479
+    weights: -1
+    weights: -1
+    weights: -1
+    threshold: -0.0857643038
+    na_replacements: 0.00268574129
+    na_replacements: 0.00373332505
+    na_replacements: 0.000481209107
+  }
+}
+num_training_examples_without_weight: 1274
+num_training_examples_with_weight: 1274
+split_score: 0.0189431645
+num_pos_training_examples_without_weight: 501
+num_pos_training_examples_with_weight: 501
+
+Attribute spec: goo.gle/debugonly   
+type: NUMERICAL
+name: "rgb_66"
+numerical {
+  mean: 0.002685741209939778
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.54647318034339842
+}
+count_nas: 0
+
+I0000 00:00:1798653984.921322   24157 random_forest.cc:881] Train tree 1/240  [index:38 total:48.90s tree:48.89s]
+I0000 00:00:1798654036.642572   24157 random_forest.cc:881] Train tree 49/240  [index:48 total:1m40.62s tree:51.72s]
+I0000 00:00:1798654087.789116   24157 random_forest.cc:881] Train tree 97/240  [index:96 total:2m31.77s tree:51.15s]
+I0000 00:00:1798654138.717697   24157 random_forest.cc:881] Train tree 145/240  [index:144 total:3m22.70s tree:50.93s]
+I0000 00:00:1798654190.102681   24157 random_forest.cc:881] Train tree 193/240  [index:192 total:4m14.08s tree:51.38s]
+I0000 00:00:1798654202.997203   23997 random_forest.cc:899] random_forest.cc Training block took: 266.976 s
+W0000 00:00:1798654202.997242   23997 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=8000 median=266.976s stddev=N/As n=1
+
+
+======== Threshold 9000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=9000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798654203.609841   24246 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798654214.369642   24246 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798654214.369703   24246 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798654214.369710   24246 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798654214.369725   24246 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798654214.369727   24246 train_oblique_forest.cc:1743] dynamic_split_threshold = 9000 (from flag)
+I0000 00:00:1798654214.369728   24246 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 9000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798654214.369729   24246 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798654214.369731   24246 train_oblique_forest.cc:1892] Final training config: goo.gle/debugproto   learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 9000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 9000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798654214.370475   24246 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798654214.370486   24246 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.7607s
+I0000 00:00:1798654214.370583   24246 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798654214.370585   24246 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798654214.370779   24246 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798654214.370823   24246 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798654214.371019   24246 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798654220.196841   24412 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 5508
+Num positive examples (from split evaluation): 2928
+Num positive examples (from split learning): 2926
+Num negative examples (from split evaluation): 2580
+
+Condition: goo.gle/debugproto   
+na_value: false
+attribute: 817
+condition {
+  oblique_condition {
+    attributes: 817
+    attributes: 1025
+    attributes: 1057
+    weights: -1
+    weights: 1
+    weights: -1
+    threshold: 0.11506331
+    na_replacements: -0.000893245044
+    na_replacements: 0.00099622563
+    na_replacements: 0.00353472261
+  }
+}
+num_training_examples_without_weight: 5508
+num_training_examples_with_weight: 5508
+split_score: 0.0324538201
+num_pos_training_examples_without_weight: 2926
+num_pos_training_examples_with_weight: 2926
+
+Attribute spec: goo.gle/debugproto   
+type: NUMERICAL
+name: "rgb_816"
+numerical {
+  mean: -0.00089324502104439353
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.41889023897757943
+}
+count_nas: 0
+
+I0000 00:00:1798654263.733924   24421 random_forest.cc:881] Train tree 1/240  [index:38 total:49.36s tree:49.36s]
+I0000 00:00:1798654316.205305   24421 random_forest.cc:881] Train tree 49/240  [index:48 total:1m41.83s tree:52.47s]
+I0000 00:00:1798654367.497223   24421 random_forest.cc:881] Train tree 97/240  [index:96 total:2m33.13s tree:51.29s]
+I0000 00:00:1798654416.444778   24421 random_forest.cc:881] Train tree 145/240  [index:144 total:3m22.07s tree:48.95s]
+I0000 00:00:1798654468.606743   24421 random_forest.cc:881] Train tree 193/240  [index:192 total:4m14.24s tree:52.16s]
+I0000 00:00:1798654482.021628   24246 random_forest.cc:899] random_forest.cc Training block took: 267.651 s
+W0000 00:00:1798654482.021668   24246 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=9000 median=267.651s stddev=N/As n=1
+
+
+======== Threshold 10000 ========
+
+./bazel-bin/examples/train_oblique_forest --input_mode csv --train_csv "benchmarks/data/youtube8m/youtube8m_video_train.csv" --label_col "class" --num_trees=240 --dynamic_split_threshold=10000 --tree_depth 16 --feature_split_type Oblique --num_projections_exponent 0.5 --max_num_projections 1000 --projection_density_factor 1.5 --min_examples 1 --seed 1 --numerical_split_type "Dynamic Random Histogram" --histogram_num_bins 256
+----- Run 1/1 -----
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798654482.645154   24486 train_oblique_forest.cc:1505] Loading CSV in a single pass: benchmarks/data/youtube8m/youtube8m_video_train.csv
+I0000 00:00:1798654493.559376   24486 train_oblique_forest.cc:1513] Single-pass CSV load complete: 3888919 rows, 1153 columns.
+I0000 00:00:1798654493.559444   24486 train_oblique_forest.cc:1648] -1 (automatic) threads requested. 48 threads set.
+I0000 00:00:1798654493.559450   24486 train_oblique_forest.cc:1718] num_projections_exponent = 0.5 (from flag)
+I0000 00:00:1798654493.559466   24486 train_oblique_forest.cc:1734] Configuring oblique splits
+I0000 00:00:1798654493.559467   24486 train_oblique_forest.cc:1743] dynamic_split_threshold = 10000 (from flag)
+I0000 00:00:1798654493.559468   24486 train_oblique_forest.cc:1830] numerical_split.dynamic_split_threshold = 10000 (axis-aligned per-node EXACT fallback)
+I0000 00:00:1798654493.559470   24486 train_oblique_forest.cc:1833] Using Dynamic Random Histogram with 256 samples
+I0000 00:00:1798654493.559471   24486 train_oblique_forest.cc:1892] Final training config: goo.gle/debugonly  learner: "RANDOM_FOREST" label: "class" task: CLASSIFICATION random_seed: 1 [yggdrasil_decision_forests.model.random_forest.proto.random_forest_config] { num_trees: 240 decision_tree { max_depth: 16 min_examples: 1 numerical_split { type: DYNAMIC_RANDOM_HISTOGRAM num_candidates: 256 dynamic_split_threshold: 10000 } sparse_oblique_split { num_projections_exponent: 0.5 max_num_projections: 1000 projection_density_factor: 1.5 dynamic_split_threshold: 10000 include_axis_aligned_splits: false } } winner_take_all_inference: false compute_oob_performances: false bootstrap_training_dataset: true bootstrap_size_ratio: 1 }
+I0000 00:00:1798654493.560215   24486 train_oblique_forest.cc:1917] effective-params: num_trees=240 max_depth=16 min_examples=1 num_candidate_attributes=0 split=DYNAMIC_RANDOM_HISTOGRAM spo_exponent=0.5 spo_max=1000 spo_density=1.5 spo_min=1 validation_set_ratio=- early_stopping=- seed=1 oblique_also_axis_aligned=false spo_weights=BINARY
+I0000 00:00:1798654493.560227   24486 train_oblique_forest.cc:1966] train_oblique_forest wall-time - Loading/Init (pre-train): 10.9151s
+I0000 00:00:1798654493.560327   24486 abstract_learner.cc:171] No input feature explicitly specified. Using all the available input features.
+I0000 00:00:1798654493.560329   24486 abstract_learner.cc:185] The label "class" was removed from the input feature set.
+I0000 00:00:1798654493.560523   24486 random_forest.cc:534] Training random forest on 3888919 example(s) and 1152 feature(s).
+I0000 00:00:1798654493.560568   24486 gpu.cc:93] Cannot initialize GPU: Not compiled with GPU support
+I0000 00:00:1798654493.560767   24486 random_forest.cc:663] num_threads being used: 48
+W0000 00:00:1798654500.338586   24632 training.cc:6498] [This message is only shown once] The effective split of examples does not match the expected split returned by the splitter algorithm. This problem can be caused by (1) large floating point values (e.g. value>=10e30) or (2) a bug in the software. You can turn this error in a warning with internal_error_on_wrong_splitter_statistics=false.
+
+Details:
+Num examples: 4436
+Num positive examples (from split evaluation): 543
+Num positive examples (from split learning): 542
+Num negative examples (from split evaluation): 3893
+
+Condition: goo.gle/debugonly  
+na_value: false
+attribute: 201
+condition {
+  oblique_condition {
+    attributes: 201
+    attributes: 324
+    attributes: 357
+    weights: -1
+    weights: -1
+    weights: 1
+    threshold: 0.159246296
+    na_replacements: 0.00219219038
+    na_replacements: -0.000113407135
+    na_replacements: 0.00496534631
+  }
+}
+num_training_examples_without_weight: 4436
+num_training_examples_with_weight: 4436
+split_score: 0.0121694
+num_pos_training_examples_without_weight: 542
+num_pos_training_examples_with_weight: 542
+
+Attribute spec: goo.gle/debugonly  
+type: NUMERICAL
+name: "rgb_200"
+numerical {
+  mean: 0.002192190415642468
+  min_value: -1.9921875
+  max_value: 2.0078125
+  standard_deviation: 0.47798513902912715
+}
+count_nas: 0
+
+I0000 00:00:1798654543.771112   24655 random_forest.cc:881] Train tree 1/240  [index:26 total:50.21s tree:50.21s]
+I0000 00:00:1798654596.074419   24655 random_forest.cc:881] Train tree 49/240  [index:48 total:1m42.51s tree:52.30s]
+I0000 00:00:1798654647.609770   24655 random_forest.cc:881] Train tree 97/240  [index:96 total:2m34.05s tree:51.54s]
+I0000 00:00:1798654698.883641   24668 random_forest.cc:881] Train tree 145/240  [index:145 total:3m25.32s tree:50.13s]
+I0000 00:00:1798654750.718036   24677 random_forest.cc:881] Train tree 193/240  [index:193 total:4m17.16s tree:50.04s]
+I0000 00:00:1798654761.856513   24486 random_forest.cc:899] random_forest.cc Training block took: 268.296 s
+W0000 00:00:1798654761.856553   24486 random_forest.cc:1225] EXITING EARLY TO SPEED UP EXPERIMENTS!
+RESULT dataset=youtube8m_video_train threshold=10000 median=268.296s stddev=N/As n=1

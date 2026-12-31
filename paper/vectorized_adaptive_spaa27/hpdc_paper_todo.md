@@ -34,9 +34,10 @@ As of 2026-12-30. Vectorized adaptive paper (Overleaf `ba449e4`). Sources: `spaa
     Asked by SPAA reviewer C. Tables 1 and 2 hold native regression with the Exact arm only. September data: Dynamic
     1.11–1.13× over Exact on 2 datasets, 1 tree.
 
-- [ ] Threshold sweep at depth 16
+## Done
 
-    Raised by Randal on 14-Dec as optional. Likely not needed. At depth 16 the switch barely fires on the four sweep
-    datasets: on HIGGS, τ = 0 and τ = 250 both take 150 s (Exact 211 s). It fires only on small datasets, where an
-    all-histogram forest costs 4–24 % more at 15k–150k rows. Depths 20 and 24 do not help either: there the all-histogram
-    forest costs 1–3 % and 5–8 % more on HIGGS, SUSY and YouTube-8M, against 12–31 % at purity.
+- [x] Threshold sweep at depth 16, 20 and 24 (2026-12-31)
+
+    Raised by Randal on 14-Dec. No sharper peak at limited depth: depth 16 is the flattest on HIGGS, SUSY and YouTube-8M. τ = 250 and
+    1000 stay within 0.5 % of the best τ at all three depths.
+    `benchmarks/results/runtime/dynamic_histogram_breakeven/spo_rf_depth_16_20_24/`
