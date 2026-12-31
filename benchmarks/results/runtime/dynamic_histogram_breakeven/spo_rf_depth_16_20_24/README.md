@@ -16,4 +16,4 @@ The low-tau side gets steeper with depth on every dataset. The tau = 10000 side 
 
 Figure: `paper/vectorized_adaptive_spaa27/internal/breakeven_by_depth.pdf`, from
 `benchmarks/src/microbenchmarks/dynamic_threshold/make_internal_figure_breakeven_by_depth.py <dynamic_histogram_breakeven dir> <out.pdf>`.
-Drawn like fig:threshold-sensitivity and shown to its right, only with `\internaltrue` in main.tex (Overleaf 9f5cd77).
+Drawn like fig:threshold-sensitivity and shown to its right, only with `\internaltrue` in main.tex (Overleaf 69088d6).
