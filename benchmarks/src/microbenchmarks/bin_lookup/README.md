@@ -12,7 +12,7 @@ each node measured), sparse BINARY projections, 64 uniform random thresholds bet
 | arm | what |
 |---|---|
 | `upper_bound` | `std::upper_bound`, one call per value (`HistogramBinner::ScalarIndex`) |
-| `jump_free` | hand-written binary search without a data-dependent branch. Not in the library |
+| `jump_free` | hand-written binary search meant to have no data-dependent branch. Not in the library. icx 2025.2 compiles it to jumps (2026-12-31 run) |
 | `simd_avx2` (64), `simd_avx512` (256) | the two-pass lookup, one call per value (`Avx2UpperBoundIndex64`, `Avx512UpperBoundIndex256`) |
 | `equal_width_scalar` | `EqualWidthThresholdIndex`, inlined, as in the library |
 | `equal_width_hwy` | the paper's vectorized Equal Width (Highway, run-time dispatch), scalar tail |

@@ -8,7 +8,8 @@ As of 2026-12-30. Vectorized adaptive paper (Overleaf `ba449e4`). Sources: `spaa
 - [ ] Jump-free (branchless) scalar lookup arm in a lookup microbenchmark
 
     Asked by SPAA reviewer D. A Mac direction check exists (M1 Pro, 64 thresholds): `std::upper_bound` 6.1–6.8 ns per
-    lookup, hand-written jump-free 3.0 ns. There is no Xeon number.
+    lookup, hand-written jump-free 3.0 ns. Xeon, 2026-12-31: the same source is not jump-free under icx (1.2–2.6 branch misses per
+    lookup, as slow as `std::upper_bound`), so there is still no valid Xeon number. It needs a search icx keeps branch-free.
     `ariel_notes/results/2026-12-30_jump_based_vs_jump_free_upper_bound_64_thresholds_mac_m1_direction_check/`
 
 - [ ] SPO-GBT Equal Width timing
@@ -25,16 +26,19 @@ As of 2026-12-30. Vectorized adaptive paper (Overleaf `ba449e4`). Sources: `spaa
 
 ## Not yet prioritized
 
-- [ ] Timed lookup-kernel microbenchmark: SIMD against `std::upper_bound`, Equal Width as the bound
-
-    Asked by Randal on 16-Nov and by SPAA reviewer D. The paper has static instruction counts only (54 against 15).
-
 - [ ] Vec. Random and Vec. Dynamic against Exact on regression
 
     Asked by SPAA reviewer C. Tables 1 and 2 hold native regression with the Exact arm only. September data: Dynamic
     1.11–1.13× over Exact on 2 datasets, 1 tree.
 
 ## Done
+
+- [x] Timed lookup-kernel microbenchmark: SIMD against `std::upper_bound`, Equal Width as the bound (2026-12-31)
+
+    Asked by Randal on 16-Nov and by SPAA reviewer D. Lookup alone, ns per value on HIGGS and SUSY streams: `std::upper_bound` 15.6–18.3
+    (64 bins) and 23.9–27.4 (256), two-pass SIMD 1.8–2.2 at both, Equal Width 0.67–0.68. SIMD is 7–10× (64) and 12–15× (256) over
+    `std::upper_bound`. Internal table `tab:internal-lookup-microbench`, not in the paper body.
+    `benchmarks/results/runtime/bin_lookup_microbench_upper_bound_vs_simd_vs_equal_width_higgs_susy_m7i/`
 
 - [x] Threshold sweep at depth 16, 20 and 24 (2026-12-31)
 
