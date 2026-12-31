@@ -11,7 +11,7 @@ Boxes: ariel-ydf-7 HIGGS, ariel-ydf-8 SUSY and Epsilon, ariel-ydf-5 YouTube-8M, 
 - `loss_vs_best_tau_by_depth.txt` (`compare_depths.py`): time lost against the best tau, with the September full-depth sweep next to it.
   That sweep ran on another commit and box. No full-depth control was run (user decision).
 
-Found: tau = 250 and 1000 stay within 0.5 % of the best tau at depths 16, 20 and 24 (250 read as the mean of 200 and 300).
+Found: tau = 250 and 1000 stay within 1 % of the best tau at depths 16, 20 and 24. Worst cases: 0.9 % (200 and 300, which bracket 250) and 0.53 % (1000).
 The low-tau side gets steeper with depth on every dataset. The tau = 10000 side gets steeper on HIGGS and SUSY, flatter on Epsilon, and barely moves on YouTube-8M.
 
 Figure: `paper/vectorized_adaptive_spaa27/internal/tau_sweep_by_depth.tex` (`benchmarks/src/spaa27_experiments/make_tau_sweep_by_depth_figure.py`),

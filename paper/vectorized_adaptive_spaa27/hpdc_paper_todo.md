@@ -39,5 +39,5 @@ As of 2026-12-30. Vectorized adaptive paper (Overleaf `ba449e4`). Sources: `spaa
 - [x] Threshold sweep at depth 16, 20 and 24 (2026-12-31)
 
     Raised by Randal on 14-Dec. No sharper peak at limited depth: depth 16 is the flattest on HIGGS, SUSY and YouTube-8M. τ = 250 and
-    1000 stay within 0.5 % of the best τ at all three depths.
+    1000 stay within 1 % of the best τ at all three depths.
     `benchmarks/results/runtime/dynamic_histogram_breakeven/spo_rf_depth_16_20_24/`
