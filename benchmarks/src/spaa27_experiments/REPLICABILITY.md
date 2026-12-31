@@ -332,7 +332,9 @@ Binary: main 025a72b3 + revert of 5e42cd20 (§11.1), icx 2025.2.1, built on each
   The recorded Jane Street/ClimSim/Shifts Exact d6 cells re-timed within 0.6 % on the rebuilt files (no hash exists).
 - Table 7 (tab:train-time-gbt-depth6), Equal Width columns: vectorized (Highway) Equal Width with the split loop, run 2026-12-30 (Overleaf 1b8684b).
   42 rows `spo_gbt_ew{64,256}_highway_fullproj` in `speedup_map.csv`, 48 threads, 300 trees, code `0b540b48b` + revert of `5e42cd20` + the
-  patches in `speedup_map_by_dataset/gbt_equal_width_2026-12-30/`. Vec. Random there still has the old loop (rerun in progress).
+  patches in `speedup_map_by_dataset/gbt_equal_width_2026-12-30/`. Vec. Random has the same loop since
+  2026-12-31 (Overleaf 94ee52c): 42 rows replaced, `speedup_map_by_dataset/gbt_vec_random_split_loop_2026-12-30/README.md`. SPO-RF, the scaling runs and
+  the threshold sweep keep the old loop (user decision).
   Before that: not run. `equal_width/probe_ew2_incl_gbt_48threads.csv`
   holds 2 GBT probe cells at 48 threads, not merged.
 - Copies: `benchmarks/results/runtime/speedup_map_by_dataset/equal_width/`. Smoke A/B CSVs stay on the SPAA box under
