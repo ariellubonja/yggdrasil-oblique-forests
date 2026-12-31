@@ -7,6 +7,7 @@ method / the method clearly beats SPO-GBT (KDD28 rule F and its mirror, select_s
 over datasets with library scores (n_lib). Speedup:
 geometric mean of SPO-GBT train time / method train time, fold 0 seed 1, same box, 48 threads, median of 3 repeats (n_time).
 AA Exact = optimized AA-GBT, exact splits (same scores as main's AA). AA Pre-Hist. = pre-binned, 255 bins, binning time included.
+XGB (Exact) = tree_method exact (XEXACT run), XGB (Hist.) = the library default, the one the score columns use.
 Run from the repo root."""
 import csv
 import math
@@ -24,13 +25,14 @@ NEW = RUNS / "2026-12-19_gbdt_libraries_vs_ydf_spo_aa_same_box_timing_m7i_4threa
 OLD = RUNS / "2026-12-19_gbdt_300trees_depth5_xgboost_lightgbm_catboost_spo_beats_aa_datasets/gbdt_300trees_all_rows.csv"
 OUT = REPO / "paper/vectorized_adaptive_spaa27/tables/table_spo_aa_vs_libraries_summary_body.tex"
 TIME = RUNS / "2026-12-28_gbdt_libraries_vs_ydf_spo_aa_same_box_timing_m7i_48threads"
+XEXACT = RUNS / "2026-12-30_xgboost_exact_vs_hist_gbt_and_rf_suites_48threads"
 CLEAR = NEW / "spo_clearly_beats_methods_per_dataset.csv"
 SUITE = {"spaa": "kdd28_tabarena33", "cc18": "kdd28_cc18_10fold", "wide": "kdd28_wide_datasets",
          "multiclass": "kdd28_tabarena_multiclass", "regression": "kdd28_regression",
          "wide_tall_candidates": "kdd28_wide_tall_candidates"}
 LIBS = [("xgboost", "XGBoost"), ("lightgbm", "LightGBM"), ("catboost", "CatBoost")]
 METHODS = [("aa", "AA-GBT")] + LIBS
-TIMED = ["aa_opt", "aa_opt_bin"] + [m for m, _ in LIBS]  # speedup columns
+TIMED = ["aa_opt", "aa_opt_bin", "xgboost_exact"] + [m for m, _ in LIBS]  # speedup columns
 
 
 # TabReD members of kdd28_tabarena33 and kdd28_regression (chronological holdout, one fold), the other sets are TabArena.
@@ -112,13 +114,22 @@ def load():
     return d.merge(load_times(), on=["member", "dataset"], how="left")
 
 
+def xgb_exact_times(family, arm):
+    """Timing cells of the XGBoost Exact run as (member, dataset, arm="xgboost_exact", rep, s)."""
+    x = pd.read_csv(XEXACT / "cells.csv")
+    x = x[(x.family == family) & (x.arm == arm) & (x.phase == "timing")]
+    if (x.status != "OK").any() or (x.threads != 48).any():
+        sys.exit("ERROR: failed or non-48-thread XGBoost Exact timing cells")
+    return x.assign(arm="xgboost_exact").rename(columns={"suite": "member", "train_s": "s"})[["member", "dataset", "arm", "rep", "s"]]
+
+
 def load_times():
     """Median train time per (member, dataset) as <arm>_s, only sets with 3 repeats of every speedup column (drops the 6 big sets)."""
     c = pd.read_csv(TIME / "cells.csv")
     if (c.rc != 0).any() or (c.threads != 48).any() or c[c.arm == "aa_opt_bin"].bin_s.isna().any():
         sys.exit("ERROR: failed, non-48-thread or binning-time-less timing cells")
     c["s"] = c.train_s + c.bin_s.fillna(0)
-    c = c[c.arm.isin(["spo", *TIMED])]
+    c = pd.concat([c[c.arm.isin(["spo", *TIMED])], xgb_exact_times("gbt", "exact")])
     k = c.groupby(["member", "dataset", "arm"]).rep.nunique().unstack("arm")
     t = c.groupby(["member", "dataset", "arm"]).s.median().unstack("arm")[(k == 3).all(axis=1)]
     return t.rename(columns=lambda a: f"{a}_s").reset_index()
@@ -137,23 +148,24 @@ def main():
              "% SPO/AA: KDD28 SPO-vs-AA per-dataset means (kdd28_hao / kdd28_ydf, seeds 1-5). Libraries: "
              f"{NEW.relative_to(REPO)}/library_rows_300trees.csv + {OLD.relative_to(REPO)}",
              f"% Speedup: {TIME.relative_to(REPO)}/cells.csv (m7i.metal-24xl, SMT off, turbo on, 48 threads, one cell at a time, median of 3)",
+             f"% XGB (Exact): {XEXACT.relative_to(REPO)}/cells.csv (same settings and box type, 2026-12-30/31)",
              "% Unequal comparison, accepted (user, 2026-12-29): both AA columns run the optimized GBT code, SPO the normal build. The same",
              "% optimizations speed up SPO-GBT by only 2-8 % (Epsilon 1.9 %, SUSY 8.2 %, 2026-12-12), not worth a costly SPO rerun.",
-             r"\begin{tabular}{@{}lrrrrrrr@{\hspace{4pt}}cccccccc@{\hspace{6pt}}ccccc@{}}", r"\toprule",
+             r"\begin{tabular}{@{}lrrrrrrr@{\hspace{4pt}}cccccccc@{\hspace{6pt}}cccccc@{}}", r"\toprule",
              r" & & \multicolumn{5}{c}{Mean Test AUC} & & " + WIN_GROUPS +
-             r" & \multicolumn{5}{c}{Speedup over YDF SPO-GBT (Exact)} \\",
-             r"\cmidrule(lr){3-7}" + WIN_RULES + r"\cmidrule(l){17-21}",
+             r" & \multicolumn{6}{c}{Speedup over YDF SPO-GBT (Exact)} \\",
+             r"\cmidrule(lr){3-7}" + WIN_RULES + r"\cmidrule(l){17-22}",
              r"Suite & $n$ & \shortstack{YDF SPO-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{XGBoost\\\cite{chen2016xgboost}}"
              r" & \shortstack{\smash[b]{LightGBM}\\\cite{ke2017lightgbm}} & \shortstack{CatBoost\\\cite{prokhorenkova2018catboost}} & & "
              + WIN_HEADS
-             + r" & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Pre-Hist.)} & XGB & LGBM & CatB \\", r"\midrule"]
+             + r" & \shortstack{YDF AA-GBT\\(Exact)} & \shortstack{YDF AA-GBT\\(Pre-Hist.)} & \shortstack{XGB\\(Exact)} & \shortstack{XGB\\(Hist.)} & LGBM & CatB \\", r"\midrule"]
     section = {"auc_edge": "Classification (AUC)"}
     prev = None
     for label, src, suite, metric, keep in ROWS:
         if metric != prev:
             if prev is not None:
                 lines.append(r"\midrule")
-            lines.append(r"\multicolumn{21}{@{}l}{\textit{%s}} \\" % section.get(metric, "Regression (RMSE / label std)"))
+            lines.append(r"\multicolumn{22}{@{}l}{\textit{%s}} \\" % section.get(metric, "Regression (RMSE / label std)"))
         prev = metric
         g = d[(d.src == src) & (d.suite == suite) & (d.metric == metric)]
         if keep is not None:
