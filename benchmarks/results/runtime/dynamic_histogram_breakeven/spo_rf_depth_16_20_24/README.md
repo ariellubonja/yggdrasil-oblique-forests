@@ -13,3 +13,6 @@ Boxes: ariel-ydf-7 HIGGS, ariel-ydf-8 SUSY and Epsilon, ariel-ydf-5 YouTube-8M, 
 
 Found: tau = 250 and 1000 stay within 0.5 % of the best tau at depths 16, 20 and 24 (250 read as the mean of 200 and 300).
 The low-tau side gets steeper with depth on every dataset. The tau = 10000 side gets steeper on HIGGS and SUSY, flatter on Epsilon, and barely moves on YouTube-8M.
+
+Figure: `paper/vectorized_adaptive_spaa27/internal/tau_sweep_by_depth.tex` (`benchmarks/src/spaa27_experiments/make_tau_sweep_by_depth_figure.py`),
+shown in the paper's internal section only (`\internaltrue` in main.tex, Overleaf 9946ee2).

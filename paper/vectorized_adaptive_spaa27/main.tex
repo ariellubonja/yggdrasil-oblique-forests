@@ -9,6 +9,12 @@
 \setlist[todolist]{label=$\square$}
 \newcommand{\done}{\rlap{$\square$}{\raisebox{2pt}{\large\hspace{1pt}\checkmark}}\hspace{-2.5pt}}
 
+% Internal material for co-authors (TODO list, results not in the paper). Set \internalfalse to hide all of it.
+\newif\ifinternal
+\internaltrue
+\usepackage[normalem]{ulem}
+\newcommand{\doneitem}[1]{\item[\textcolor{gray}{\done}] \textcolor{gray}{\sout{#1}}}
+
 % custom packages ariel
 \usepackage{amsmath}
 \usepackage{amsthm} % for \proof{}
@@ -153,7 +159,7 @@
 % \TODO{SPO-GBT results ran with $\sqrt{F}$ instead of $F$! Accuracy is updated. runtime in progress on ydf-1}
 
 Sparse oblique (SPO) tree splits, part of the top-ranked configuration of Google's Yggdrasil Decision Forests (YDF), improve the accuracy while maintaining interpretability of Random Forests (RF) and Gradient Boosted Trees (GBT) by scanning a sparse linear combination of features instead of a single feature. Because projections are sampled at runtime, training is significantly slower, as pre-run optimizations such as presorting cannot be used.
-We overhaul SPO training in YDF, first by fixing inefficiencies in the released version, achieving 2--5$\times$ speedup, then on this optimized baseline, we propose two novel methods tailored to the two most common use cases: (1) GBTs, for which we propose Hierarchical Vectorized histogram filling, and (2) RFs, for which we additionally propose runtime-dynamic histograms. Our contribution  speeds up SPO-GBT training by up to 2.1$\times$ with bit-identical models, and SPO-RF training by up to 2$\times$ with non-bit-identical models but no detectable effect on accuracy. Our optimizations bring SPO training time on par with YDF's axis-aligned methods. We extensively evaluate on 8 natural and 11 synthetic datasets of up to 10.5 million rows and 1.6 million features, from depth 6 to purity, and open-source the implementation.
+We overhaul SPO training in YDF, first by fixing inefficiencies in the released version, achieving 2--5$\times$ speedup, then on this optimized baseline, we propose two novel methods tailored to the two most common use cases: (1) GBTs, for which we propose Hierarchical Vectorized histogram filling, and (2) RFs, for which we additionally propose runtime-dynamic histograms. Our contribution  speeds up SPO-GBT training by up to 2.2$\times$ with bit-identical models, and SPO-RF training by up to 2$\times$ with non-bit-identical models but no detectable effect on accuracy. Our optimizations bring SPO training time on par with YDF's axis-aligned methods. We extensively evaluate on 8 natural and 11 synthetic datasets of up to 10.5 million rows and 1.6 million features, from depth 6 to purity, and open-source the implementation.
 
 \end{abstract}
 
@@ -212,6 +218,8 @@ We overhaul SPO training in YDF, first by fixing inefficiencies in the released 
 
 
 % \newpage
+
+\ifinternal\input{internal/todo}\fi
 
 \section{Introduction}
 
@@ -278,7 +286,7 @@ A deep performance study of SPO-RF and SPO-GBT revealed bottlenecks during train
 
 Training time not only depends on tree depth, but is skewed to shallower or deeper levels depending on the splitting method: \emph{exact} splits pay a heavy penalty for very large nodes near the root due to the $O(n\log n)$ sorting cost, while large numbers of small nodes punish the $O(k)$ startup cost in histogram's $O(n\log k + k)$ complexity. GBTs are ubiquitously trained to depth 6--this is the default GBT depth in all libraries we studied, including YDF, XGBoost, LightGBM, and CatBoost--often to leverage a fast inference engine, such as QuickScorer~\cite{lucchese_quickscorer_2015}, which has a limit on maximum number of nodes. Training to depth 16-24 is common for Random Forests, and training to purity (full depth) is useful for posterior estimates~\cite{might1,might2}. Therefore, the two model families stress opposite ends of the depth range, an insight we leverage to propose one optimization for each:
 
-\emph{\textbf{(1) Vectorization of histogram construction}}\textit{, targeting shallow-depth runtime}. Histogram construction is asymptotically more efficient than sorting and is faster given a sufficient number of samples. Yet with the powerful Highway sort replacing \texttt{std::sort}, the scalar histogram implementation, which uses \texttt{std::upper\_bound()} binary search, is much slower than Highway sort (Figure~\ref{fig:dynamic-motivation-nodetrain}). We propose a hierarchical vectorized histogram filling implementation that vectorizes histogram filling in a two-pass approach, making it far more efficient and outperforming Highway Exact by $2.1\times$ in SPO-GBT and $2\times$ speedup in SPO-RF, while being mathematically identical to the scalar Random Histogram it replaces.
+\emph{\textbf{(1) Vectorization of histogram construction}}\textit{, targeting shallow-depth runtime}. Histogram construction is asymptotically more efficient than sorting and is faster given a sufficient number of samples. Yet with the powerful Highway sort replacing \texttt{std::sort}, the scalar histogram implementation, which uses \texttt{std::upper\_bound()} binary search, is much slower than Highway sort (Figure~\ref{fig:dynamic-motivation-nodetrain}). We propose a hierarchical vectorized histogram filling implementation that vectorizes histogram filling in a two-pass approach, making it far more efficient and outperforming Highway Exact by $2.2\times$ in SPO-GBT and $2\times$ speedup in SPO-RF, while being mathematically identical to the scalar Random Histogram it replaces.
 
 \emph{\textbf{(2) Runtime-adaptive histograms.}} In deeper trees, the number of active nodes grows near-exponentially, and peaks at around halfway to purity. Though each of these nodes have few samples, histogram approaches must still pay the $O(k)$ startup cost of bin generation and scanning, which Exact avoids (Fig.~\ref{fig:dynamic-motivation-nodetrain}). Therefore, though Exact has a higher complexity, its lower startup cost makes it the optimal choice in low-cardinality nodes. Therefore, we propose a Dynamic switching method that adaptively chooses between vectorized histograms and exact splits depending on the number of samples at each node, with no detectable effect on accuracy (Table~\ref{tab:accuracy-rf}). This achieves up to 1.6$\times$ speedup when training deeper trees, bringing SPO performance on par with Axis-Aligned in YDF (Table~\ref{tab:train-time-vs-libraries}).
 
@@ -448,7 +456,7 @@ We replace the search by two passes of SIMD comparisons (Figure~\ref{fig:vectori
 \subsection{Dynamic Histogramming}
 \label{v2:method:dynamic}
 
-Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how vectorizing SPO-RF histograms opens the opportunity for a Dynamic switching method that selects the fastest of each method. Previously, the scalar Random Hist. was faster than Exact only above 1.7 million samples per node on SUSY and HIGGS, and never on Epsilon or YouTube-8M, which limited it to the biggest datasets. Vectorized histograms bring this breakeven below 1000 samples per node. Yet histograms alone still lose in deep trees: $n$ shrinks nearly exponentially with depth while $k$ stays constant, so the $O(n\log k + k\log k)$ histogram cost overtakes the $O(n\log n)$ sort, since the work of setting up a histogram overshadows the work of processing its samples. Therefore, we introduce a threshold $\tau$, which is the threshold of active samples a node needs to use histograms ($n>\tau$) or use Exact sort ($n\leq \tau$). 
+Figure~\ref{fig:dynamic-motivation-nodetrain} highlights how vectorizing SPO-RF histograms opens the opportunity for a Dynamic switching method that selects the fastest of each method. Previously, the scalar Random Hist. was faster than Exact only above 1.7 million samples per node on SUSY and HIGGS, and never on the wider Epsilon or YouTube-8M, which limited it to the biggest datasets. Vectorized histograms bring this breakeven below 1000 samples per node. Yet histograms alone still lose in deep trees: $n$ shrinks nearly exponentially with depth while $k$ stays constant, so the $O(n\log k + k\log k)$ histogram cost overtakes the $O(n\log n)$ sort, since the work of setting up a histogram overshadows the work of processing its samples. Therefore, we introduce a threshold $\tau$, which is the threshold of active samples a node needs to use histograms ($n>\tau$) or use Exact sort ($n\leq \tau$). 
 
 %Near the top of the tree, most nodes clear the threshold and use vectorized histograms, whereas deeper down a growing share of nodes is exact and avoids the histogram's fixed cost. Therefore, nodes at the same depth may use different split types (Figure~\ref{fig:levels}).
 
@@ -478,7 +486,7 @@ Performing the switching this way leads to the curious result that Dynamic Histo
 \subsubsection{Picking $\tau$: Microbenchmark and Sensitivity Study. }
 \label{app:threshold-sensitivity}
 
-Since $\tau$ depends only on the relative cost of sorting v. histogramming on specific hardware, it can be estimated without training a full forest. We build a microbenchmark that times a single tree node in both kernels, at various sample sizes. The breakeven is the predicted choice of $\tau$, which is the node size at which the two kernel times are equal. We estimate $\tau$ using our microbenchmark and empirically verify it by performing a full line-search of $\tau$ and measuring end-to-end training time. This is shown in Figure~\ref{fig:threshold-sensitivity}.
+Since $\tau$ depends on the relative cost of sorting v. histogramming on specific hardware, and it is not reasonable to have users line-search this using full training time. We instead estimate it using a microbenchmark that times a single tree node in both kernels, at various sample sizes. The breakeven is the predicted choice of $\tau$, which is the node size at which the two kernel times are equal. We estimate $\tau$ using our microbenchmark and empirically validate it by performing the above-mentioned training time $\tau$ line-search. Shown in Figure~\ref{fig:threshold-sensitivity}.
 
 Since $\tau$ is hardware-dependent, we test how sensitive training speedup is to it. We sweep $\tau$ from 100 to 10000 rows on HIGGS, SUSY, Epsilon and YouTube-8M at full depth (Figure~\ref{fig:threshold-sensitivity}). The optimum lies at 300--500 rows for AVX2 with 64 bins (1.22--1.34$\times$) and at 800--1200 rows for AVX-512 with 256 bins (1.19--1.32$\times$): the larger bin count raises the fixed cost per histogram, and with it the node size at which a histogram beats a sort. However, the curves are flat: AVX2 and AVX-512 stay within 2\% of their maximum if $\tau$ is in their respective ranges, 200--1000 and 400--2500 rows. Even $\tau=10000$, which sorts all but the largest nodes, retains 93--98\% of the best speedup, and $\tau=100$ costs 1--2\% (AVX2) and 5--10\% (AVX-512). Therefore, no per-machine tuning was needed for our results: the fixed values used throughout, $\tau=250$ (AVX2) and $\tau=1000$ (AVX-512), are within 1\% of every per-dataset optimum.
 
@@ -621,7 +629,7 @@ Depth-6 trees over millions of rows have no small nodes: on the seven large natu
 
 
 
-\paragraph{SPO-GBT} SPO-GBT trains 1.3--2.1$\times$ faster than Exact using AVX2 64-bins (Tables~\ref{tab:train-time-gbt-depth6},~\ref{tab:train-time-natural}), and the AVX-512 256-bin version is within 5\% of AVX2 on every dataset except YouTube-8M (9\%). Over YDF's scalar Random Hist., vectorized histogram achieves 1.5--2.2$\times$ (64 bins) and 1.7--2.8$\times$ (256 bins) faster. On the Trunk shapes the gain over Exact is 1.3--2.4$\times$.
+\paragraph{SPO-GBT} SPO-GBT trains 1.4--2.2$\times$ faster than Exact using AVX2 64-bins (Tables~\ref{tab:train-time-gbt-depth6},~\ref{tab:train-time-natural}), and the AVX-512 256-bin version is within 4\% of AVX2 on every natural dataset. Over YDF's scalar Random Hist., vectorized histogram achieves 1.5--2.4$\times$ (64 bins) and 1.7--3.1$\times$ (256 bins) faster. On the Trunk shapes the gain over Exact is 1.4--2.4$\times$.
 
 \begin{figure*}[t]
     \centering
@@ -756,7 +764,7 @@ On the large datasets the SPO-RF finders agree to three decimals (HIGGS 0.762 an
 
 \subsection{Roofline}
 
-Since both methods change only the split search, a roofline shows what bounds training once they are applied (Figure~\ref{fig:roofline-versions}). On SPO-GBT at depth 6, vectorized Random cuts split-search CPU time from 13{,}208\,s (Exact) and 20{,}339\,s (scalar Random) to 3{,}757\,s, i.e.\ by 3.5$\times$ and 5.4$\times$. On SPO-RF at depth 20, Dynamic needs 1{,}232\,s (1{,}003\,s in histograms, 229\,s in sorts), against 2{,}525\,s for Exact and 1{,}713\,s for vectorized Random. Yet Build Projected Feature (ApplyProjection in the figure) does not shrink. On SPO-RF it sits at the DRAM bandwidth roof, and its share of training grows from 37\% to 53\%, and from 23\% to 48\% on SPO-GBT. \textbf{Therefore, the memory-bound kernel now costs as much as the split search, and further gains must come from the memory access pattern.}
+Since both methods change only the split search, a roofline shows what bounds training once they are applied (Figure~\ref{fig:roofline-versions}). On SPO-GBT at depth 6, vectorized Random cuts split-search CPU time from 13{,}208\,s (Exact) and 20{,}339\,s (scalar Random) to 3{,}329\,s, i.e.\ by 4.0$\times$ and 6.1$\times$. On SPO-RF at depth 20, Dynamic needs 1{,}099\,s (871\,s in histograms, 228\,s in sorts), against 2{,}525\,s for Exact and 1{,}593\,s for vectorized Random. Yet Build Projected Feature (ApplyProjection in the figure) does not shrink. On SPO-RF it sits at the DRAM bandwidth roof, and its share of training grows from 37\% to 55\%, and from 23\% to 52\% on SPO-GBT. \textbf{Therefore, the memory-bound kernel now costs as much as the split search, and further gains must come from the memory access pattern.}
 
 
 \subsection{Strong and Weak Scaling}
@@ -778,7 +786,7 @@ SPO-GBT instead parallelizes over the $P$ projections of a node, so $P$ bounds t
 
 \section{Conclusions and Discussion}
 
-We overhaul sparse oblique (SPO) training in YDF. Fixing inefficiencies in the released implementation and adopting Highway VQSort raised the baseline by 2--5$\times$, and against it we contribute two novel methods. AVX2 and AVX-512 vectorized histogram filling speeds up depth-6 SPO-GBT by 1.3--2.1$\times$ and SPO-RF by up to 2$\times$ on the large natural datasets, where scalar histograms lose to sorting. Dynamic switching between vectorized histograms and exact splits by node size retains 1.2--1.6$\times$ from depth 16 to purity, where histogram-only methods fall behind Exact, with no detectable effect on accuracy on 36 datasets. Together they bring SPO-RF training time on par with YDF's axis-aligned RF. Both act on node size rather than depth or model family, so they extend to axis-aligned splits without pre-sorting; batching the many small nodes of deep trees into single GPU kernels is future work.
+We overhaul sparse oblique (SPO) training in YDF. Fixing inefficiencies in the released implementation and adopting Highway VQSort raised the baseline by 2--5$\times$, and against it we contribute two novel methods. AVX2 and AVX-512 vectorized histogram filling speeds up depth-6 SPO-GBT by 1.4--2.2$\times$ and SPO-RF by up to 2$\times$ on the large natural datasets, where scalar histograms lose to sorting. Dynamic switching between vectorized histograms and exact splits by node size retains 1.2--1.6$\times$ from depth 16 to purity, where histogram-only methods fall behind Exact, with no detectable effect on accuracy on 36 datasets. Together they bring SPO-RF training time on par with YDF's axis-aligned RF. Both act on node size rather than depth or model family, so they extend to axis-aligned splits without pre-sorting; batching the many small nodes of deep trees into single GPU kernels is future work.
 
 \begin{acks}
 \textbf{Use of generative AI.} In accordance with the ACM Policy on Authorship,
@@ -1035,5 +1043,7 @@ for projection in projections:  // O(n)
 % This reduces runtime by 30\% for target input parameters. The benefit is linear with the number of projections.
 %We PR-ed this function into the YDF repo (PR \#199 - \textit{beware breaking anonymity}).
 
+
+\ifinternal\input{internal/results}\fi
 
 \end{document}
