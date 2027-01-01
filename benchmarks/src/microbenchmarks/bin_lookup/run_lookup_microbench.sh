@@ -11,6 +11,7 @@ H=$DATA/HIGGS_train_10500k.csv; S=$DATA/SUSY_train_4500k.csv
 [ -s "$H" ] && [ -s "$S" ] || fail "missing $H or $S"
 sudo systemctl mask --now apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1
 echo off | sudo tee /sys/devices/system/cpu/smt/control >/dev/null 2>&1
+sudo sysctl -q kernel.perf_event_paranoid=1  # user-space counters. Resets at reboot (Ubuntu default 4)
 [ "$(cat /sys/devices/system/cpu/smt/active)" = 0 ] || fail smt_on
 [ "$(cat /sys/devices/system/cpu/intel_pstate/no_turbo)" = 0 ] || fail turbo_off
 set +u; source /opt/intel/oneapi/setvars.sh >/dev/null 2>&1; set -u; export PATH=$HOME/.local/bin:/usr/local/bin:$PATH
