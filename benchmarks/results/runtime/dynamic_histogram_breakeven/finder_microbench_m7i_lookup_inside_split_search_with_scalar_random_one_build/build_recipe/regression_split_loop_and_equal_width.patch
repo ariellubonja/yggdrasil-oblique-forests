@@ -1,0 +1,61 @@
+diff --git a/yggdrasil_decision_forests/learner/decision_tree/training.cc b/yggdrasil_decision_forests/learner/decision_tree/training.cc
+index d9c15fd24..3a3e677f5 100644
+--- a/yggdrasil_decision_forests/learner/decision_tree/training.cc
++++ b/yggdrasil_decision_forests/learner/decision_tree/training.cc
+@@ -3626,6 +3626,48 @@ FindSplitLabelRegressionFeatureNumericalHistogram(
+   {
+     CHRONO_SCOPE_EP(
+         ::yggdrasil_decision_forests::chrono_prof::kAssignSamplesToHistogram);
++#if defined(BIN_BLK) && defined(BIN_BLK_STRUCT)
++  // Measurement-only (2026-12-30): split loop as in the classification finder.
++  // Bins of BIN_BLK samples first, then the stock updates in the same order.
++  static_assert(BIN_BLK > 0);
++  static thread_local std::vector<int32_t> idx_buf;
++  if (idx_buf.size() < BIN_BLK) idx_buf.resize(BIN_BLK);
++  int32_t* const bin = idx_buf.data();
++  const size_t n = selected_examples.size();
++  for (size_t b0 = 0; b0 < n; b0 += BIN_BLK) {
++    const size_t m = std::min<size_t>(BIN_BLK, n - b0);
++    size_t j0 = 0;
++#ifdef BIN_HWY
++    if (binner.use_equal_width) {  // Highway lanes, the tail stays scalar
++      static const bool printed =
++          (fprintf(stderr, "EW_HWY_REG target=%s\n", EqualWidthHwyTargetName()),
++           true);
++      (void)printed;
++      j0 = EqualWidthBinIndexHwy(attributes.data(),
++                                 selected_examples.data() + b0, m,
++                                 na_replacement, binner.min_value,
++                                 binner.max_value, binner.num_bins, bin);
++    }
++#endif
++    for (size_t j = j0; j < m; j++) {
++      bin[j] = binner.Index(attributes[selected_examples[b0 + j]]);
++    }
++    for (size_t j = 0; j < m; j++) {
++      if (bin[j] < 0) {
++        continue;
++      }
++      const auto example_idx = selected_examples[b0 + j];
++      const float label = labels[example_idx];
++      auto& it_split = candidate_splits[bin[j]];
++      it_split.num_positive_examples_without_weights++;
++      if constexpr (weighted) {
++        it_split.pos_label_dist.Add(label, weights[example_idx]);
++      } else {
++        it_split.pos_label_dist.Add(label);
++      }
++    }
++  }
++#else
+   for (const auto example_idx : selected_examples) {
+     const float label = labels[example_idx];
+     const float attribute = attributes[example_idx];
+@@ -3642,6 +3680,7 @@ FindSplitLabelRegressionFeatureNumericalHistogram(
+       it_split.pos_label_dist.Add(label);
+     }
+   }
++#endif
+   }
+ 
+   // Suffix-sum the per-bin counts into cumulative ">= threshold" counts.

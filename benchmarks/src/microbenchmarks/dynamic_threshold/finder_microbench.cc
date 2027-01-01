@@ -76,7 +76,9 @@ ABSL_FLAG(std::string, level, "EvaluateProjection",
           "Comma list of EvaluateProjection (finder call per projection) and FindBestConditionOblique "
           "(whole oblique split search per node).");
 ABSL_FLAG(std::string, arms, "exact,hist64,hist256",
-          "Comma list of exact, hist64, hist256, ew64, ew256 (Equal Width, EvaluateProjection level only).");
+          "Comma list of exact, hist64, hist256, ew64, ew256 (Equal Width). Builds with FINDER_HOOKS also take "
+          "scalar64, scalar256 (std::upper_bound) and <histogram arm>_lookup (time inside the bin lookup only). "
+          "All but exact, hist64 and hist256 run at the EvaluateProjection level only.");
 ABSL_FLAG(std::string, ap, "real", "EvaluateProjection level, comma list: real (Evaluate before each call) | none (precomputed slab).");
 ABSL_FLAG(std::string, arm_order, "alternate", "alternate (new arm order per node) | blocked (one arm per bin).");
 ABSL_FLAG(std::string, threads, "1", "Comma list of replica counts; 'nproc' = all hardware threads.");
@@ -87,6 +89,16 @@ ABSL_FLAG(bool, tune, false, "Print parity per histogram arm for every cell.");
 
 namespace ydf = yggdrasil_decision_forests;
 namespace dt = ydf::model::decision_tree;
+
+#ifdef FINDER_HOOKS  // defined in training.cc by finder_hooks.patch
+namespace yggdrasil_decision_forests::model::decision_tree {
+extern bool g_hook_force_scalar_binner;
+extern bool g_hook_time_lookup;
+extern uint64_t g_hook_lookup_ticks;
+extern uint64_t g_hook_lookup_blocks;
+}  // namespace yggdrasil_decision_forests::model::decision_tree
+#endif
+
 using ydf::dataset::UnsignedExampleIdx;
 using ydf::dataset::VerticalDataset;
 
@@ -256,9 +268,20 @@ Configs MakeConfigs(const VerticalDataset& ds, int label_idx) {
   return c;
 }
 
-enum Arm { kExact = 0, kHist64 = 1, kHist256 = 2, kEw64 = 3, kEw256 = 4, kNumArms = 5 };
-const char* kArmName[] = {"exact", "hist64", "hist256", "ew64", "ew256"};
-bool IsEqualWidth(Arm a) { return a == kEw64 || a == kEw256; }
+enum Arm { kExact = 0, kHist64 = 1, kHist256 = 2, kEw64 = 3, kEw256 = 4, kScalar64 = 5, kScalar256 = 6,
+           kLookup = 7,  // kLookup + a = lookup-only time of arm a (a >= kHist64)
+           kNumArms = kLookup + 7 };
+const char* kArmName[] = {"exact", "hist64", "hist256", "ew64", "ew256", "scalar64", "scalar256", "-", "hist64_lookup",
+                          "hist256_lookup", "ew64_lookup", "ew256_lookup", "scalar64_lookup", "scalar256_lookup"};
+static_assert(sizeof(kArmName) / sizeof(kArmName[0]) == kNumArms);
+bool IsLookup(Arm a) { return a >= kLookup; }
+Arm BaseArm(Arm a) { return IsLookup(a) ? static_cast<Arm>(a - kLookup) : a; }
+bool IsEqualWidth(Arm a) { return BaseArm(a) == kEw64 || BaseArm(a) == kEw256; }
+bool IsScalar(Arm a) { return BaseArm(a) == kScalar64 || BaseArm(a) == kScalar256; }
+int ArmBins(Arm a) {
+  const Arm b = BaseArm(a);
+  return b == kHist64 || b == kEw64 || b == kScalar64 ? 64 : 256;
+}
 using ArmTicks = std::array<double, kNumArms>;
 
 // EvaluateProjection level: what the driver passes to EvaluateProjection after its downgrade.
@@ -269,10 +292,10 @@ dt::proto::DecisionTreeTrainingConfig ArmConfigEval(const Configs& c, Arm a) {
     ns->set_type(dt::proto::NumericalSplit::EXACT);
   } else if (IsEqualWidth(a)) {  // the harness's 'Equal Width' type
     ns->set_type(dt::proto::NumericalSplit::HISTOGRAM_EQUAL_WIDTH);
-    ns->set_num_candidates(a == kEw64 ? 64 : 256);
+    ns->set_num_candidates(ArmBins(a));
   } else {
     ns->set_type(dt::proto::NumericalSplit::DYNAMIC_RANDOM_HISTOGRAM);
-    ns->set_num_candidates(a == kHist64 ? 64 : 256);
+    ns->set_num_candidates(ArmBins(a));
   }
   return d;
 }
@@ -292,12 +315,13 @@ dt::proto::DecisionTreeTrainingConfig ArmConfigNode(const Configs& c, Arm a) {
 std::string BinnerName(Arm a) {
   if (a == kExact) return "-";
   // The Equal Width kernel is a build choice of training.cc: see the run log.
-  if (IsEqualWidth(a)) return a == kEw64 ? "equal_width_64" : "equal_width_256";
+  if (IsEqualWidth(a)) return ArmBins(a) == 64 ? "equal_width_64" : "equal_width_256";
+  if (IsScalar(a)) return ArmBins(a) == 64 ? "scalar_64" : "scalar_256";
 #if defined(__x86_64__) && !defined(DISABLE_STD_UPPER_BOUND_VECTORIZATION)
-  if (a == kHist64 && __builtin_cpu_supports("avx2")) return "avx2_64";
-  if (a == kHist256 && __builtin_cpu_supports("avx512f")) return "avx512_256";
+  if (ArmBins(a) == 64 && __builtin_cpu_supports("avx2")) return "avx2_64";
+  if (ArmBins(a) == 256 && __builtin_cpu_supports("avx512f")) return "avx512_256";
 #endif
-  return a == kHist64 ? "scalar_64" : "scalar_256";
+  return ArmBins(a) == 64 ? "scalar_64" : "scalar_256";
 }
 
 std::string SortName(Arm a) {
@@ -495,6 +519,7 @@ struct Shared {
   std::vector<dt::proto::DecisionTreeTrainingConfig> arm_cfg;  // indexed by Arm
   bool blocked = false;
   int passes = 5, warmup = 8;
+  double empty_ticks = 0;
 };
 
 // ticks[pass][node][arm] (EvaluateProjection level: summed over the P calls), invalid[node].
@@ -571,6 +596,11 @@ class Worker {
     proj_rng_.seed(Seed(absl::GetFlag(FLAGS_seed), 23, id, pass));
     bin_rng_.seed(Seed(absl::GetFlag(FLAGS_seed), 29, id, pass));
     const auto& d = s_.arm_cfg[a];
+#ifdef FINDER_HOOKS
+    dt::g_hook_force_scalar_binner = IsScalar(a);
+    dt::g_hook_time_lookup = IsLookup(a);
+    dt::g_hook_lookup_ticks = dt::g_hook_lookup_blocks = 0;
+#endif
     if (c_.node) {
       const uint64_t t0 = Tick();
       auto r = dt::FindBestConditionOblique(*s_.ds, nd.rows, empty_w_, s_.cfg->train,
@@ -622,6 +652,11 @@ class Worker {
       CHECK_OK(r.status());
       total += double(t1 - t0);
     }
+#ifdef FINDER_HOOKS
+    if (IsLookup(a)) {  // one timed region per block of 512 values, minus the cost of an empty region
+      total = std::max(0.0, double(dt::g_hook_lookup_ticks) - s_.empty_ticks * dt::g_hook_lookup_blocks);
+    }
+#endif
     return timed ? total : 0;
   }
 
@@ -711,16 +746,20 @@ int main(int argc, char** argv) {
   }
   std::vector<Arm> arms;
   for (const auto& a : SplitList(absl::GetFlag(FLAGS_arms))) {
-    if (a == "exact") arms.push_back(kExact);
-    else if (a == "hist64") arms.push_back(kHist64);
-    else if (a == "hist256") arms.push_back(kHist256);
-    else if (a == "ew64") arms.push_back(kEw64);
-    else if (a == "ew256") arms.push_back(kEw256);
-    else Fail("--arms entries must be exact, hist64, hist256, ew64 or ew256");
+    const char* const* end = kArmName + kNumArms;
+    const char* const* it = std::find(static_cast<const char* const*>(kArmName), end, a);
+    if (it == end || a == "-") Fail(absl::StrCat("unknown --arms entry ", a));
+    arms.push_back(static_cast<Arm>(it - kArmName));
   }
   for (Arm a : arms) {
-    if (IsEqualWidth(a) && std::find(levels.begin(), levels.end(), true) != levels.end())
-      Fail("ew64 and ew256 run at --level=EvaluateProjection only");
+    if (a <= kHist256) continue;
+    if (std::find(levels.begin(), levels.end(), true) != levels.end())
+      Fail(absl::StrCat(kArmName[a], " runs at --level=EvaluateProjection only"));
+    if (!IsScalar(a) && !IsLookup(a)) continue;
+#ifndef FINDER_HOOKS
+    Fail(absl::StrCat(kArmName[a], " needs a build with finder_hooks.patch and -DFINDER_HOOKS"));
+#endif
+    if (thread_counts != std::vector<int>{1}) Fail(absl::StrCat(kArmName[a], " needs --threads=1 (global hooks)"));
   }
   if (arms.empty() || levels.empty() || aps.empty() || thread_counts.empty())
     Fail("empty --arms, --level, --ap or --threads");
@@ -796,7 +835,8 @@ int main(int argc, char** argv) {
   fprintf(stderr, "bank: %zu nodes in %d bins, P = %d\n", bank.size(), b.count, cfg.num_projections);
 
   const double tpn = CalibrateTicksPerNs();
-  const double empty_ns = EmptyRegionTicks() / tpn;
+  s.empty_ticks = EmptyRegionTicks();
+  const double empty_ns = s.empty_ticks / tpn;
 
   // Meta sidecar: what the binary knows. The run script adds git, compiler, SMT/turbo.
   {

@@ -21,8 +21,7 @@ the per-value lookup? Tests the sentence in the paper's "Equal Width as a Bound"
 - `build_recipe/`: what went to the boxes (commit, the two patches, `run_box.sh`, the `finder_microbench.cc` used).
 - `fit_setup_and_per_value.csv`, `gap_random_vs_equal_width.csv`: from
   `benchmarks/src/microbenchmarks/dynamic_threshold/analyze_equal_width_gap.py <this dir>` (fit ns_per_call = a + b * n per arm on the per-bin means, relative error).
-- Paper figure `fig:split-search-setup-vs-kernel`: `benchmarks/src/microbenchmarks/dynamic_threshold/make_paper_figure_equal_width_setup_vs_kernel.py`
-  (YouTube-8M, 1 thread. Exact bars are measured, histogram bars are the fit. "Kernel Time" is all work per row of the call, not the lookup alone).
+- `fig:split-search-setup-vs-kernel` used this run until 2027-01-01. It now reads `../finder_microbench_m7i_lookup_inside_split_search_with_scalar_random_one_build/`.
 
 ## Not covered
 

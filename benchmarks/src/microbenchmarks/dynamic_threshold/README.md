@@ -33,6 +33,10 @@ separately (Model 1). The FindBestConditionOblique level stays a cross-check.
 kernel runs is a build choice of `training.cc`: the vectorized one exists only as patches (see the `build_recipe/` of
 `finder_microbench_m7i_equal_width_vs_vec_random_vs_exact_one_split_loop_build`).
 
+With `finder_hooks.patch` and `-DFINDER_HOOKS` (`build_recipe/` of `finder_microbench_m7i_lookup_inside_split_search_with_scalar_random_one_build`),
+`--arms` also takes `scalar64`, `scalar256` (`std::upper_bound` in the same binary) and `<histogram arm>_lookup` (time inside the bin lookup only),
+at `--threads=1`. Without the patch they fail. Added 2027-01-01 for `fig:split-search-setup-vs-kernel`.
+
 Per-node CSVs (`finder_microbench_nodes_*.csv`) and the S2 node histograms are committed gzipped. The readers accept either form.
 The node dumper target is `//benchmarks/src/cc18_gbt_feature_study:dump_forest_nodes`.
 

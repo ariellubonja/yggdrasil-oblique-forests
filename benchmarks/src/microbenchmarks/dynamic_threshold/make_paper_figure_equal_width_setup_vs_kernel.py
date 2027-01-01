@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""fig:split-search-setup-vs-kernel: time of one split search at 100, 1,000 and 10,000 rows, Exact vs Vec. Random vs Equal Width.
-One PDF per bin count (64, 256), placed side by side in the paper. Usage: make_paper_figure_equal_width_setup_vs_kernel.py [out dir]"""
+"""fig:split-search-setup-vs-kernel: time of one split search at 100, 1,000 and 10,000 rows, Exact vs Scalar Random vs Vec. Random vs
+Equal Width, split into setup, other kernel time and lookup. One PDF per bin count (64, 256), side by side in the paper.
+Totals and lookup are measured (bin means, log-log interpolation at n). Setup = intercept of ns_per_call = a + b * n.
+Usage: make_paper_figure_equal_width_setup_vs_kernel.py [out dir]"""
 import collections
 import csv
 import glob
@@ -16,56 +18,64 @@ from matplotlib.ticker import MaxNLocator
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
 DATA = os.path.join(REPO, "benchmarks/results/runtime/dynamic_histogram_breakeven",
-                    "finder_microbench_m7i_equal_width_vs_vec_random_vs_exact_one_split_loop_build")
+                    "finder_microbench_m7i_lookup_inside_split_search_with_scalar_random_one_build")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "paper/vectorized_adaptive_spaa27/figures/results")
-# Ink and arm colors of make_paper_figure_predicted_vs_measured_speedup.py. Equal Width: pink, darker for 64 bins.
-INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
-COL = {"exact": "#4285F4", 64: "#9334E6", 256: "#FBBC04", "ew64": "#AD1457", "ew256": "#F06BA8"}
 DATASET, LABEL = "youtube8m_video_train", "YouTube-8M"
-DASH = (0, (4.5, 1.8))  # Vec. Random is dashed, Exact and Equal Width solid
+INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
+COL = {"exact": "#4285F4", "scalar": "#34A853", 64: "#9334E6", 256: "#FBBC04", "ew64": "#AD1457", "ew256": "#F06BA8"}
+DASH = (0, (4.5, 1.8))  # Vec. Random is dashed, the rest solid
+TINT = {"setup": 0.22, "other": 0.52, "lookup": 1.0}  # light to full color
 
 plt.rcParams.update({"font.size": 7, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False,
-                     "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6,
-                     "xtick.major.size": 2.5, "ytick.major.size": 2.5, "pdf.fonttype": 42})
-LEG = dict(frameon=False, fontsize=6, handletextpad=0.5, columnspacing=1.2, labelspacing=0.35, borderaxespad=0)
+                     "axes.linewidth": 0.6, "ytick.major.width": 0.6, "ytick.major.size": 2.5, "pdf.fonttype": 42})
+LEG = dict(frameon=False, fontsize=6, handletextpad=0.5, columnspacing=1.0, borderaxespad=0, loc="lower center")
+tint = lambda c, k: tuple(1 - TINT[k] * (1 - v) for v in matplotlib.colors.to_rgb(c))
 
-
-def load():
-    """arm -> (n, ns_per_call) from the bins CSVs and arm -> (a, b) from the fit CSV, 1 thread, one dataset."""
-    pts, fit = collections.defaultdict(list), {}
-    for f in glob.glob(f"{DATA}/**/finder_microbench_bins_*.csv", recursive=True):
-        for r in csv.DictReader(open(f)):
-            if r["threads"] == "1" and r["dataset"] == DATASET:
-                pts[r["arm"]].append((float(r["n_mean"]), float(r["ns_per_call"])))
-    for r in csv.DictReader(open(f"{DATA}/fit_setup_and_per_value.csv")):
+pts = collections.defaultdict(list)
+for f in glob.glob(f"{DATA}/**/finder_microbench_bins_*.csv", recursive=True):
+    for r in csv.DictReader(open(f)):
         if r["threads"] == "1" and r["dataset"] == DATASET:
-            fit[r["arm"]] = float(r["setup_ns_per_histogram"]), float(r["ns_per_value"])
-    return {k: tuple(map(np.array, zip(*sorted(v)))) for k, v in pts.items()}, fit
+            pts[r["arm"]].append((float(r["n_mean"]), float(r["ns_per_call"])))
+pts = {k: tuple(map(np.array, zip(*sorted(v)))) for k, v in pts.items()}
 
 
-def figure(pts, fit, bins):
-    """Histogram bars = fit a + b * n. Exact = measured bin means, interpolated log-log (its cost is not linear in n)."""
-    (ah, bh), (ae, be), (ne, ye) = fit[f"hist{bins}"], fit[f"ew{bins}"], pts["exact"]
-    ch, ce = COL[bins], COL[f"ew{bins}"]
-    tint = lambda c: tuple(1 - 0.38 * (1 - v) for v in matplotlib.colors.to_rgb(c))
-    # Fixed canvas, no tight bbox: both PDFs get the same size, so they line up side by side.
+def at(arm, n):
+    x, y = pts[arm]
+    return float(np.exp(np.interp(np.log(n), np.log(x), np.log(y))))
+
+
+def setup(arm):  # as analyze_equal_width_gap.py: least squares on relative error
+    x, y = pts[arm]
+    return float(np.linalg.lstsq(np.stack([1 / y, x / y], 1), np.ones_like(y), rcond=None)[0][0])
+
+
+for bins in (64, 256):
+    arms = [(f"scalar{bins}", COL["scalar"], "-"), (f"hist{bins}", COL[bins], DASH), (f"ew{bins}", COL[f"ew{bins}"], "-")]
     fig, axs = plt.subplots(1, 3, figsize=(3.35, 2.0))
-    fig.subplots_adjust(left=0.135, right=0.995, top=0.75, bottom=0.085, wspace=0.38)
+    fig.subplots_adjust(left=0.095, right=0.995, top=0.75, bottom=0.085, wspace=0.40)
     for ax, n in zip(axs, (100, 1000, 10000)):
-        exact = np.exp(np.interp(np.log(n), np.log(ne), np.log(ye)))
-        ax.bar(0, exact / 1e3, 0.66, fc=COL["exact"], ec=INK, lw=0.8)
-        for x, (a, b, c, ls) in enumerate(((ah, bh, ch, DASH), (ae, be, ce, "-")), 1):
-            ax.bar(x, (a + b * n) / 1e3, 0.66, fc="none", ec=INK, lw=0.8, ls=ls, zorder=4)
-            ax.bar(x, a / 1e3, 0.66, color=tint(c))
-            ax.bar(x, b * n / 1e3, 0.66, bottom=a / 1e3, color=c)
-            ax.plot([x - 0.33, x + 0.33], [a / 1e3] * 2, color="white", lw=0.8, solid_capstyle="butt")
-        print(f"{bins} bins, n = {n}: Exact {exact:.0f} ns (measured), Vec. Random {ah:.0f} + {bh * n:.0f} = {ah + bh * n:.0f} ns, "
-              f"Equal Width {ae:.0f} + {be * n:.0f} = {ae + be * n:.0f} ns (fit)")
-        ax.set_ylim(0, 1.06 * max(exact, ah + bh * n) / 1e3)
-        ax.set_xlim(-0.5, 2.5)
+        top = [at("exact", n)]
+        ax.bar(0, top[0] / 1e3, 0.74, fc=COL["exact"], ec=INK, lw=0.8)
+        print(f"{LABEL} {bins} bins n={n}: exact {top[0]:.0f}", end="")
+        for x, (arm, c, ls) in enumerate(arms, 1):
+            total, look, a = at(arm, n), at(arm + "_lookup", n), setup(arm)
+            other = total - a - look
+            assert other > 0, (arm, n, total, a, look)
+            y = 0
+            for part, v in (("setup", a), ("other", other), ("lookup", look)):
+                ax.bar(x, v / 1e3, 0.74, bottom=y / 1e3, color=tint(c, part))
+                y += v
+                if part != "lookup":
+                    ax.plot([x - 0.37, x + 0.37], [y / 1e3] * 2, color="white", lw=0.7, solid_capstyle="butt")
+            ax.bar(x, total / 1e3, 0.74, fc="none", ec=INK, lw=0.8, ls=ls, zorder=4)
+            top.append(total)
+            print(f" | {arm} {a:.0f} + {other:.0f} + lookup {look:.0f} = {total:.0f}", end="")
+        print()
+        ax.set_ylim(0, 1.06 * max(top) / 1e3)
+        ax.set_xlim(-0.55, 3.55)
         ax.set_xticks([])
-        ax.yaxis.set_major_locator(MaxNLocator(4, steps=[1, 5, 10]))
+        ax.yaxis.set_major_locator(MaxNLocator(4, steps=[1, 2, 5, 10]))
         ax.tick_params(pad=2)
         ax.set_title(f"{n:,} rows", loc="left", fontsize=7, color=INK, pad=3)
         ax.grid(axis="y", color=GRID, lw=0.4)
@@ -73,18 +83,12 @@ def figure(pts, fit, bins):
     axs[0].set_ylabel("Time per split search (µs)", labelpad=2)
     fig.supxlabel(f"{LABEL}, {bins} bins", fontsize=7, color=INK, y=0.0, va="bottom")
     box = lambda c, ls="-", ec=INK: plt.Rectangle((0, 0), 1, 1, fc=c, ec=ec, lw=0.8, ls=ls)
-    fig.legend([box(COL["exact"]), box(ch, (0, (2.5, 1.2))), box(ce)], ["Exact", "Vec. Random Hist.", "Equal Width Hist."], ncol=3,
-               loc="lower center", bbox_to_anchor=(0.5, 0.935), handlelength=1.5, **LEG)
-    fig.legend([tuple(box(tint(c), ec="none") for c in (ch, ce)), tuple(box(c, ec="none") for c in (ch, ce))],
-               ["Histogram Setup", "Kernel Time"], ncol=2, loc="lower center", bbox_to_anchor=(0.5, 0.86),
-               handler_map={tuple: HandlerTuple(ndivide=None, pad=0.2)}, handlelength=2.4, **LEG)
+    fig.legend([box(COL["exact"]), box(COL["scalar"]), box(COL[bins], (0, (2.5, 1.2))), box(COL[f"ew{bins}"])],
+               ["Exact", "Scalar Random", "Vec. Random", "Equal Width"], ncol=4, bbox_to_anchor=(0.53, 0.935), handlelength=1.4, **LEG)
+    fig.legend([tuple(box(tint(c, k), ec="none") for _, c, _ in arms) for k in ("setup", "other", "lookup")],
+               ["Histogram Setup", "Other Kernel Time", "Lookup"], ncol=3, bbox_to_anchor=(0.53, 0.86),
+               handler_map={tuple: HandlerTuple(ndivide=None, pad=0.15)}, handlelength=2.4, **LEG)
     path = f"{OUT}/split_search_time_exact_vs_vec_random_vs_equal_width_youtube8m_{bins}bins.pdf"
     fig.savefig(path, facecolor="white")
-    plt.close(fig)
     print(path)
-
-
-if __name__ == "__main__":
-    P, F = load()
-    for b in (64, 256):
-        figure(P, F, b)
+    plt.close(fig)

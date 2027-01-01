@@ -1,0 +1,67 @@
+--- a/yggdrasil_decision_forests/learner/decision_tree/training.cc	2027-01-01 14:44:33
++++ b/yggdrasil_decision_forests/learner/decision_tree/training.cc	2027-01-01 14:44:33
+@@ -18,6 +18,31 @@
+ #include <cstdio>
+ #include "yggdrasil_decision_forests/learner/decision_tree/histogram_ew_hwy.h"
+ #endif
++#ifdef FINDER_HOOKS  // measurement only, see finder_microbench.cc
++#include <chrono>
++#include <cstdint>
++#if defined(__x86_64__)
++#include <x86intrin.h>
++#endif
++namespace yggdrasil_decision_forests::model::decision_tree {
++bool g_hook_force_scalar_binner = false;
++bool g_hook_time_lookup = false;
++uint64_t g_hook_lookup_ticks = 0;
++uint64_t g_hook_lookup_blocks = 0;
++static inline uint64_t HookTick() {
++#if defined(__x86_64__)
++  _mm_lfence();
++  const uint64_t t = __rdtsc();
++  _mm_lfence();
++  return t;
++#else
++  return std::chrono::duration_cast<std::chrono::nanoseconds>(
++             std::chrono::steady_clock::now().time_since_epoch())
++      .count();
++#endif
++}
++}  // namespace yggdrasil_decision_forests::model::decision_tree
++#endif
+ 
+ #if defined(__x86_64__) && !defined(DISABLE_STD_UPPER_BOUND_VECTORIZATION)
+ #define SIMD_UPPER_BOUND 1
+@@ -2444,6 +2469,9 @@
+       for (int g = 0; g < 8; ++g) coarse8[g] = thr64[(g + 1) * 8 - 1];
+       avx2_64 = true;
+     }
++#ifdef FINDER_HOOKS
++    if (g_hook_force_scalar_binner) avx512_256 = avx2_64 = false;
++#endif
+ #endif
+   }
+ 
+@@ -2883,6 +2911,9 @@
+         CHRONO_SCOPE_EP(
+             ::yggdrasil_decision_forests::chrono_prof::kSortFeatures);
+ #endif
++#ifdef FINDER_HOOKS
++        const uint64_t hook_t0 = g_hook_time_lookup ? HookTick() : 0;
++#endif
+         size_t j = 0;
+         if (simd) {
+           j = SimdEqualWidthSlots64(attributes.data(), labels.data(),
+@@ -2896,6 +2927,12 @@
+           }
+           bin[j] = binner.Index(attribute);
+         }
++#ifdef FINDER_HOOKS
++        if (g_hook_time_lookup) {
++          g_hook_lookup_ticks += HookTick() - hook_t0;
++          g_hook_lookup_blocks++;
++        }
++#endif
+       }
+       {
+ #if BIN_BLK == 0
